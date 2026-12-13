@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -71,15 +70,8 @@ fun ArtworkPager(
         ) { page ->
             val song = if (page == currentSongIndex) currentSong else (songList.getOrNull(page) ?: currentSong)
             val rawUri = song.getAlbumArtUri()
-            val videoId = song.videoId
 
-            val artworkUrl = if (rawUri != null && rawUri.toString().isNotEmpty()) {
-                SongItem.enhanceThumbnailUrl(rawUri.toString())
-            } else if (!videoId.isNullOrEmpty()) {
-                "https://img.youtube.com/vi/$videoId/hqdefault.jpg"
-            } else {
-                null
-            }
+            val artworkUrl = rawUri?.toString()?.takeIf { it.isNotEmpty() }
 
             var isError by remember(artworkUrl) { mutableStateOf(false) }
 

@@ -19,8 +19,6 @@ data class SongItem(
 ) : Serializable {
 
     @JvmField var thumbnailUrl: String? = null
-    @JvmField var videoId: String? = null
-    @JvmField var artistId: String? = null
     @JvmField var lufs: Float? = null
 
     private var uriString: String? = null
@@ -56,7 +54,7 @@ data class SongItem(
         this(id, title, artist, albumId, path, 0, dateAdded)
 
     fun getAlbumArtUri(): Uri? {
-        if (thumbnailUrl != null) return enhanceThumbnailUrl(thumbnailUrl!!).toUri()
+        if (thumbnailUrl != null) return thumbnailUrl!!.toUri()
         if (albumId > 0) {
             return "content://media/external/audio/albumart/$albumId".toUri()
         }
@@ -138,49 +136,13 @@ data class SongItem(
             }
             return cleanArtist
         }
-
-        @JvmStatic
-        @JvmOverloads
-        fun createOnlineSong(videoId: String?, title: String?, artist: String?, streamUrl: String?, durationMs: Long, thumbnailUrl: String?, artistId: String? = null): SongItem {
-            val id = videoId?.hashCode()?.toLong() ?: (streamUrl?.hashCode()?.toLong() ?: System.currentTimeMillis())
-            val song = SongItem(id, title ?: "Unknown Title", artist ?: "Unknown Artist", -1, streamUrl, durationMs, System.currentTimeMillis())
-            song.contentUri = (streamUrl ?: "").toUri()
-            song.thumbnailUrl = thumbnailUrl?.let { enhanceThumbnailUrl(it) }
-            song.videoId = videoId
-            song.artistId = artistId
-            return song
-        }
-
-        @JvmStatic
-        fun enhanceThumbnailUrl(url: String): String {
-            if (url.isEmpty()) return url
-            
-            // Handle googleusercontent/ggpht dynamic image sizing parameters
-            if (url.contains("googleusercontent.com") || url.contains("ggpht.com")) {
-                val regex = "(=[ws]\\d+.*)$".toRegex()
-                return if (regex.containsMatchIn(url)) {
-                    url.replace(regex, "=w1000-h1000-l90-rj")
-                } else {
-                    "$url=w1000-h1000-l90-rj"
-                }
-            }
-            
-            // Handle standard YouTube video thumbnails (fall back safely to hqdefault)
-            if (url.contains("ytimg.com") || url.contains("youtube.com/vi/")) {
-                if (url.contains("/default.jpg") || url.contains("/mqdefault.jpg") || url.contains("/hqdefault.jpg")) {
-                    return url.replace(Regex("/(default|mqdefault)\\.jpg$"), "/hqdefault.jpg")
-                }
-            }
-            
-            return url
-        }
     }
 }
 
 fun SongItem.toPlaylistSongEntity(playlistId: Long, position: Int = 0): com.alexbyxd.sonicflow.data.db.PlaylistSongEntity {
     return com.alexbyxd.sonicflow.data.db.PlaylistSongEntity(
         playlistId = playlistId,
-        songId = this.videoId ?: this.id.toString(),
+        songId = this.id.toString(),
         title = this.title,
         artist = this.artist,
         album = "",
@@ -192,32 +154,19 @@ fun SongItem.toPlaylistSongEntity(playlistId: Long, position: Int = 0): com.alex
     )
 }
 
-fun com.alexbyxd.sonicflow.data.db.PlaylistSongEntity.toSongItem(): SongItem {
-    return if (this.songId.toLongOrNull() != null && (this.thumbnailUrl == null || !this.thumbnailUrl.startsWith("http"))) {
-        // Local device song
-        val localId = this.songId.toLong()
-        SongItem(
-            localId,
-            this.title,
-            this.artist,
-            -1L, // albumId
-            this.thumbnailUrl, // path is stored in thumbnailUrl
-            this.duration,
-            this.addedAt
-        ).apply {
-            this.lufs = this@toSongItem.lufs
-        }
-    } else {
-        // Online YouTube Music song
-        SongItem.createOnlineSong(
-            videoId = this.songId,
-            title = this.title,
-            artist = this.artist,
-            streamUrl = null,
-            durationMs = this.duration,
-            thumbnailUrl = this.thumbnailUrl
-        ).apply {
-            this.lufs = this@toSongItem.lufs
-        }
+fun com.alexbyxd.sonicflow.data.db.PlaylistSongEntity.toSongItem(): SongItem? {
+    // Every playable song is a local MediaStore entry; ids that are not media ids
+    // are leftovers from the removed online catalogue and cannot be resolved.
+    val localId = this.songId.toLongOrNull() ?: return null
+    return SongItem(
+        localId,
+        this.title,
+        this.artist,
+        -1L, // albumId
+        this.thumbnailUrl, // path is stored in thumbnailUrl
+        this.duration,
+        this.addedAt
+    ).apply {
+        this.lufs = this@toSongItem.lufs
     }
 }

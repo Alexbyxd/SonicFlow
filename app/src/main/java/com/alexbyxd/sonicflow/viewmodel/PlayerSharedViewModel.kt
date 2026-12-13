@@ -10,10 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
-import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.palette.graphics.Palette
 import coil.imageLoader
@@ -23,21 +21,13 @@ import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.db.HistoryEventEntity
 import com.alexbyxd.sonicflow.data.db.PlaylistDao
 import com.alexbyxd.sonicflow.data.db.PlaylistEntity
-import com.alexbyxd.sonicflow.data.innertube.AccountManager
-import com.alexbyxd.sonicflow.data.innertube.InnerTubeClient
-import com.alexbyxd.sonicflow.data.innertube.SearchFilter
-import com.alexbyxd.sonicflow.data.innertube.SearchItem
-import com.alexbyxd.sonicflow.data.innertube.YouTubeMusic
-import com.alexbyxd.sonicflow.data.innertube.path
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.model.toPlaylistSongEntity
 import com.alexbyxd.sonicflow.service.AudioPlaybackService
 import com.alexbyxd.sonicflow.util.FavoritesManager
 import com.alexbyxd.sonicflow.util.PlaybackStateManager
 import com.alexbyxd.sonicflow.util.PlayerHapticManager
-import com.alexbyxd.sonicflow.util.SongDownloader
 import com.alexbyxd.sonicflow.viewmodel.lyrics.PlayerLyricsStateController
-import com.google.gson.JsonElement
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,13 +36,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
-import java.util.Locale
 import java.util.Random
 import javax.inject.Inject
 import kotlin.math.abs
@@ -165,28 +153,6 @@ class PlayerSharedViewModel @Inject constructor(
         null
     )
 
-    val artistProfileMap = mutableStateMapOf<String, String>()
-
-    fun resolveArtistProfileImage(artistName: String) {
-        if (artistProfileMap.containsKey(artistName)) return
-        bgScope.launch(Dispatchers.IO) {
-            try {
-                val result = YouTubeMusic.search(artistName, SearchFilter.ARTISTS)
-                result.onSuccess { searchResult ->
-                    val artistItem = searchResult.items.firstOrNull { it is SearchItem.Artist } as? SearchItem.Artist
-                    val url = artistItem?.artist?.thumbnailUrl
-                    if (!url.isNullOrEmpty()) {
-                        withContext(Dispatchers.Main) {
-                            artistProfileMap[artistName] = url
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e("PlayerSharedViewModel", "Failed to fetch artist profile image for $artistName: ${e.message}")
-            }
-        }
-    }
-
     private var trackHistoryJob: Job? = null
 
     private fun trackHistoryForSong(song: SongItem) {
@@ -213,7 +179,7 @@ class PlayerSharedViewModel @Inject constructor(
                             
                             val historyEvent = HistoryEventEntity(
                                 eventId = insertedId ?: 0L,
-                                songId = song.videoId ?: song.id.toString(),
+                                songId = song.id.toString(),
                                 title = song.title,
                                 artist = song.artist,
                                 duration = accumulatedMs,
@@ -480,9 +446,6 @@ class PlayerSharedViewModel @Inject constructor(
     private val _isCurrentSongFavorite = MutableStateFlow(false)
     val isCurrentSongFavorite: StateFlow<Boolean> = _isCurrentSongFavorite.asStateFlow()
 
-    private val _isCurrentSongDisliked = MutableStateFlow(false)
-    val isCurrentSongDisliked: StateFlow<Boolean> = _isCurrentSongDisliked.asStateFlow()
-
     // Haptics
     private val _isHapticsEnabled = MutableStateFlow(appContext.getSharedPreferences("AppSettings", Context.MODE_PRIVATE).getBoolean("haptics_enabled", false))
     val isHapticsEnabled: StateFlow<Boolean> = _isHapticsEnabled.asStateFlow()
@@ -490,13 +453,6 @@ class PlayerSharedViewModel @Inject constructor(
     // Service Reference
     private val _audioServiceState = MutableStateFlow<AudioPlaybackService?>(null)
     val audioServiceState: StateFlow<AudioPlaybackService?> = _audioServiceState.asStateFlow()
-
-    private val _likesCount = MutableStateFlow("Like")
-    val likesCount: StateFlow<String> = _likesCount.asStateFlow()
-    val likesCountFlow get() = likesCount
-
-    private val _showSignInDialog = MutableStateFlow(false)
-    val showSignInDialog: StateFlow<Boolean> = _showSignInDialog.asStateFlow()
 
     private val _isPlayerExpanded = MutableStateFlow(false)
     val isPlayerExpanded: StateFlow<Boolean> = _isPlayerExpanded.asStateFlow()
@@ -517,10 +473,6 @@ class PlayerSharedViewModel @Inject constructor(
 
     fun setPlaybackReady(ready: Boolean) {
         _isPlaybackReady.value = ready
-    }
-
-    fun dismissSignInDialog() {
-        _showSignInDialog.value = false
     }
 
     // ========== SLEEP TIMER SYSTEM ==========
@@ -569,328 +521,6 @@ class PlayerSharedViewModel @Inject constructor(
         setSleepTimerMode(SleepTimerMode.OFF)
     }
 
-    // Dynamic likes count tracking
-    private var baseLikesCountInt = 0
-
-    private fun parseLikesCount(likesStr: String): Int {
-        var str = likesStr.uppercase().trim().replace(",", "").replace(".", "")
-        // Bail early on known non-numeric YouTube strings
-        if (str.isBlank() || str == "LIKE" || str == "LIKED" ||
-            str.contains("NO LIKE") || str.contains("HIDDEN") ||
-            !str.any(Char::isDigit)) return 0
-
-        var multiplier = 1
-        when {
-            str.endsWith("B") -> { multiplier = 1_000_000_000; str = str.removeSuffix("B") }
-            str.endsWith("M") -> { multiplier = 1_000_000;     str = str.removeSuffix("M") }
-            str.endsWith("K") -> { multiplier = 1_000;         str = str.removeSuffix("K") }
-        }
-        return ((str.toDoubleOrNull() ?: return 0) * multiplier).toInt()
-    }
-
-    private fun formatLikesCount(count: Int): String {
-        if (count <= 0) return "Like"
-        if (count < 10_000) { // Under 10,000 likes, show the exact count with commas for interactive increment visibility (e.g. 1,234 -> 1,235)
-            return String.format(Locale.US, "%,d", count)
-        }
-        if (count < 1_000_000) {
-            val k = count / 1_000.0
-            return String.format(Locale.US, "%.1fK", k).replace(".0K", "K")
-        }
-        val m = count / 1_000_000.0
-        return String.format(Locale.US, "%.1fM", m).replace(".0M", "M")
-    }
-
-    private fun updateLikesCountDisplay(userLiked: Boolean) {
-        if (baseLikesCountInt <= 0) {
-            _likesCount.value = if (userLiked) "1" else "Like"
-            return
-        }
-        val targetCount = if (userLiked) baseLikesCountInt + 1 else baseLikesCountInt
-        _likesCount.value = formatLikesCount(targetCount)
-    }
-
-    private var engagementJob: Job? = null
-
-    private fun fetchEngagementAndHistoryForSong(song: SongItem) {
-        if (song.videoId.isNullOrEmpty()) {
-            baseLikesCountInt = 0
-            _likesCount.value = "Like"
-            return
-        }
-
-        engagementJob?.cancel()
-        engagementJob = bgScope.launch(Dispatchers.IO) {
-            try {
-                // Initialize default state
-                withContext(Dispatchers.Main) {
-                    _likesCount.value = "Like"
-                }
-                baseLikesCountInt = 0
-
-                // Fetch player info for likes count
-                val playerResult = YouTubeMusic.player(song.videoId).getOrNull()
-
-                // Fallback Chain for Real Likes Count
-                var likesCountStr = playerResult?.likesCount
-                var remoteLikeStatus: Boolean?
-
-                // Always try nextYoutubeWeb endpoint (highly reliable for authenticated like status and guest likes)
-                try {
-                    val nextYoutubeWebJson = InnerTubeClient.nextYoutubeWeb(song.videoId)
-                    remoteLikeStatus = parseLikeStatusFromNextResponse(nextYoutubeWebJson)
-                    if (likesCountStr.isNullOrBlank()) {
-                        likesCountStr = parseLikesFromNextResponse(nextYoutubeWebJson)
-                        if (!likesCountStr.isNullOrBlank()) {
-                            Log.d("LikesFix", "Count resolved from nextYoutubeWeb: $likesCountStr")
-                        }
-                    }
-                    if (remoteLikeStatus != null) {
-                        Log.d("LikesFix", "Remote like status resolved: $remoteLikeStatus")
-                        withContext(Dispatchers.Main) {
-                            favoritesManager?.setFavorite(song.id, remoteLikeStatus)
-                            _isCurrentSongFavorite.value = remoteLikeStatus
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.w("LikesFix", "nextYoutubeWeb failed: ${e.message}")
-                }
-
-                // Fallback 2: Try nextAndroid endpoint (extremely reliable for mobile engagement/exact likes)
-                if (likesCountStr.isNullOrBlank()) {
-                    try {
-                        val nextAndroidJson = InnerTubeClient.nextAndroid(song.videoId)
-                        likesCountStr = parseLikesFromNextResponse(nextAndroidJson)
-                        if (!likesCountStr.isNullOrBlank()) {
-                            Log.d("LikesFix", "Count resolved from nextAndroid: $likesCountStr")
-                        }
-                    } catch (e: Exception) {
-                        Log.w("LikesFix", "nextAndroid failed: ${e.message}")
-                    }
-                }
-
-                // Fallback 3: Try next web remix endpoint
-                if (likesCountStr.isNullOrBlank()) {
-                    try {
-                        val nextJson = InnerTubeClient.next(song.videoId)
-                        likesCountStr = parseLikesFromNextResponse(nextJson)
-                        if (!likesCountStr.isNullOrBlank()) {
-                            Log.d("LikesFix", "Count resolved from next(WEB_REMIX): $likesCountStr")
-                        }
-                    } catch (e: Exception) {
-                        Log.w("LikesFix", "next(WEB_REMIX) failed: ${e.message}")
-                    }
-                }
-
-                if (likesCountStr.isNullOrBlank()) {
-                    Log.e("LikesFix", "All tiers failed — no likes count found for videoId=${song.videoId}")
-                }
-
-                likesCountStr?.let { count ->
-                    baseLikesCountInt = parseLikesCount(count)
-                    // Post to Main thread safely to update display Flow
-                    withContext(Dispatchers.Main) {
-                        updateLikesCountDisplay(_isCurrentSongFavorite.value)
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to report playback start or fetch engagement: ${e.message}")
-            }
-        }
-    }
-
-    private fun parseLikeStatusFromNextResponse(json: JsonElement): Boolean? {
-        if (json.isJsonObject) {
-            val obj = json.asJsonObject
-            
-            // ── CHECK 0b (NEW): segmentedLikeDislikeButtonViewModel ─────────────
-            // Newer ViewComponent-based layout (YouTube 2025+)
-            if (obj.has("segmentedLikeDislikeButtonViewModel")) {
-                val vm = obj.getAsJsonObject("segmentedLikeDislikeButtonViewModel")
-                val lbvm = vm.get("likeButtonViewModel")
-                if (lbvm != null && lbvm.isJsonObject) {
-                    val lbvmObj = lbvm.asJsonObject
-                    // Check for nested toggleButtonViewModel configurations
-                    lbvmObj.path("toggleButtonViewModel.toggleButtonViewModel.isToggled")?.asBoolean?.let { return it }
-                    lbvmObj.path("toggleButtonViewModel.isToggled")?.asBoolean?.let { return it }
-                }
-            }
-
-            if (obj.has("likeButtonViewModel")) {
-                val lbvmObj = obj.getAsJsonObject("likeButtonViewModel")
-                lbvmObj.path("toggleButtonViewModel.toggleButtonViewModel.isToggled")?.asBoolean?.let { return it }
-                lbvmObj.path("toggleButtonViewModel.isToggled")?.asBoolean?.let { return it }
-            }
-
-            // Check for segmentedLikeDislikeButtonRenderer
-            if (obj.has("segmentedLikeDislikeButtonRenderer")) {
-                val seg = obj.getAsJsonObject("segmentedLikeDislikeButtonRenderer")
-                val likeButtonEl = seg.get("likeButton")
-                if (likeButtonEl != null && likeButtonEl.isJsonObject) {
-                    val inner = likeButtonEl.asJsonObject
-                    if (inner.has("toggleButtonRenderer")) {
-                        val tbr = inner.getAsJsonObject("toggleButtonRenderer")
-                        return tbr.get("isToggled")?.asBoolean ?: false
-                    }
-                    if (inner.has("likeButtonRenderer")) {
-                        val lbr = inner.getAsJsonObject("likeButtonRenderer")
-                        val status = lbr.get("likeStatus")?.asString
-                        if (status != null) {
-                            return status == "LIKE"
-                        }
-                    }
-                }
-            }
-            
-            // Check for toggleButtonRenderer representing LIKE icon
-            if (obj.has("toggleButtonRenderer")) {
-                val toggleRenderer = obj.getAsJsonObject("toggleButtonRenderer")
-                val iconType = toggleRenderer.path("defaultIcon.iconType")?.asString 
-                    ?: toggleRenderer.path("defaultIcon.icon.iconType")?.asString
-                val isLikeButton = iconType == "LIKE" || iconType?.contains("THUMB", ignoreCase = true) == true || iconType?.contains("FAVORITE", ignoreCase = true) == true
-                
-                if (isLikeButton) {
-                    return toggleRenderer.get("isToggled")?.asBoolean ?: false
-                }
-            }
-
-            if (obj.has("likeButtonRenderer")) {
-                val lbr = obj.getAsJsonObject("likeButtonRenderer")
-                val status = lbr.get("likeStatus")?.asString
-                if (status != null) {
-                    return status == "LIKE"
-                }
-            }
-            
-            for (entry in obj.entrySet()) {
-                val result = parseLikeStatusFromNextResponse(entry.value)
-                if (result != null) return result
-            }
-        } else if (json.isJsonArray) {
-            val arr = json.asJsonArray
-            for (element in arr) {
-                val result = parseLikeStatusFromNextResponse(element)
-                if (result != null) return result
-            }
-        }
-        return null
-    }
-
-    private fun parseLikesFromNextResponse(json: JsonElement): String? {
-        if (json.isJsonObject) {
-            val obj = json.asJsonObject
-
-            // ── CHECK 0 (NEW): segmentedLikeDislikeButtonRenderer ──────────────
-            // Current YouTube /next response format (2024-2025)
-            if (obj.has("segmentedLikeDislikeButtonRenderer")) {
-                val seg = obj.getAsJsonObject("segmentedLikeDislikeButtonRenderer")
-                // Path: likeButton -> likeButtonRenderer -> likeCount / likesCount
-                val likeButtonEl = seg.get("likeButton")
-                if (likeButtonEl != null && likeButtonEl.isJsonObject) {
-                    val inner = likeButtonEl.asJsonObject
-                    if (inner.has("likeButtonRenderer")) {
-                        val lbr = inner.getAsJsonObject("likeButtonRenderer")
-                        val el = lbr.get("likeCount") ?: lbr.get("likesCount")
-                        if (el != null && el.isJsonPrimitive) {
-                            val s = el.asString
-                            if (s.isNotBlank()) return s
-                        }
-                    }
-                }
-            }
-
-            // ── CHECK 0b (NEW): segmentedLikeDislikeButtonViewModel ─────────────
-            // Newer ViewComponent-based layout (YouTube 2025+)
-            if (obj.has("segmentedLikeDislikeButtonViewModel")) {
-                val vm = obj.getAsJsonObject("segmentedLikeDislikeButtonViewModel")
-                // likeButtonViewModel -> likeCountEntity -> likeCountIfLiked / likeCountIfIndifferent
-                val lbvm = vm.get("likeButtonViewModel")
-                if (lbvm != null && lbvm.isJsonObject) {
-                    val lbvmObj = lbvm.asJsonObject
-                    // toggledText holds the "liked" count string
-                    lbvmObj.path("toggleButtonViewModel.toggledText.styleText.style1.text.content")
-                        ?.asString?.let { if (it.isNotBlank() && it.any(Char::isDigit)) return it }
-                    // defaultText holds the unliked count string
-                    lbvmObj.path("toggleButtonViewModel.defaultText.styleText.style1.text.content")
-                        ?.asString?.let { if (it.isNotBlank() && it.any(Char::isDigit)) return it }
-                }
-            }
-            
-            // Check for factoidRenderer representing likes (Highly reliable standard YouTube engagement panel)
-            if (obj.has("factoidRenderer")) {
-                val factoid = obj.getAsJsonObject("factoidRenderer")
-                val label = factoid.path("label.runs.0.text")?.asString 
-                    ?: factoid.path("label.simpleText")?.asString
-                val isLikesFactoid = label?.contains("like", ignoreCase = true) == true
-                if (isLikesFactoid) {
-                    factoid.path("value.simpleText")?.asString?.let { if (it.isNotBlank()) return it }
-                    factoid.path("value.runs.0.text")?.asString?.let { if (it.isNotBlank()) return it }
-                }
-            }
-
-            // Check for likeButtonRenderer
-            if (obj.has("likeButtonRenderer")) {
-                val likeRenderer = obj.getAsJsonObject("likeButtonRenderer")
-                
-                val likesCountEl = likeRenderer.get("likesCount") ?: likeRenderer.get("likeCount")
-                if (likesCountEl != null) {
-                    if (likesCountEl.isJsonPrimitive) {
-                        val str = likesCountEl.asString
-                        if (str.isNotBlank()) return str
-                    } else if (likesCountEl.isJsonObject) {
-                        val countObj = likesCountEl.asJsonObject
-                        countObj.get("simpleText")?.asString?.let { if (it.isNotBlank()) return it }
-                        countObj.getAsJsonArray("runs")?.firstOrNull()?.asJsonObject?.get("text")?.asString?.let {
-                            if (it.isNotBlank()) return it
-                        }
-                    }
-                }
-                
-                val likesText = likeRenderer.getAsJsonObject("likesCountText") ?: likeRenderer.getAsJsonObject("likeCountText")
-                if (likesText != null) {
-                    likesText.get("simpleText")?.asString?.let { if (it.isNotBlank()) return it }
-                    likesText.getAsJsonArray("runs")?.firstOrNull()?.asJsonObject?.get("text")?.asString?.let {
-                        if (it.isNotBlank()) return it
-                    }
-                }
-            }
-            
-            // Check for toggleButtonRenderer representing LIKE icon
-            if (obj.has("toggleButtonRenderer")) {
-                val toggleRenderer = obj.getAsJsonObject("toggleButtonRenderer")
-                val iconType = toggleRenderer.path("defaultIcon.iconType")?.asString 
-                    ?: toggleRenderer.path("defaultIcon.icon.iconType")?.asString
-                val isLikeButton = iconType == "LIKE" || iconType?.contains("THUMB", ignoreCase = true) == true || iconType?.contains("FAVORITE", ignoreCase = true) == true
-                
-                if (isLikeButton) {
-                    toggleRenderer.path("defaultText.simpleText")?.asString?.let { if (it.isNotBlank()) return it }
-                    toggleRenderer.path("defaultText.runs.0.text")?.asString?.let { if (it.isNotBlank()) return it }
-                    toggleRenderer.path("toggledText.simpleText")?.asString?.let { if (it.isNotBlank()) return it }
-                    toggleRenderer.path("toggledText.runs.0.text")?.asString?.let { if (it.isNotBlank()) return it }
-                }
-            }
-            
-            // Recurse down object entries
-            for (entry in obj.entrySet()) {
-                val result = parseLikesFromNextResponse(entry.value)
-                if (result != null) return result
-            }
-        } else if (json.isJsonArray) {
-            val arr = json.asJsonArray
-            for (element in arr) {
-                val result = parseLikesFromNextResponse(element)
-                if (result != null) return result
-            }
-        }
-        return null
-    }
-
-    private val _isCurrentSongDownloaded = MutableStateFlow(false)
-    val isCurrentSongDownloaded: StateFlow<Boolean> = _isCurrentSongDownloaded.asStateFlow()
-
-    private val _currentSongDownloadProgress = MutableStateFlow<Int?>(null)
-    val currentSongDownloadProgress: StateFlow<Int?> = _currentSongDownloadProgress.asStateFlow()
-
     // ========== INITIALIZATION ==========
 
     init {
@@ -898,8 +528,6 @@ class PlayerSharedViewModel @Inject constructor(
         loadLastPlaybackState()
         bgScope.launch(Dispatchers.Main) {
             currentSong.collect { song ->
-                _likesCount.value = "Like"
-                _isCurrentSongDisliked.value = false
                 if (song != null) {
                     // Load embedded artwork bytes for legacy notification/artwork references
                     val embedded = withContext(Dispatchers.IO) { song.getEmbeddedPicture(appContext) }
@@ -909,41 +537,12 @@ class PlayerSharedViewModel @Inject constructor(
                     _miniPlayerBlendColor.value = colors.first
                     _playerBackgroundColor.value = colors.second
 
-                    // Trigger exact real engagement likes count and watch history fetching
-                    fetchEngagementAndHistoryForSong(song)
                     trackHistoryForSong(song)
                 } else {
                     _currentSongArtwork.value = null
                     _miniPlayerBlendColor.value = 0
                     _playerBackgroundColor.value = 0xFF0F0F0F.toInt()
                 }
-            }
-        }
-
-        bgScope.launch(Dispatchers.Default) {
-            combine(
-                currentSong,
-                SongDownloader.downloadProgress
-            ) { song, progressMap ->
-                if (song == null) {
-                    false to null
-                } else {
-                    val videoId = song.videoId
-                    if (videoId.isNullOrEmpty()) {
-                        true to null
-                    } else {
-                        val progress = progressMap[videoId]
-                        if (progress != null) {
-                            false to progress
-                        } else {
-                            val downloaded = SongDownloader.isSongDownloaded(appContext, song)
-                            downloaded to null
-                        }
-                    }
-                }
-            }.collect { (downloaded, progress) ->
-                _isCurrentSongDownloaded.value = downloaded
-                _currentSongDownloadProgress.value = progress
             }
         }
     }
@@ -1102,7 +701,6 @@ class PlayerSharedViewModel @Inject constructor(
         _currentSong.value?.let { song ->
             val isFav = ids.contains(song.id)
             _isCurrentSongFavorite.value = isFav
-            updateLikesCountDisplay(isFav)
         }
     }
 
@@ -1131,10 +729,6 @@ class PlayerSharedViewModel @Inject constructor(
                 _duration.value = lastSong.duration.toInt()
                 _currentPosition.value = lastPos.toInt()
 
-                // Prepare lazy resolver pointer
-                if (!lastSong.videoId.isNullOrEmpty()) {
-                    lastSong.contentUri = "innertube://${lastSong.videoId}".toUri()
-                }
                 _songUri.value = lastSong.contentUri
             }
         }
@@ -1206,83 +800,12 @@ class PlayerSharedViewModel @Inject constructor(
         val song = _currentSong.value ?: return
         val manager = favoritesManager ?: return
 
-        // Guard guest likes: Prompts premium Sign In Dialog
-        if (!AccountManager.isLoggedIn(appContext)) {
-            _showSignInDialog.value = true
-            return
-        }
-
         val newState = !manager.isFavorite(song.id)
         manager.setFavorite(song.id, newState)
         _isCurrentSongFavorite.value = newState
-        updateLikesCountDisplay(newState)
         PlayerHapticManager.triggerInteractionHaptic(appContext, "haptic_favorite")
 
-        // If we liked it, we cannot have it disliked
-        if (newState) {
-            _isCurrentSongDisliked.value = false
-        }
-
         audioService?.updateWidgetState(_isPlaying.value)
-
-        // Sync like status to YouTube Music in the background
-        if (!song.videoId.isNullOrEmpty()) {
-            bgScope.launch(Dispatchers.IO) {
-                try {
-                    val status = if (newState) {
-                        YouTubeMusic.LikeStatus.LIKE
-                    } else {
-                        YouTubeMusic.LikeStatus.INDIFFERENT
-                    }
-                    val result = YouTubeMusic.updateLikeStatus(song.videoId!!, status)
-                    Log.d(TAG, "Synced like status to YouTube Music for ${song.title}: success=${result.getOrDefault(false)}")
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to sync like to YouTube Music: ${e.message}")
-                }
-            }
-        }
-    }
-
-    fun toggleDislike() {
-        val song = _currentSong.value ?: return
-        
-        // Guard guest dislikes: Prompts premium Sign In Dialog
-        if (!AccountManager.isLoggedIn(appContext)) {
-            _showSignInDialog.value = true
-            return
-        }
-
-        val newState = !_isCurrentSongDisliked.value
-        _isCurrentSongDisliked.value = newState
-
-        // If we are now disliking, we cannot have it liked
-        if (newState && _isCurrentSongFavorite.value) {
-            val manager = favoritesManager
-            if (manager != null) {
-                manager.setFavorite(song.id, false)
-                _isCurrentSongFavorite.value = false
-                updateLikesCountDisplay(false)
-            }
-        }
-
-        audioService?.updateWidgetState(_isPlaying.value)
-
-        // Sync dislike status to YouTube Music in the background
-        if (!song.videoId.isNullOrEmpty()) {
-            bgScope.launch(Dispatchers.IO) {
-                try {
-                    val status = if (newState) {
-                        YouTubeMusic.LikeStatus.DISLIKE
-                    } else {
-                        YouTubeMusic.LikeStatus.INDIFFERENT
-                    }
-                    val result = YouTubeMusic.updateLikeStatus(song.videoId!!, status)
-                    Log.d(TAG, "Synced dislike status to YouTube Music for ${song.title}: success=${result.getOrDefault(false)}")
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to sync dislike to YouTube Music: ${e.message}")
-                }
-            }
-        }
     }
 
     fun toggleLoopMode() {
@@ -1438,15 +961,6 @@ class PlayerSharedViewModel @Inject constructor(
     fun setSongList(songs: List<SongItem>) {
         _songList.value = songs
         Log.d(TAG, "Song list updated: ${songs.size} songs")
-        
-        // Proactive queue warmer
-        if (songs.isNotEmpty()) {
-            bgScope.launch(Dispatchers.IO) {
-                songs.take(3).forEach { song ->
-                    song.videoId?.let { YouTubeMusic.prefetchStream(it) }
-                }
-            }
-        }
     }
 
     fun setLocalSongs(songs: List<SongItem>) {
@@ -1469,12 +983,6 @@ class PlayerSharedViewModel @Inject constructor(
 
         val song = songs[index]
 
-        // Force innertube:// scheme for ALL YouTube Music songs to guarantee fresh stream resolution
-        if (!song.videoId.isNullOrEmpty()) {
-            song.contentUri = "innertube://${song.videoId}".toUri()
-            Log.d(TAG, "Injected lazy resolver URI for: ${song.title}")
-        }
-
         // Auto-reset 8D
         if (_currentSong.value?.id != song.id) {
             if (_is8DEnabled.value) {
@@ -1494,10 +1002,6 @@ class PlayerSharedViewModel @Inject constructor(
         }
 
         _isCurrentSongFavorite.value = favoritesManager?.isFavorite(song.id) ?: false
-        baseLikesCountInt = 0
-        _likesCount.value = "Like"
-
-
 
         audioService?.let {
             // 1. Start playback immediately
@@ -1509,35 +1013,12 @@ class PlayerSharedViewModel @Inject constructor(
             } else {
                 it.setSongMetadataById(song.title, song.albumId)
             }
-            
-            // Personalization history
-            updateRecentArtists(song.artist)
         } ?: run {
             // Service not yet bound — queue for when it connects
             Log.w(TAG, "AudioService not bound yet, song queued for cold-start loading")
         }
         
         savePlaybackState()
-        prefetchNextPredictedSongs()
-    }
-
-    private fun updateRecentArtists(artist: String?) {
-        if (artist.isNullOrBlank() || artist.equals("<unknown>", ignoreCase = true)) return
-        
-        bgScope.launch(Dispatchers.IO) {
-            val prefs = appContext.getSharedPreferences("explore_prefs", Context.MODE_PRIVATE)
-            val history = prefs.getString("recent_artists_list", "") ?: ""
-            val currentList = history.split("|").filter { it.isNotBlank() }.toMutableList()
-            
-            currentList.remove(artist.trim())
-            currentList.add(0, artist.trim())
-            val trimmed = currentList.take(3)
-            
-            prefs.edit {
-                putString("recent_artists_list", trimmed.joinToString("|"))
-                    .putString("last_played_artist", artist)
-            }
-        }
     }
 
     fun findSongById(songId: Long): SongItem? {
@@ -1551,15 +1032,14 @@ class PlayerSharedViewModel @Inject constructor(
         if (currentId == songId) {
             val title = item.mediaMetadata.title?.toString() ?: "Unknown"
             val artist = item.mediaMetadata.artist?.toString() ?: "Unknown"
-            val videoId = item.mediaId
-            val artworkUri = item.mediaMetadata.artworkUri?.toString()
-            return SongItem.createOnlineSong(
-                videoId = videoId,
-                title = title,
-                artist = artist,
-                streamUrl = item.localConfiguration?.uri?.toString(),
-                durationMs = service.player.duration,
-                thumbnailUrl = artworkUri
+            return SongItem(
+                currentId,
+                title,
+                artist,
+                -1L,
+                item.localConfiguration?.uri?.path,
+                service.player.duration,
+                System.currentTimeMillis() / 1000
             )
         }
         return null
@@ -1601,9 +1081,7 @@ class PlayerSharedViewModel @Inject constructor(
         if (nextIndex >= 0) {
             playSongAtIndex(nextIndex)
         } else {
-            _currentSong.value?.videoId?.let {
-                YouTubeMusic.fetchAndAppendRelatedSongs(this, it)
-            } ?: audioService?.pause()
+            audioService?.pause()
         }
     }
 
@@ -1660,28 +1138,6 @@ class PlayerSharedViewModel @Inject constructor(
         return if (next >= songs.size) {
             if (mode == REPEAT_ALL) 0 else -1
         } else next
-    }
-
-    private fun prefetchNextPredictedSongs() {
-        val nextIdx = getNextSongIndex()
-        if (nextIdx >= 0) {
-            val songs = _songList.value
-            if (nextIdx < songs.size) {
-                songs[nextIdx].videoId?.let { YouTubeMusic.prefetchStream(it) }
-            }
-        }
-    }
-
-    private var specJob: kotlinx.coroutines.Job? = null
-    
-    /**
-     * Touch prediction prefetching. Call this on ACTION_DOWN.
-     */
-    fun specPrefetch(song: SongItem) {
-        specJob?.cancel()
-        specJob = bgScope.launch(Dispatchers.IO) {
-            song.videoId?.let { YouTubeMusic.prefetchStream(it) }
-        }
     }
 
     // ========== QUEUE MANAGEMENT ==========

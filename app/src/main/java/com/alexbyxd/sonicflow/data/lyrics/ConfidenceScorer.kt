@@ -126,7 +126,6 @@ class ConfidenceScorer {
             "SyncLRC" -> 0.95f
             "EmbeddedID3" -> 0.90f
             "LocalLrc" -> 0.90f
-            "YouTube Music" -> 0.85f
             "OVH" -> 0.70f
             "SomeRandom" -> 0.60f
             else -> 0.50f

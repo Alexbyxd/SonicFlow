@@ -105,22 +105,10 @@ package com.alexbyxd.sonicflow.ui.onboarding
     ) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
-        val pagerState = rememberPagerState(pageCount = { 9 })
+        val pagerState = rememberPagerState(pageCount = { 8 })
         val prefs = remember { context.getSharedPreferences("AppSettings", Context.MODE_PRIVATE) }
         val vibrator = remember { context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator }
         val hasHaptics = remember { vibrator?.hasVibrator() == true }
-        
-        var isLoggedIn by remember { mutableStateOf(com.alexbyxd.sonicflow.data.innertube.AccountManager.isLoggedIn(context)) }
-        var userName by remember { mutableStateOf("Connected User") }
-        var userProfileUrl by remember { mutableStateOf<String?>(null) }
-        
-        LaunchedEffect(isLoggedIn) {
-            if (isLoggedIn) {
-                val result = com.alexbyxd.sonicflow.data.innertube.YouTubeMusic.accountProfile()
-                userName = result.getOrNull()?.name ?: "Connected User"
-                userProfileUrl = result.getOrNull()?.avatarUrl
-            }
-        }
         
         var hapticsLevel by rememberSaveable { mutableFloatStateOf(prefs.getFloat("vibration_strength", 80f)) }
         var themeMode by rememberSaveable { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
@@ -149,7 +137,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
     
         Scaffold(
             bottomBar = {
-                val isNextEnabled = if (pagerState.currentPage == 4) allPermissionsGranted else true
+                val isNextEnabled = if (pagerState.currentPage == 3) allPermissionsGranted else true
                 SetupBottomBar(
                     pagerState = pagerState,
                     isNextEnabled = isNextEnabled,
@@ -202,19 +190,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
                         0 -> WelcomePage(pageOffsetProvider)
                         1 -> EcosystemPage(pageOffsetProvider)
                         2 -> FeatureListPage(pageOffsetProvider)
-                        3 -> SignInPage(
-                            pageOffsetProvider = pageOffsetProvider,
-                            isLoggedIn = isLoggedIn,
-                            userName = userName,
-                            userProfileUrl = userProfileUrl,
-                            onLoginSuccess = { isLoggedIn = true },
-                            onGuestClick = {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(4) 
-                                }
-                            }
-                        )
-                        4 -> PermissionsPage(
+                        3 -> PermissionsPage(
                             pageOffsetProvider = pageOffsetProvider,
                             audioGranted = audioGranted,
                             notifGranted = notifGranted,
@@ -223,7 +199,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
                             onRequestNotif = { notifPermission?.let { permissionLauncher.launch(arrayOf(it)) } },
                             onRequestMic = { permissionLauncher.launch(arrayOf(micPermission)) }
                         )
-                        5 -> ThemeSelectionPage(
+                        4 -> ThemeSelectionPage(
                             pageOffsetProvider = pageOffsetProvider,
                             themeMode = themeMode,
                             onThemeChanged = { 
@@ -231,7 +207,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
                                 prefs.edit { putString("theme_mode", it) }
                             }
                         )
-                        6 -> NavigationStylePage(
+                        5 -> NavigationStylePage(
                             pageOffsetProvider = pageOffsetProvider,
                             hideNavLabels = hideNavLabels,
                             dynamicNavStyle = dynamicNavStyle,
@@ -244,7 +220,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
                                 prefs.edit { putBoolean("dynamic_nav_style", it) }
                             }
                         )
-                        7 -> PreferencesPage(
+                        6 -> PreferencesPage(
                             pageOffsetProvider = pageOffsetProvider,
                             hapticsLevel = hapticsLevel,
                             onHapticsLevelChanged = {
@@ -261,11 +237,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
                                 }
                             }
                         )
-                        8 -> FinishPage(
-                            pageOffsetProvider = pageOffsetProvider,
-                            isLoggedIn = isLoggedIn,
-                            userProfileUrl = userProfileUrl
-                        )
+                        7 -> FinishPage(pageOffsetProvider = pageOffsetProvider)
                     }
                 }
             }
@@ -386,7 +358,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
     fun EcosystemPage(pageOffsetProvider: () -> Float) {
         ImmersivePageLayout(
             pageOffsetProvider = pageOffsetProvider,
-            drawableRes = R.drawable.ic_youtube_music,
+            drawableRes = R.drawable.ic_applogo,
             iconTint = MaterialTheme.colorScheme.onSurface
         ) {
             Text(
@@ -405,7 +377,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Stream millions of tracks or play your local library, perfectly synced.",
+                text = "Every track already on your phone, organised in one beautiful library.",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Normal,
                 fontSize = 18.sp,
@@ -434,7 +406,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "Stream",
+                    text = "Play",
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 32.sp,
@@ -475,7 +447,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
             }
             Spacer(modifier = Modifier.height(24.dp))
             Text(
-                text = "Karaoke lyrics, powerful search, and offline downloads all in one place.",
+                text = "Karaoke lyrics, playlists, and every audio file you own in one place.",
                 style = MaterialTheme.typography.bodyLarge,
                 fontSize = 16.sp,
                 lineHeight = 24.sp,
@@ -945,172 +917,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
     }
     
     @Composable
-    fun SignInPage(
-        pageOffsetProvider: () -> Float,
-        isLoggedIn: Boolean,
-        userName: String,
-        userProfileUrl: String?,
-        onLoginSuccess: () -> Unit,
-        onGuestClick: () -> Unit
-    ) {
-        var showWebView by remember { mutableStateOf(false) }
-
-        if (showWebView) {
-            val accountViewModel: com.alexbyxd.sonicflow.viewmodel.AccountViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-            androidx.compose.ui.window.Dialog(
-                onDismissRequest = { showWebView = false },
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                com.alexbyxd.sonicflow.ui.explore.GoogleSignInScreen(
-                    accountViewModel = accountViewModel,
-                    onSignInSuccess = { 
-                        showWebView = false 
-                        onLoginSuccess()
-                    },
-                    onNavigateUp = { showWebView = false },
-                    isOnboarding = true
-                )
-            }
-        }
-
-        ImmersivePageLayout(
-            pageOffsetProvider = pageOffsetProvider,
-            drawableRes = if (isLoggedIn && userProfileUrl != null) null else R.drawable.ic_youtube_music,
-            imageUrl = if (isLoggedIn) userProfileUrl else null,
-            iconTint = MaterialTheme.colorScheme.onSurface
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.Start
-            ) {
-                if (isLoggedIn) {
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Text(
-                        text = "Welcome,\n$userName",
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 42.sp,
-                        lineHeight = 48.sp,
-                        letterSpacing = (-0.5).sp,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.graphicsLayer { 
-                            val offset = pageOffsetProvider()
-                            translationY = offset * -30f
-                            alpha = 1f - kotlin.math.abs(offset * 1.5f)
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(percent = 50),
-                        modifier = Modifier.graphicsLayer {
-                            val offset = pageOffsetProvider()
-                            translationY = offset * -20f
-                            alpha = 1f - kotlin.math.abs(offset * 1.5f)
-                        }
-                    ) {
-                        Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Login Successful", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(120.dp))
-                } else {
-                    Text(
-                        text = "Sign In &\nSync.",
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 42.sp,
-                        lineHeight = 48.sp,
-                        letterSpacing = (-0.5).sp,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.graphicsLayer { 
-                            val offset = pageOffsetProvider()
-                            translationY = offset * -30f
-                            alpha = 1f - kotlin.math.abs(offset * 1.5f)
-                        }
-                    )
-        
-                    Spacer(modifier = Modifier.height(20.dp))
-        
-                    Text(
-                        text = "Connect your account to sync playlists, liked songs, and preferences across all your devices.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 24.sp,
-                        modifier = Modifier.graphicsLayer {
-                            val offset = pageOffsetProvider()
-                            translationY = offset * -20f
-                            alpha = 1f - kotlin.math.abs(offset * 1.5f)
-                        }
-                    )
-
-                    Spacer(modifier = Modifier.height(40.dp))
-
-                    androidx.compose.material3.Button(
-                        onClick = { showWebView = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .graphicsLayer {
-                                val offset = pageOffsetProvider()
-                                translationY = offset * -10f
-                                alpha = 1f - kotlin.math.abs(offset * 1.5f)
-                            },
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_youtube_music),
-                            contentDescription = "YouTube Music",
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "Continue with YouTube Music",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = onGuestClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .graphicsLayer {
-                                val offset = pageOffsetProvider()
-                                translationY = offset * -5f
-                                alpha = 1f - kotlin.math.abs(offset * 1.5f)
-                            },
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
-                        Text(
-                            text = "Continue as Guest",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                    }
-                    
-                    Spacer(modifier = Modifier.height(32.dp))
-                }
-            }
-        }
-    }
-    
-    @Composable
-    fun FinishPage(
-        pageOffsetProvider: () -> Float,
-        isLoggedIn: Boolean,
-        userProfileUrl: String?
-    ) {
+    fun FinishPage(pageOffsetProvider: () -> Float) {
         val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "pulse")
         val pulseAlpha by infiniteTransition.animateFloat(
             initialValue = 0.4f,
@@ -1124,8 +931,7 @@ package com.alexbyxd.sonicflow.ui.onboarding
     
         ImmersivePageLayout(
             pageOffsetProvider = pageOffsetProvider,
-            drawableRes = if (isLoggedIn && userProfileUrl != null) null else R.drawable.ic_applogo,
-            imageUrl = if (isLoggedIn) userProfileUrl else null,
+            drawableRes = R.drawable.ic_applogo,
             iconTint = MaterialTheme.colorScheme.onSurface
         ) {
             Column(

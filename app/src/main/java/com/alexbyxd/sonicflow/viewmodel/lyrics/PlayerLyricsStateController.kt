@@ -92,8 +92,7 @@ class PlayerLyricsStateController(private val logTag: String) {
                 keepExistingLyricsOnNotFound = true,
                 instrumentalMessage = "Instrumental track - no vocals",
                 logUpgrades = true
-            ),
-            song.videoId
+            )
         )
     }
 
@@ -124,8 +123,7 @@ class PlayerLyricsStateController(private val logTag: String) {
                 keepExistingLyricsOnNotFound = false,
                 instrumentalMessage = "Instrumental track",
                 logUpgrades = false
-            ),
-            song.videoId
+            )
         )
     }
 

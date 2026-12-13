@@ -121,8 +121,7 @@ class LyricsFetchManager private constructor(context: Context) {
         album: String?,
         durationMs: Long,
         filePath: String?,
-        callback: LyricsCallback,
-        videoId: String? = null
+        callback: LyricsCallback
     ) {
         // Cancel any ongoing fetch
         cancelCurrent()
@@ -133,7 +132,7 @@ class LyricsFetchManager private constructor(context: Context) {
             if (cancelled.get()) return@submit
 
             // Repair metadata
-            val track = metadataRepair.repair(title, artist, album, durationMs, filePath, videoId)
+            val track = metadataRepair.repair(title, artist, album, durationMs, filePath)
             currentTrackKey = track.getCacheKey()
 
             telemetry.logSearchStart(track)
@@ -267,16 +266,15 @@ class LyricsFetchManager private constructor(context: Context) {
         album: String?,
         durationMs: Long,
         filePath: String?,
-        callback: LyricsCallback,
-        videoId: String? = null
+        callback: LyricsCallback
     ) {
-        val track = metadataRepair.repair(title, artist, album, durationMs, filePath, videoId)
+        val track = metadataRepair.repair(title, artist, album, durationMs, filePath)
         cacheManager.evict(track) // Clear ALL cache for this track
         providerStats.resetAll() // Reset provider failure state
         Log.d(TAG, "Retry: evicted cache and reset stats for ${track.getCacheKey()}")
 
         // Now do a full fetch
-        fetchLyrics(title, artist, album, durationMs, filePath, callback, videoId)
+        fetchLyrics(title, artist, album, durationMs, filePath, callback)
     }
 
     /**
@@ -370,13 +368,6 @@ class LyricsFetchManager private constructor(context: Context) {
         // LOCAL PROVIDERS (no network, highest priority)
         // ═══════════════════════════════════════════
         providers.add(EmbeddedLyricsProvider())
-
-        // ═══════════════════════════════════════════
-        // YOUTUBE MUSIC PROVIDER (official source, highest network priority)
-        // ═══════════════════════════════════════════
-        providers.add(com.alexbyxd.sonicflow.data.lyrics.providers.YouTubeMusicLyricsProvider())
-
-
 
         // ═══════════════════════════════════════════
         // LINE-BY-LINE PROVIDERS (standard sync)

@@ -48,10 +48,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Favorite
@@ -791,7 +789,6 @@ fun ActionButtonRow2(
     actionListener: SongActionsBottomSheet.ActionListener?,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -860,7 +857,7 @@ fun ActionButtonRow2(
                 .weight(nextWeight)
                 .height(72.dp)
                 .zIndex(if (nextPressed) 1f else 0f),
-            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
             colors = ToggleButtonDefaults.toggleButtonColors(
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -883,56 +880,6 @@ fun ActionButtonRow2(
                 Text(
                     text = "Next",
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = GoogleSansFlex
-                )
-            }
-        }
-
-        val downloadInteraction = remember { MutableInteractionSource() }
-        val downloadPressed by downloadInteraction.collectIsPressedAsState()
-        val downloadWeight by animateFloatAsState(
-            targetValue = if (downloadPressed) 1.4f else 1f,
-            animationSpec = spring(dampingRatio = 0.7f, stiffness = 400f)
-        )
-        val isOnline = song?.videoId != null
-
-        ToggleButton(
-            checked = downloadPressed,
-            onCheckedChange = {
-                if (isOnline) {
-                    com.alexbyxd.sonicflow.util.SongDownloader.downloadSong(context, song)
-                    onDismiss()
-                }
-            },
-            enabled = isOnline,
-            interactionSource = downloadInteraction,
-            modifier = Modifier
-                .weight(downloadWeight)
-                .height(72.dp)
-                .zIndex(if (downloadPressed) 1f else 0f),
-            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-            colors = ToggleButtonDefaults.toggleButtonColors(
-                containerColor = if (isOnline) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = if (isOnline) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                checkedContainerColor = MaterialTheme.colorScheme.primary,
-                checkedContentColor = MaterialTheme.colorScheme.onPrimary
-            ),
-            contentPadding = PaddingValues(0.dp)
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = if (isOnline) Icons.Default.Download else Icons.Default.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (isOnline) "Download" else "Offline",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     fontFamily = GoogleSansFlex
@@ -1045,7 +992,7 @@ fun InfoContent(song: SongItem?) {
         )
         InfoRow(
             label = "Path",
-            value = song?.path ?: "/storage/emulated/0/Download/Seal/Audio/Animals x Starboy.mp3",
+            value = song?.path ?: "Unknown",
             icon = Icons.Filled.Menu
         )
     }

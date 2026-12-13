@@ -16,8 +16,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -28,7 +26,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,9 +37,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -51,9 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
@@ -63,7 +55,6 @@ import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
@@ -87,7 +78,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -99,7 +89,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,10 +110,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.palette.graphics.Palette
-import coil.ImageLoader
 import coil.imageLoader
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -132,20 +119,9 @@ import coil.request.SuccessResult
 import com.alexbyxd.sonicflow.MainActivity
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.db.PlaylistEntity
-import com.alexbyxd.sonicflow.data.innertube.OnlineAlbum
-import com.alexbyxd.sonicflow.data.innertube.OnlineArtist
-import com.alexbyxd.sonicflow.data.innertube.OnlinePlaylist
-import com.alexbyxd.sonicflow.data.innertube.OnlineSong
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.model.toSongItem
-import com.alexbyxd.sonicflow.ui.CreateLocalPlaylistDialog
-import com.alexbyxd.sonicflow.ui.LocalPlaylistPickerDialog
 import com.alexbyxd.sonicflow.ui.SongActionsBottomSheet
-import com.alexbyxd.sonicflow.ui.explore.AccountScreen
-import com.alexbyxd.sonicflow.ui.explore.OnlineSongBottomSheet
-import com.alexbyxd.sonicflow.ui.explore.SongCreditsScreen
-import com.alexbyxd.sonicflow.viewmodel.AccountViewModel
-import com.alexbyxd.sonicflow.viewmodel.ExploreViewModel
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -162,8 +138,7 @@ enum class SortOrder {
 @Composable
 fun LibraryScreen(
     viewModel: PlayerSharedViewModel,
-    onEditSong: (SongItem) -> Unit = {},
-    onNavigateToExplore: () -> Unit = {}
+    onEditSong: (SongItem) -> Unit = {}
 ) {
     val context = LocalContext.current
     val mainActivity = remember(context) { getActivityFromContext(context) as? MainActivity }
@@ -173,81 +148,21 @@ fun LibraryScreen(
     val isPlayerExpanded by viewModel.isPlayerExpanded.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
-    var activeTab by remember { mutableStateOf("") }
+    var activeTab by remember { mutableStateOf("Device Files") }
     var searchQuery by remember { mutableStateOf("") }
     var sortOrder by remember { mutableStateOf(SortOrder.A_Z) }
     var isRefreshing by remember { mutableStateOf(false) }
-
-    var showAccountScreen by remember { mutableStateOf(false) }
-    var showHistoryScreen by remember { mutableStateOf(false) }
-
-    val accountViewModel = remember(fragmentActivity) {
-        fragmentActivity?.let { ViewModelProvider(it)[AccountViewModel::class.java] }
-    }
-    val exploreViewModel = remember(fragmentActivity) {
-        fragmentActivity?.let { ViewModelProvider(it)[ExploreViewModel::class.java] }
-    }
-
-    val history by accountViewModel?.history?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
-    val currentOnlineSong by exploreViewModel?.currentOnlineSong?.collectAsStateWithLifecycle(null) ?: remember { mutableStateOf(null) }
-    val isLoadingStream by exploreViewModel?.isLoadingStream?.collectAsStateWithLifecycle(false) ?: remember { mutableStateOf(false) }
 
     val localSongs by viewModel.localSongs.collectAsStateWithLifecycle(emptyList())
     val favoriteIds by viewModel.favoriteSongIds.collectAsStateWithLifecycle(emptySet())
     val currentSong by viewModel.currentSong.collectAsStateWithLifecycle()
 
-    var selectedSongForMenu by remember { mutableStateOf<OnlineSong?>(null) }
-    var songToAddPlaylist by remember { mutableStateOf<SongItem?>(null) }
-    var showAddToPlaylistDialog by remember { mutableStateOf(false) }
-    var showCreatePlaylistDialog by remember { mutableStateOf(false) }
-    var showCreditsForSong by remember { mutableStateOf<OnlineSong?>(null) }
     val localPlaylists by viewModel.localPlaylistsFlow.collectAsStateWithLifecycle(emptyList())
 
     // Trigger local files scan on first composition
     LaunchedEffect(Unit) {
         if (localSongs.isEmpty()) {
             scanLocalFiles(context, viewModel)
-        }
-    }
-
-    // Observe online playback trigger from ExploreViewModel for History/Account pages
-    LaunchedEffect(exploreViewModel) {
-        exploreViewModel?.playbackTriggerEvent?.collect {
-            val song = exploreViewModel.currentOnlineSong.value
-            if (song != null) {
-                val videoId = song.videoId
-                val durationMs = song.durationMs
-                val onlineQueue = exploreViewModel.onlineQueue.value
-                if (onlineQueue.isNotEmpty()) {
-                    val songItems = onlineQueue.map { os ->
-                        SongItem.createOnlineSong(
-                            os.videoId,
-                            os.title,
-                            os.artist,
-                            "", // Empty streamUrl permits automatic resolving pipeline promotion
-                            os.durationMs,
-                            os.thumbnailUrl,
-                            os.artistId
-                        )
-                    }
-                    viewModel.setSongList(songItems)
-                    val currentIdx = exploreViewModel.currentOnlineIndex.value
-                    viewModel.playSongAtIndex(currentIdx)
-                } else {
-                    val songItem = SongItem.createOnlineSong(
-                        videoId, song.title, song.artist, "", durationMs, song.thumbnailUrl, song.artistId
-                    )
-                    viewModel.playSong(songItem)
-                }
-            }
-        }
-    }
-
-    val subscriptionChanged by exploreViewModel?.subscriptionChanged?.collectAsStateWithLifecycle(false) ?: remember { mutableStateOf(false) }
-    LaunchedEffect(subscriptionChanged) {
-        if (subscriptionChanged) {
-            accountViewModel?.loadLibrary()
-            exploreViewModel?.consumeSubscriptionChanged()
         }
     }
 
@@ -301,45 +216,6 @@ fun LibraryScreen(
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            IconButton(onClick = { showHistoryScreen = true }) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_history),
-                                    contentDescription = "Listening History",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            val userProfile by accountViewModel?.userProfile?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
-                            if (userProfile?.avatarUrl != null) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(LocalContext.current)
-                                        .data(userProfile?.avatarUrl)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = "Account Settings",
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .clickable { showAccountScreen = true },
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                IconButton(onClick = { showAccountScreen = true }) {
-                                    Icon(
-                                        imageVector = Icons.Default.AccountCircle,
-                                        contentDescription = "Account Settings",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -347,10 +223,6 @@ fun LibraryScreen(
             val tabs = listOf(
                 "Playlists",
                 "Recap",
-                "Podcasts",
-                "Songs",
-                "Albums",
-                "Artists",
                 "Device Files"
             )
 
@@ -367,7 +239,7 @@ fun LibraryScreen(
                     FilterChip(
                         selected = isSelected,
                         onClick = {
-                            activeTab = if (isSelected) "" else tabName
+                            activeTab = tabName
                         },
                         label = { Text(tabName, fontWeight = FontWeight.SemiBold) },
                         shape = RoundedCornerShape(8.dp),
@@ -388,12 +260,8 @@ fun LibraryScreen(
                     .nestedScroll(nestedScrollConnection)
             ) {
                 when (activeTab) {
-                    "Playlists" -> PlaylistsTabContent(nestedScrollConnection, viewModel)
-                    "Podcasts" -> PodcastsTabContent(nestedScrollConnection)
-                    "Songs" -> SongsTabContent(nestedScrollConnection, viewModel)
-                    "Albums" -> AlbumsTabContent(nestedScrollConnection)
-                    "Artists" -> ArtistsTabContent(nestedScrollConnection)
-                    "Recap" -> RecapTabContent(nestedScrollConnection, viewModel, onNavigateToExplore)
+                    "Playlists" -> PlaylistsTabContent(viewModel)
+                    "Recap" -> RecapTabContent(nestedScrollConnection, viewModel)
                     "Device Files" -> {
                         // Scan Local Files helper
                         val onRefreshAction = {
@@ -740,123 +608,7 @@ fun LibraryScreen(
                             }
                         }
                     }
-                    "" -> UnifiedLibraryContent(nestedScrollConnection)
                 }
-            }
-        }
-
-        // Overlay AccountScreen
-        AnimatedVisibility(
-            visible = showAccountScreen && accountViewModel != null,
-            enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
-            exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            if (accountViewModel != null) {
-                AccountScreen(
-                    viewModel = accountViewModel,
-                    onBack = { showAccountScreen = false },
-                    onSongClick = { song, queue, index ->
-                        exploreViewModel?.playOnlineSongWithQueue(song, queue, index)
-                    },
-                    onNavigateToSignIn = {
-                        showAccountScreen = false
-                        mainActivity?.navigateToGoogleSignIn()
-                    }
-                )
-            }
-        }
-
-        // Overlay HistoryScreen
-        AnimatedVisibility(
-            visible = showHistoryScreen,
-            enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
-            exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            HistoryScreen(
-                history = history,
-                currentOnlineSong = currentOnlineSong,
-                isLoadingStream = isLoadingStream,
-                isRefreshing = accountViewModel?.isLoading?.collectAsStateWithLifecycle()?.value == true,
-                onRefresh = { accountViewModel?.loadLibrary() },
-                onBack = { showHistoryScreen = false },
-                onSongClick = { song, queue, index ->
-                    exploreViewModel?.playOnlineSongWithQueue(song, queue, index)
-                },
-                onSongMenuClick = { song ->
-                    selectedSongForMenu = song
-                }
-            )
-        }
-
-        // Song 3-Dot Menu Bottom Sheet
-        selectedSongForMenu?.let { song ->
-            val isPinned = exploreViewModel?.uiState?.collectAsState()?.value?.pinnedSpeedDialIds?.contains(song.videoId) == true
-            if (exploreViewModel != null) {
-                OnlineSongBottomSheet(
-                    song = song,
-                    isPinned = isPinned,
-                    onDismissRequest = { selectedSongForMenu = null },
-                    playerSharedViewModel = viewModel,
-                    exploreViewModel = exploreViewModel,
-                    onPlaylistAddClick = { onlineSongItem ->
-                        songToAddPlaylist = onlineSongItem
-                        showAddToPlaylistDialog = true
-                    },
-                    onViewCreditsClick = { s ->
-                        showCreditsForSong = s
-                    }
-                )
-            }
-        }
-
-        if (showAddToPlaylistDialog && songToAddPlaylist != null) {
-            LocalPlaylistPickerDialog(
-                playlists = localPlaylists,
-                onCreateNew = {
-                    showCreatePlaylistDialog = true
-                    showAddToPlaylistDialog = false
-                },
-                onPlaylistSelected = { playlist ->
-                    viewModel.addSongToLocalPlaylist(playlist.id, songToAddPlaylist!!)
-                    showAddToPlaylistDialog = false
-                    songToAddPlaylist = null
-                    com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Added to playlist: ${playlist.title}")
-                },
-                onDismiss = {
-                    showAddToPlaylistDialog = false
-                    songToAddPlaylist = null
-                }
-            )
-        }
-
-        if (showCreatePlaylistDialog) {
-            CreateLocalPlaylistDialog(
-                onConfirm = { name ->
-                    viewModel.createLocalPlaylist(name)
-                    showCreatePlaylistDialog = false
-                    showAddToPlaylistDialog = true
-                },
-                onDismiss = {
-                    showCreatePlaylistDialog = false
-                    showAddToPlaylistDialog = true
-                }
-            )
-        }
-
-        // Overlay SongCreditsScreen
-        AnimatedVisibility(
-            visible = showCreditsForSong != null,
-            enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
-            exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            showCreditsForSong?.let { song ->
-                SongCreditsScreen(
-                    song = song,
-                    onBack = { showCreditsForSong = null }
-                )
             }
         }
     }
@@ -958,226 +710,13 @@ fun SongListItem(
     )
 }
 
-@Composable
-private fun UnifiedLibraryContent(
-    nestedScrollConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-) {
-    val context = LocalContext.current
-    val activity = remember { getActivityFromContext(context) as? androidx.fragment.app.FragmentActivity }
-    val accountViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[AccountViewModel::class.java] }
-    }
-    val exploreViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[ExploreViewModel::class.java] }
-    }
-
-    val onlinePlaylists by accountViewModel?.playlists?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
-    val onlineAlbums by accountViewModel?.albums?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
-    val onlineArtists by accountViewModel?.artists?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
-    val onlinePodcasts by accountViewModel?.podcasts?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
-    val onlineSongs by accountViewModel?.songs?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
-
-    LaunchedEffect(Unit) {
-        accountViewModel?.refreshAll()
-    }
-
-    val unifiedItems = remember(onlinePlaylists, onlineAlbums, onlineArtists, onlinePodcasts, onlineSongs) {
-        val list = mutableListOf<UnifiedLibraryItem>()
-
-        if (onlineSongs.isNotEmpty()) {
-            list.add(object : UnifiedLibraryItem {
-                override val title = "Liked Songs"
-                override val thumbnailUrl = onlineSongs.firstOrNull()?.thumbnailUrl
-                override val subtitle = "Auto playlist • ${onlineSongs.size} songs"
-                override val onClick = {
-                    exploreViewModel?.cameFromLibrary = true
-                    exploreViewModel?.loadPlaylist("LM")
-                    navigateToExplore(activity)
-                }
-                override val isCircle = false
-            })
-        }
-
-        onlinePlaylists.forEach { playlist ->
-            list.add(object : UnifiedLibraryItem {
-                override val title = playlist.title
-                override val thumbnailUrl = playlist.thumbnailUrl
-                override val subtitle = "Playlist" + (if (playlist.songCount?.isNotEmpty() == true) " • ${playlist.songCount}" else "")
-                override val onClick = {
-                    exploreViewModel?.cameFromLibrary = true
-                    exploreViewModel?.loadPlaylist(playlist.playlistId)
-                    navigateToExplore(activity)
-                }
-                override val isCircle = false
-            })
-        }
-
-        onlineAlbums.forEach { album ->
-            list.add(object : UnifiedLibraryItem {
-                override val title = album.title
-                override val thumbnailUrl = album.thumbnailUrl
-                override val subtitle = "Album" + (if (album.artists.isNotEmpty()) " • ${album.artists.firstOrNull()?.name}" else "")
-                override val onClick = {
-                    exploreViewModel?.cameFromLibrary = true
-                    exploreViewModel?.loadAlbum(album.browseId)
-                    navigateToExplore(activity)
-                }
-                override val isCircle = false
-            })
-        }
-
-        onlineArtists.forEach { artist ->
-            list.add(object : UnifiedLibraryItem {
-                override val title = artist.title
-                override val thumbnailUrl = artist.thumbnailUrl
-                override val subtitle = "Artist"
-                override val onClick = {
-                    exploreViewModel?.cameFromLibrary = true
-                    exploreViewModel?.loadArtist(artist.browseId, artist.thumbnailUrl)
-                    navigateToExplore(activity)
-                }
-                override val isCircle = true
-            })
-        }
-
-        onlinePodcasts.forEach { podcast ->
-            list.add(object : UnifiedLibraryItem {
-                override val title = podcast.title
-                override val thumbnailUrl = podcast.thumbnailUrl
-                override val subtitle = "Podcast"
-                override val onClick = {
-                    exploreViewModel?.cameFromLibrary = true
-                    exploreViewModel?.loadPlaylist(podcast.playlistId)
-                    navigateToExplore(activity)
-                }
-                override val isCircle = false
-            })
-        }
-
-        list.sortBy { it.title.lowercase() }
-        list
-    }
-
-    if (unifiedItems.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No items found in your library", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    } else {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 160.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(nestedScrollConnection)
-        ) {
-            items(unifiedItems) { item ->
-                UnifiedLibraryCard(item)
-            }
-        }
-    }
-}
-
-private interface UnifiedLibraryItem {
-    val title: String
-    val thumbnailUrl: String?
-    val subtitle: String
-    val onClick: () -> Unit
-    val isCircle: Boolean
-}
-
-@Composable
-private fun UnifiedLibraryCard(item: UnifiedLibraryItem) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { item.onClick() }
-            .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .aspectRatio(1f)
-                .fillMaxWidth()
-                .clip(if (item.isCircle) CircleShape else RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center
-        ) {
-            if (item.thumbnailUrl?.isNotEmpty() == true) {
-                androidx.compose.foundation.Image(
-                    painter = coil.compose.rememberAsyncImagePainter(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(item.thumbnailUrl)
-                            .crossfade(true)
-                            .build()
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (item.isCircle) Icons.Default.Person else Icons.Default.MusicNote,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            item.title,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            item.subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun PlaylistsTabContent(
-    nestedScrollConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection,
-    viewModel: PlayerSharedViewModel
-) {
-    val context = LocalContext.current
-    val activity = remember { getActivityFromContext(context) as? androidx.fragment.app.FragmentActivity }
-
-    val accountViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[AccountViewModel::class.java] }
-    }
-    val exploreViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[ExploreViewModel::class.java] }
-    }
-
-    val onlinePlaylists by accountViewModel?.playlists?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
+private fun PlaylistsTabContent(viewModel: PlayerSharedViewModel) {
     val localPlaylists by viewModel.localPlaylistsFlow.collectAsStateWithLifecycle(emptyList())
 
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
     var selectedLocalPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
-
-    LaunchedEffect(Unit) {
-        accountViewModel?.refreshAll()
-    }
 
     if (showCreatePlaylistDialog) {
         var name by remember { mutableStateOf("") }
@@ -1308,46 +847,6 @@ private fun PlaylistsTabContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            "YT Music Playlists",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (onlinePlaylists.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("No online playlists found", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(bottom = 160.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-                    .nestedScroll(nestedScrollConnection)
-            ) {
-                items(onlinePlaylists) { playlist ->
-                    OnlinePlaylistCard(playlist, onClick = {
-                        exploreViewModel?.cameFromLibrary = true
-                        exploreViewModel?.loadPlaylist(playlist.playlistId)
-                        navigateToExplore(activity)
-                    })
-                }
-            }
-        }
     }
 }
 
@@ -1359,7 +858,7 @@ private fun LocalPlaylistDetailsBottomSheet(
     onDismiss: () -> Unit
 ) {
     val songsEntity by viewModel.getSongsForLocalPlaylist(playlist.id).collectAsStateWithLifecycle(emptyList())
-    val songs = remember(songsEntity) { songsEntity.map { it.toSongItem() } }
+    val songs = remember(songsEntity) { songsEntity.mapNotNull { it.toSongItem() } }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1544,7 +1043,7 @@ private fun LocalPlaylistDetailsBottomSheet(
                                 // Delete single song from playlist button
                                 IconButton(
                                     onClick = {
-                                        viewModel.removeSongFromLocalPlaylist(playlist.id, song.videoId ?: song.id.toString())
+                                        viewModel.removeSongFromLocalPlaylist(playlist.id, song.id.toString())
                                     }
                                 ) {
                                     Icon(
@@ -1563,522 +1062,9 @@ private fun LocalPlaylistDetailsBottomSheet(
 }
 
 @Composable
-private fun OnlinePlaylistCard(
-    playlist: OnlinePlaylist,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(220.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
-                if (playlist.thumbnailUrl?.isNotEmpty() == true) {
-                    androidx.compose.foundation.Image(
-                        painter = coil.compose.rememberAsyncImagePainter(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(playlist.thumbnailUrl)
-                                .crossfade(true)
-                                .build()
-                        ),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.MusicNote,
-                            null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
-                }
-            }
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(
-                    playlist.title,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    playlist.songCount ?: "Playlist",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PodcastsTabContent(nestedScrollConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection) {
-    val context = LocalContext.current
-    val activity = remember { getActivityFromContext(context) as? androidx.fragment.app.FragmentActivity }
-
-    val accountViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[AccountViewModel::class.java] }
-    }
-    val exploreViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[ExploreViewModel::class.java] }
-    }
-
-    val onlinePodcasts by accountViewModel?.podcasts?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
-
-    LaunchedEffect(Unit) {
-        accountViewModel?.refreshAll()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        Text(
-            "Your Subscribed Podcasts",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (onlinePodcasts.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Podcasts,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(80.dp)
-                            .alpha(0.6f),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        "No podcasts found",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(bottom = 160.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-                    .nestedScroll(nestedScrollConnection)
-            ) {
-                items(onlinePodcasts) { podcast ->
-                    OnlinePlaylistCard(podcast, onClick = {
-                        exploreViewModel?.cameFromLibrary = true
-                        exploreViewModel?.loadPlaylist(podcast.playlistId)
-                        navigateToExplore(activity)
-                    })
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SongsTabContent(nestedScrollConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection, viewModel: PlayerSharedViewModel) {
-    val context = LocalContext.current
-    val activity = remember { getActivityFromContext(context) as? androidx.fragment.app.FragmentActivity }
-
-    val accountViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[AccountViewModel::class.java] }
-    }
-
-    val onlineSongs by accountViewModel?.songs?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
-
-    LaunchedEffect(Unit) {
-        accountViewModel?.refreshAll()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        Text(
-            "Liked Songs (YT Music)",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (onlineSongs.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("No online songs found", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-                    .nestedScroll(nestedScrollConnection),
-                contentPadding = PaddingValues(bottom = 160.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(onlineSongs) { song ->
-                    ListItem(
-                        headlineContent = { Text(song.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(song.artist, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = {
-                            if (song.thumbnailUrl?.isNotEmpty() == true) {
-                                androidx.compose.foundation.Image(
-                                    painter = coil.compose.rememberAsyncImagePainter(
-                                        model = ImageRequest.Builder(LocalContext.current)
-                                            .data(song.thumbnailUrl)
-                                            .crossfade(true)
-                                            .build()
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(8.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(48.dp))
-                            }
-                        },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                val list = onlineSongs.map { s ->
-                                    SongItem.createOnlineSong(
-                                        s.videoId,
-                                        s.title,
-                                        s.artist,
-                                        "",
-                                        s.durationMs,
-                                        s.thumbnailUrl,
-                                        s.artistId
-                                    )
-                                }
-                                viewModel.setSongList(list)
-                                val idx = list.indexOfFirst { it.videoId == song.videoId }
-                                if (idx != -1) {
-                                    viewModel.playSongAtIndex(idx)
-                                }
-                            }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AlbumsTabContent(nestedScrollConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection) {
-    val context = LocalContext.current
-    val activity = remember { getActivityFromContext(context) as? androidx.fragment.app.FragmentActivity }
-
-    val accountViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[AccountViewModel::class.java] }
-    }
-    val exploreViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[ExploreViewModel::class.java] }
-    }
-
-    val onlineAlbums by accountViewModel?.albums?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
-
-    LaunchedEffect(Unit) {
-        accountViewModel?.refreshAll()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        Text(
-            "YT Music Albums",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (onlineAlbums.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("No online albums found", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(bottom = 160.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-                    .nestedScroll(nestedScrollConnection)
-            ) {
-                items(onlineAlbums) { album ->
-                    OnlineAlbumCard(album, onClick = {
-                        exploreViewModel?.cameFromLibrary = true
-                        exploreViewModel?.loadAlbum(album.browseId)
-                        navigateToExplore(activity)
-                    })
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OnlineAlbumCard(
-    album: OnlineAlbum,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(220.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
-                if (album.thumbnailUrl?.isNotEmpty() == true) {
-                    androidx.compose.foundation.Image(
-                        painter = coil.compose.rememberAsyncImagePainter(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(album.thumbnailUrl)
-                                .crossfade(true)
-                                .build()
-                        ),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Album,
-                            null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
-                }
-            }
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(
-                    album.title,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    album.artists.firstOrNull()?.name ?: "Unknown Artist",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ArtistsTabContent(nestedScrollConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection) {
-    val context = LocalContext.current
-    val activity = remember { getActivityFromContext(context) as? androidx.fragment.app.FragmentActivity }
-
-    val accountViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[AccountViewModel::class.java] }
-    }
-    val exploreViewModel = remember(activity) {
-        activity?.let { ViewModelProvider(it)[ExploreViewModel::class.java] }
-    }
-
-    val onlineArtists by accountViewModel?.artists?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
-
-    LaunchedEffect(Unit) {
-        accountViewModel?.refreshAll()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        Text(
-            "Followed Artists (YT Music)",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (onlineArtists.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("No online artists found", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(bottom = 160.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-                    .nestedScroll(nestedScrollConnection)
-            ) {
-                items(onlineArtists) { artist ->
-                    OnlineArtistCard(artist, onClick = {
-                        exploreViewModel?.cameFromLibrary = true
-                        exploreViewModel?.loadArtist(artist.browseId, artist.thumbnailUrl)
-                        navigateToExplore(activity)
-                    })
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OnlineArtistCard(
-    artist: OnlineArtist,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .aspectRatio(1f)
-                .fillMaxWidth()
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center
-        ) {
-            if (artist.thumbnailUrl?.isNotEmpty() == true) {
-                androidx.compose.foundation.Image(
-                    painter = coil.compose.rememberAsyncImagePainter(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(artist.thumbnailUrl)
-                            .crossfade(true)
-                            .build()
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(48.dp)
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            artist.title,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            "Artist",
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-@Composable
 private fun RecapTabContent(
     nestedScrollConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection,
-    viewModel: PlayerSharedViewModel,
-    onNavigateToExplore: () -> Unit
+    viewModel: PlayerSharedViewModel
 ) {
     val context = LocalContext.current
     val recap by viewModel.listeningRecapFlow.collectAsStateWithLifecycle(null)
@@ -2156,12 +1142,6 @@ private fun RecapTabContent(
                         android.util.Log.e("RecapColor", "Failed to extract color: ${e.message}")
                     }
                 }
-            }
-        }
-
-        LaunchedEffect(data.topArtists) {
-            data.topArtists.forEach { item ->
-                viewModel.resolveArtistProfileImage(item.artist)
             }
         }
 
@@ -2356,27 +1336,7 @@ private fun RecapTabContent(
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 8.dp)
                             .clickable {
-                                val songItem = if (heroSong.songId.toLongOrNull() != null && !heroSong.thumbnailUrl.isNullOrEmpty() && !heroSong.thumbnailUrl.startsWith("http")) {
-                                    SongItem(
-                                        heroSong.songId.toLong(),
-                                        heroSong.title,
-                                        heroSong.artist,
-                                        -1L,
-                                        heroSong.thumbnailUrl,
-                                        0L,
-                                        System.currentTimeMillis()
-                                    )
-                                } else {
-                                    SongItem.createOnlineSong(
-                                        videoId = heroSong.songId,
-                                        title = heroSong.title,
-                                        artist = heroSong.artist,
-                                        streamUrl = null,
-                                        durationMs = 0L,
-                                        thumbnailUrl = heroSong.thumbnailUrl
-                                    )
-                                }
-                                viewModel.playSong(songItem)
+                                toHistorySongItem(heroSong)?.let { viewModel.playSong(it) }
                             },
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(
@@ -2501,27 +1461,7 @@ private fun RecapTabContent(
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                             .clickable {
-                                val songItem = if (song.songId.toLongOrNull() != null && !song.thumbnailUrl.isNullOrEmpty() && !song.thumbnailUrl.startsWith("http")) {
-                                    SongItem(
-                                        song.songId.toLong(),
-                                        song.title,
-                                        song.artist,
-                                        -1L,
-                                        song.thumbnailUrl,
-                                        0L,
-                                        System.currentTimeMillis()
-                                    )
-                                } else {
-                                    SongItem.createOnlineSong(
-                                        videoId = song.songId,
-                                        title = song.title,
-                                        artist = song.artist,
-                                        streamUrl = null,
-                                        durationMs = 0L,
-                                        thumbnailUrl = song.thumbnailUrl
-                                    )
-                                }
-                                viewModel.playSong(songItem)
+                                toHistorySongItem(song)?.let { viewModel.playSong(it) }
                             }
                     )
                 }
@@ -2545,13 +1485,8 @@ private fun RecapTabContent(
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         items(data.topArtists) { item ->
-                            val imageUrl = viewModel.artistProfileMap[item.artist]
                             Column(
-                                modifier = Modifier
-                                    .width(96.dp)
-                                    .clickable {
-                                        onNavigateToExplore()
-                                    },
+                                modifier = Modifier.width(96.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(
@@ -2561,16 +1496,7 @@ private fun RecapTabContent(
                                         .background(MaterialTheme.colorScheme.surfaceVariant),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (!imageUrl.isNullOrEmpty()) {
-                                        AsyncImage(
-                                            model = imageUrl,
-                                            contentDescription = "Artist picture",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
-                                        Icon(Icons.Default.Person, null, modifier = Modifier.size(36.dp))
-                                    }
+                                    Icon(Icons.Default.Person, null, modifier = Modifier.size(36.dp))
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
@@ -2594,6 +1520,23 @@ private fun RecapTabContent(
             }
         }
     }
+}
+
+/**
+ * Rebuilds a playable local song from a listening-recap entry. History rows keep the
+ * MediaStore id as the song id and the file path as the thumbnail slot.
+ */
+private fun toHistorySongItem(stat: PlayerSharedViewModel.TopSongStat): SongItem? {
+    val mediaId = stat.songId.toLongOrNull() ?: return null
+    return SongItem(
+        mediaId,
+        stat.title,
+        stat.artist,
+        -1L,
+        stat.thumbnailUrl,
+        0L,
+        System.currentTimeMillis() / 1000
+    )
 }
 
 // Background scanner helper
@@ -2667,8 +1610,4 @@ private fun getActivityFromContext(context: Context): Activity? {
         ctx = ctx.baseContext
     }
     return null
-}
-
-private fun navigateToExplore(activity: Activity?) {
-    (activity as? MainActivity)?.showArtistPage(null, null)
 }

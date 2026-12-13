@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -46,7 +45,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,7 +90,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.alexbyxd.sonicflow.MainActivity
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.ui.player.ArtworkPager
@@ -290,7 +287,6 @@ fun rememberSheetVisualState(
 // ==========================================
 @Composable
 fun BoxScope.UnifiedPlayerMiniAndFullLayers(
-    activity: MainActivity,
     viewModel: PlayerSharedViewModel,
     uiState: PlayerUiState,
     songList: List<SongItem>,
@@ -358,7 +354,6 @@ fun BoxScope.UnifiedPlayerMiniAndFullLayers(
             .zIndex(fullPlayerZIndex)
     ) {
         FullPlayerScreen(
-            activity = activity,
             viewModel = viewModel,
             uiState = uiState,
             songList = songList,
@@ -698,7 +693,6 @@ fun Modifier.miniPlayerDismissHorizontalGesture(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun PlayerBottomSheetCompose(
-    activity: MainActivity,
     viewModel: PlayerSharedViewModel,
     modifier: Modifier = Modifier
 ) {
@@ -720,7 +714,6 @@ fun PlayerBottomSheetCompose(
         val repeatMode by viewModel.repeatMode.collectAsStateWithLifecycle()
         val isShuffleEnabled by viewModel.isShuffleEnabled.collectAsStateWithLifecycle()
         val playerBackgroundColor by viewModel.playerBackgroundColor.collectAsStateWithLifecycle()
-        val likesCount by viewModel.likesCountFlow.collectAsStateWithLifecycle()
         val isDark = isSystemInDarkTheme()
         val dynamicBgColor = remember(playerBackgroundColor, isDark) {
             val baseColor = Color(playerBackgroundColor)
@@ -739,44 +732,7 @@ fun PlayerBottomSheetCompose(
                 Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
             }
         }
-        val isCurrentSongDisliked by viewModel.isCurrentSongDisliked.collectAsStateWithLifecycle()
-        val isCurrentSongDownloaded by viewModel.isCurrentSongDownloaded.collectAsStateWithLifecycle()
-        val currentSongDownloadProgress by viewModel.currentSongDownloadProgress.collectAsStateWithLifecycle()
         val isLyricsModeEnabled by viewModel.isLyricsModeEnabled.collectAsStateWithLifecycle()
-        val showSignInDialog by viewModel.showSignInDialog.collectAsStateWithLifecycle()
-        if (showSignInDialog) {
-            AlertDialog(
-                onDismissRequest = { viewModel.dismissSignInDialog() },
-                title = {
-                    Text(
-                        text = "Sign in Required",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                text = {
-                    Text(
-                        text = "To like or dislike songs on YouTube Music, please connect your account in Settings. This enables full synchronization of liked tracks and personalization algorithms.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            viewModel.dismissSignInDialog()
-                            activity.navigateToSettings()
-                        }
-                    ) {
-                        Text(text = "Go to Settings", fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { viewModel.dismissSignInDialog() }) {
-                        Text(text = "Cancel")
-                    }
-                }
-            )
-        }
         val lyricsArtworkProgress by animateFloatAsState(
             targetValue = if (isLyricsModeEnabled) 1f else 0f,
             animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f),
@@ -785,8 +741,8 @@ fun PlayerBottomSheetCompose(
  
         val uiState = remember(
             currentSong, isPlaying, duration, isProcessing, currentSongIndex,
-            isHapticsEnabled, miniPlayerBlendColor, isCurrentSongFavorite, isCurrentSongDisliked, repeatMode, isShuffleEnabled,
-            playerBackgroundColor, likesCount, isCurrentSongDownloaded, currentSongDownloadProgress
+            isHapticsEnabled, miniPlayerBlendColor, isCurrentSongFavorite, repeatMode, isShuffleEnabled,
+            playerBackgroundColor
         ) {
             PlayerUiState(
                 currentSong = currentSong,
@@ -797,13 +753,9 @@ fun PlayerBottomSheetCompose(
                 isHapticsEnabled = isHapticsEnabled,
                 miniPlayerBlendColor = miniPlayerBlendColor,
                 isCurrentSongFavorite = isCurrentSongFavorite,
-                isCurrentSongDisliked = isCurrentSongDisliked,
                 repeatMode = repeatMode,
                 isShuffleEnabled = isShuffleEnabled,
-                playerBackgroundColor = playerBackgroundColor,
-                likesCount = likesCount,
-                isCurrentSongDownloaded = isCurrentSongDownloaded,
-                currentSongDownloadProgress = currentSongDownloadProgress
+                playerBackgroundColor = playerBackgroundColor
             )
         }
 
@@ -1087,7 +1039,6 @@ fun PlayerBottomSheetCompose(
                             )
 
                             UnifiedPlayerMiniAndFullLayers(
-                                activity = activity,
                                 viewModel = viewModel,
                                 uiState = uiState,
                                 songList = songList,

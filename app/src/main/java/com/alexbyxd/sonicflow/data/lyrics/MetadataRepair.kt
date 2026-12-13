@@ -75,8 +75,7 @@ class MetadataRepair {
         rawArtist: String?,
         album: String?,
         durationMs: Long,
-        filePath: String?,
-        videoId: String? = null
+        filePath: String?
     ): TrackMetadata {
         var title = rawTitle?.trim() ?: ""
         var artist = rawArtist?.trim() ?: ""
@@ -110,7 +109,6 @@ class MetadataRepair {
             album = album ?: "",
             durationMs = durationMs,
             filePath = filePath ?: "",
-            videoId = videoId,
             version = version,
             detectedLanguage = language
         )

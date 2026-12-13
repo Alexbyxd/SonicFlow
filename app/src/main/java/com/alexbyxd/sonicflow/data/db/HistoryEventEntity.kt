@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "history_events")
 data class HistoryEventEntity(
     @PrimaryKey(autoGenerate = true) val eventId: Long = 0,
-    val songId: String,          // videoId or id.toString()
+    val songId: String,          // MediaStore song id.toString()
     val title: String,
     val artist: String,
     val duration: Long,

@@ -13,11 +13,7 @@ data class PlayerUiState(
     val isHapticsEnabled: Boolean = false,
     val miniPlayerBlendColor: Int = 0,
     val isCurrentSongFavorite: Boolean = false,
-    val isCurrentSongDisliked: Boolean = false,
     val repeatMode: Int = 0,
     val isShuffleEnabled: Boolean = false,
-    val playerBackgroundColor: Int = 0xFF0F0F0F.toInt(),
-    val likesCount: String = "Like",
-    val isCurrentSongDownloaded: Boolean = false,
-    val currentSongDownloadProgress: Int? = null
+    val playerBackgroundColor: Int = 0xFF0F0F0F.toInt()
 )

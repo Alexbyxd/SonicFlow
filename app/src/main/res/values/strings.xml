@@ -2,7 +2,6 @@
 <resources> <!-- App name -->
     <string name="app_name">SonicFlow</string> <!-- Bottom tabs -->
     <string name="tab_library">Library</string>
-    <string name="tab_explore">Explore</string>
     <string name="tab_effects">Effects</string>
     <string name="tab_settings">Settings</string> <!-- Player fragment -->
     <string name="search_songs_hint">Search songs…</string> <!-- Effects fragment --> <!-- Settings headers -->
@@ -28,21 +27,17 @@
     <string name="whats_new_content_template"><![CDATA[
         <big><b>What\'s New in 1.8</b></big><br><br>
 
-        <b>YouTube Music Streaming</b><br>
         <b>Karaoke Lyrics</b><br>
         <b>Global Lyrics Support</b><br>
         <b>Personal Library</b><br>
         <b>Listening Recap</b><br>
         <b>Music Haptics</b><br>
         <b>Material 3 Expressive UI</b><br>
-        <b>One-Click Downloads</b><br>
         <b>Enhanced Audio Effects</b><br><br>
 
         + Many improvements and fixes<br><br>
 
-        <a href="https://github.com/Alexbyxd/SonicFlow/releases"><b>View Full Changelog</b></a><br><br>
-
-        <i>SonicFlow 1.8 is no longer just an offline music player.</i>
+        <a href="https://github.com/Alexbyxd/SonicFlow/releases"><b>View Full Changelog</b></a>
         ]]></string> <!-- Widget Descriptions -->
     <string name="widget_small_desc">Expressive Aura - Compact 2x2 player with a pulsing artistic
         background.</string>

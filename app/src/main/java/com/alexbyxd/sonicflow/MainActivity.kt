@@ -78,8 +78,6 @@ import com.alexbyxd.sonicflow.ui.EffectsScreenEntryPoint
 import com.alexbyxd.sonicflow.ui.PlayerBottomSheetCompose
 import com.alexbyxd.sonicflow.ui.SettingsScreenContent
 import com.alexbyxd.sonicflow.ui.TagEditorScreenEntryPoint
-import com.alexbyxd.sonicflow.ui.explore.ExploreScreen
-import com.alexbyxd.sonicflow.ui.explore.GoogleSignInScreen
 import com.alexbyxd.sonicflow.ui.library.LibraryScreen
 import com.alexbyxd.sonicflow.ui.theme.SonicFlowTheme
 import com.alexbyxd.sonicflow.ui.theme.observeKey
@@ -88,7 +86,6 @@ import android.content.Context
 import com.alexbyxd.sonicflow.update.GitHubReleaseClient
 import com.alexbyxd.sonicflow.update.UpdateManager
 import com.alexbyxd.sonicflow.update.VersionUtils
-import com.alexbyxd.sonicflow.viewmodel.ExploreViewModel
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -101,11 +98,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity() {
 
     private val playerViewModel: PlayerSharedViewModel by viewModels()
-    private val exploreViewModel: ExploreViewModel by viewModels()
 
     private var navController: NavController? = null
-    private var previousDestination = "explore"
-    private var isNavigating = false
 
     var audioService: AudioPlaybackService? = null
     var isServiceBound = false
@@ -195,7 +189,7 @@ class MainActivity : AppCompatActivity() {
                         val navBackStackEntry by currentNavController.currentBackStackEntryAsState()
                         val currentDestination = navBackStackEntry?.destination
 
-                        val showBottomBar = currentDestination?.route in listOf("explore", "library", "effects", "settings")
+                        val showBottomBar = currentDestination?.route in listOf("library", "effects", "settings")
 
                         val density = LocalDensity.current
                         val navigationBarsHeightPx = WindowInsets.navigationBars.getBottom(density).toFloat()
@@ -251,7 +245,6 @@ class MainActivity : AppCompatActivity() {
                             tonalElevation = navElevation
                         ) {
                             val items = listOf(
-                                Triple("explore", "Explore", R.drawable.ic_explore),
                                 Triple("library", "Library", R.drawable.ic_library_music),
                                 Triple("effects", "Effects", R.drawable.ic_equalizer),
                                 Triple("settings", "Settings", R.drawable.ic_settings)
@@ -261,9 +254,6 @@ class MainActivity : AppCompatActivity() {
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = {
-                                        if (route == "explore") {
-                                            exploreViewModel.resetToHome()
-                                        }
                                         if (!selected) {
                                             currentNavController.navigate(route) {
                                                 popUpTo(currentNavController.graph.findStartDestination().id) {
@@ -283,7 +273,7 @@ class MainActivity : AppCompatActivity() {
                 ) { paddingValues ->
                     val navBackStackEntry by currentNavController.currentBackStackEntryAsState()
                     val currentDestination = navBackStackEntry?.destination
-                    val showBottomBar = currentDestination?.route in listOf("explore", "library", "effects", "settings")
+                    val showBottomBar = currentDestination?.route in listOf("library", "effects", "settings")
 
                     val playerExpansionFractionState = playerViewModel.playerExpansionFraction.collectAsState()
 
@@ -317,16 +307,16 @@ class MainActivity : AppCompatActivity() {
                         ) {
                             val routeIndices = remember {
                                 mapOf(
-                                    "explore" to 0,
-                                    "library" to 1,
-                                    "effects" to 2,
-                                    "settings" to 3
+                                    "onboarding" to -1,
+                                    "library" to 0,
+                                    "effects" to 1,
+                                    "settings" to 2
                                 )
                             }
 
                             NavHost(
                                 navController = currentNavController,
-                                startDestination = if (hasSeenOnboarding) "explore" else "onboarding",
+                                startDestination = if (hasSeenOnboarding) "library" else "onboarding",
                                 modifier = Modifier.fillMaxSize(),
                                 enterTransition = {
                                     val initialRoute = initialState.destination.route ?: ""
@@ -404,23 +394,8 @@ class MainActivity : AppCompatActivity() {
                                 composable("onboarding") {
                                     OnboardingScreen(
                                         onComplete = {
-                                            currentNavController.navigate("explore") {
-                                                popUpTo("onboarding") { inclusive = true }
-                                            }
-                                        }
-                                    )
-                                }
-                                composable("explore") {
-                                    ExploreScreen(
-                                        viewModel = exploreViewModel,
-                                        playerSharedViewModel = playerViewModel,
-                                        onNavigateToLibrary = {
                                             currentNavController.navigate("library") {
-                                                popUpTo(currentNavController.graph.findStartDestination().id) {
-                                                    saveState = true
-                                                }
-                                                launchSingleTop = true
-                                                restoreState = true
+                                                popUpTo("onboarding") { inclusive = true }
                                             }
                                         }
                                     )
@@ -431,15 +406,6 @@ class MainActivity : AppCompatActivity() {
                                         onEditSong = { song ->
                                             editingSong = song
                                             currentNavController.navigate("tag_editor")
-                                        },
-                                        onNavigateToExplore = {
-                                            currentNavController.navigate("explore") {
-                                                popUpTo(currentNavController.graph.findStartDestination().id) {
-                                                    saveState = true
-                                                }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
                                         }
                                     )
                                 }
@@ -460,25 +426,10 @@ class MainActivity : AppCompatActivity() {
                                         )
                                     }
                                 }
-                                composable("google_signin") {
-                                    val accountViewModel: com.alexbyxd.sonicflow.viewmodel.AccountViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-                                    GoogleSignInScreen(
-                                        accountViewModel = accountViewModel,
-                                        onSignInSuccess = {
-                                            currentNavController.navigate("explore") {
-                                                popUpTo("explore") { inclusive = true }
-                                            }
-                                        },
-                                        onNavigateUp = {
-                                            currentNavController.navigateUp()
-                                        }
-                                    )
-                                }
                             }
                         }
 
                         PlayerBottomSheetCompose(
-                            activity = this@MainActivity,
                             viewModel = playerViewModel
                         )
                     }
@@ -490,58 +441,6 @@ class MainActivity : AppCompatActivity() {
 
         updateManager = UpdateManager(this)
         checkForUpdateOnLaunch()
-    }
-
-    fun navigateToSettings() {
-        val controller = navController ?: return
-        if (controller.currentDestination?.route != "settings") {
-            controller.navigate("settings") {
-                popUpTo(controller.graph.findStartDestination().id) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
-            }
-            previousDestination = "settings"
-        }
-    }
-
-    fun navigateToGoogleSignIn() {
-        val controller = navController ?: return
-        if (controller.currentDestination?.route != "google_signin") {
-            controller.navigate("google_signin")
-        }
-    }
-
-    fun showArtistPage(artistId: String?, artistName: String?) {
-        val controller = navController ?: return
-        val cameFromOutside = controller.currentDestination?.route != "explore"
-        
-        if (cameFromOutside) {
-            isNavigating = true
-            controller.navigate("explore") {
-                popUpTo(controller.graph.findStartDestination().id) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
-            }
-            previousDestination = "explore"
-            isNavigating = false
-        }
-
-        if (!artistId.isNullOrBlank()) {
-            if (cameFromOutside) {
-                exploreViewModel.cameFromLibrary = true
-            }
-            exploreViewModel.loadArtist(artistId)
-        } else if (!artistName.isNullOrBlank() && artistName != "Unknown Artist") {
-            if (cameFromOutside) {
-                exploreViewModel.cameFromLibrary = true
-            }
-            exploreViewModel.setSearchFilter(com.alexbyxd.sonicflow.data.innertube.SearchFilter.ARTISTS)
-            exploreViewModel.search(artistName)
-        }
     }
 
     private fun checkForUpdateOnLaunch() {
@@ -689,11 +588,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putString(KEY_PREVIOUS_DESTINATION, previousDestination)
-    }
-
     override fun onSupportNavigateUp(): Boolean {
         return navController?.navigateUp() == true || super.onSupportNavigateUp()
     }
@@ -818,7 +712,6 @@ class MainActivity : AppCompatActivity() {
         private const val TAG = "MainActivity"
         private const val AUDIO_PERMISSION_REQUEST = 100
         private const val SPLASH_DURATION = 800L
-        private const val KEY_PREVIOUS_DESTINATION = "key_previous_destination"
         const val EXTRA_OPEN_PLAYER = "open_player"
     }
 }

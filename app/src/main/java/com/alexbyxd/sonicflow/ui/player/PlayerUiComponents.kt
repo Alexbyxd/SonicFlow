@@ -1,14 +1,11 @@
 package com.alexbyxd.sonicflow.ui.player
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -26,12 +22,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
 import com.alexbyxd.sonicflow.model.SongItem
 
@@ -98,81 +92,6 @@ internal fun deriveArtworkSurfaceColor(
 }
 
 @Composable
-internal fun SplitLikeDislikeChip(
-    isLiked: Boolean,
-    isDisliked: Boolean,
-    likesCount: String,
-    onLikeClick: () -> Unit,
-    onDislikeClick: () -> Unit,
-    contentColor: Color,
-    accentColor: Color,
-    isDark: Boolean
-) {
-    val backgroundColor = contentColor.copy(alpha = if (isDark) 0.08f else 0.06f)
-    val displayLikesText = remember(likesCount) {
-        likesCount.ifBlank { "Like" }
-    }
-    
-    Row(
-        modifier = Modifier
-            .height(36.dp)
-            .clip(CircleShape)
-            .background(backgroundColor),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Like Button
-        Row(
-            modifier = Modifier
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
-                .clickable(onClick = onLikeClick)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                painter = painterResource(id = if (isLiked) R.drawable.ic_thumbup else R.drawable.ic_outline_thumbup),
-                contentDescription = "Like",
-                tint = if (isLiked) accentColor else contentColor.copy(alpha = 0.8f),
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = displayLikesText,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = if (isLiked) accentColor else contentColor.copy(alpha = 0.8f)
-            )
-        }
-        
-        // Vertical Divider
-        Spacer(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight(0.5f)
-                .background(contentColor.copy(alpha = 0.15f))
-        )
-        
-        // Dislike Button
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp))
-                .clickable(onClick = onDislikeClick)
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(id = if (isDisliked) R.drawable.ic_thumbdown else R.drawable.ic_outline_thumbdown),
-                contentDescription = "Dislike",
-                tint = if (isDisliked) accentColor else contentColor.copy(alpha = 0.8f),
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-@Composable
 internal fun PillChip(
     icon: Any,
     label: String,
@@ -181,7 +100,6 @@ internal fun PillChip(
     accentColor: Color,
     isDark: Boolean,
     isSelected: Boolean = false,
-    progress: Float? = null,
     modifier: Modifier = Modifier
 ) {
     val backgroundColor = if (isSelected) {
@@ -191,27 +109,12 @@ internal fun PillChip(
     }
     
     val tintColor = if (isSelected) accentColor else contentColor.copy(alpha = 0.8f)
-    val progressColor = accentColor.copy(alpha = if (isDark) 0.35f else 0.25f)
-    
-    val animatedFill by animateFloatAsState(
-        targetValue = progress ?: 0f,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 150f),
-        label = "DownloadChipProgress"
-    )
     
     Box(
         modifier = modifier
             .height(36.dp)
             .clip(CircleShape)
             .background(backgroundColor)
-            .drawBehind {
-                if (progress != null && progress > 0f) {
-                    drawRect(
-                        color = progressColor,
-                        size = size.copy(width = size.width * animatedFill)
-                    )
-                }
-            }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.CenterStart
     ) {

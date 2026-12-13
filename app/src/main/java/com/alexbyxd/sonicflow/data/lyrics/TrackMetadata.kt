@@ -13,7 +13,6 @@ data class TrackMetadata @JvmOverloads constructor(
     val album: String = "",
     val durationMs: Long = 0,
     val filePath: String = "",
-    val videoId: String? = null, // YouTube video ID for InnerTube lyrics
     val version: String = "original", // "original", "remix", "slowed", "live", "cover", "extended", "edit"
     val detectedLanguage: String = "unknown" // "en", "hi", "mr", "ta", "te", "pa", "unknown"
 ) {
@@ -41,7 +40,6 @@ data class TrackMetadata @JvmOverloads constructor(
         private var album = ""
         private var durationMs = 0L
         private var filePath = ""
-        private var videoId: String? = null
         private var version = "original"
         private var detectedLanguage = "unknown"
 
@@ -54,7 +52,6 @@ data class TrackMetadata @JvmOverloads constructor(
                 album = album,
                 durationMs = durationMs,
                 filePath = filePath,
-                videoId = videoId,
                 version = version,
                 detectedLanguage = detectedLanguage
             )

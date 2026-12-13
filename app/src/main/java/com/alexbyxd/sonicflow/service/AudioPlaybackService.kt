@@ -35,8 +35,6 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
-import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
@@ -49,7 +47,6 @@ import androidx.media3.session.SessionResult
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.ReturnCode
 import com.alexbyxd.sonicflow.R
-import com.alexbyxd.sonicflow.data.innertube.YouTubeMusic
 import com.alexbyxd.sonicflow.ui.widget.SonicFlowWidgetProvider
 import com.alexbyxd.sonicflow.util.AudioFileManager
 import com.alexbyxd.sonicflow.util.FFmpegCommandBuilder
@@ -58,11 +55,8 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -73,7 +67,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 import android.media.AudioAttributes as LegacyAudioAttributes
 
 @OptIn(UnstableApi::class)
@@ -125,7 +118,6 @@ class AudioPlaybackService : MediaSessionService() {
     private var currentSourceUri: Uri? = null
     private var originalSourceUri: Uri? = null
     private var isProcessing = false
-    private var isNextSongPreCached = false
     private var currentSongName = "SonicFlow"
     private var currentAlbumArt: Bitmap? = null
     private var is8DEnabled = false
@@ -133,14 +125,6 @@ class AudioPlaybackService : MediaSessionService() {
     private var currentlyLoadedPath: String? = null
     private var shouldAutoPlay = false
     private var pendingSeekPos: Long = -1
-    
-    // Instant cancellation of stale stream resolutions — prevents race conditions on rapid clicks
-    private var resolveJob: Job? = null
-    // Track the unique song ID that the current resolution is targeting
-    private var resolveTargetSongId: String? = null
-    private var isFetchingRelatedProactively = false
-
-    private lateinit var telemetryManager: com.alexbyxd.sonicflow.data.innertube.YouTubeTelemetryManager
 
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -169,7 +153,6 @@ class AudioPlaybackService : MediaSessionService() {
     private val mainPlayerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             viewModel?.postIsPlaying(isPlaying)
-            telemetryManager.onPlaybackStateChanged(isPlaying)
             if (isPlaying) {
                 handler.removeCallbacks(progressUpdateRunnable)
                 handler.post(progressUpdateRunnable)
@@ -278,9 +261,6 @@ class AudioPlaybackService : MediaSessionService() {
                             } else {
                                 setSongMetadataById(song.title, song.albumId)
                             }
-                            if (!song.videoId.isNullOrEmpty()) {
-                                telemetryManager.onSongChanged(song.videoId!!, song.duration)
-                            }
                         }
                         
                         if (interceptForSleepTimer) {
@@ -327,11 +307,6 @@ class AudioPlaybackService : MediaSessionService() {
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         handler = Handler(Looper.getMainLooper())
 
-        telemetryManager = com.alexbyxd.sonicflow.data.innertube.YouTubeTelemetryManager(
-            httpClient = com.alexbyxd.sonicflow.data.innertube.InnerTubeClient.httpClient,
-            clientProvider = { com.alexbyxd.sonicflow.data.innertube.InnerTubeClient }
-        )
-        
         initializePlayer()
         setupMediaSession()
         loadAudioPreferences()
@@ -500,82 +475,18 @@ class AudioPlaybackService : MediaSessionService() {
     fun loadAudio(uri: Uri, startPosition: Long = -1) {
         shouldAutoPlay = false
         pendingSeekPos = startPosition
-        resolveAndLoad(uri)
+        loadAudioInternal(uri)
     }
 
     @JvmOverloads
     fun loadAndPlay(uri: Uri, startPosition: Long = -1) {
         shouldAutoPlay = true
         pendingSeekPos = startPosition
-        resolveAndLoad(uri)
+        loadAudioInternal(uri)
     }
 
     /**
-     * Centralized execution gate resolving dynamic identifiers OUTSIDE the buffer pipeline
-     * prior to injecting raw HTTP/File resource pointers into ExoPlayer.
-     */
-    private fun resolveAndLoad(uri: Uri) {
-        originalSourceUri = uri
-        if (uri.scheme == "innertube") {
-            val videoId = uri.host ?: return
-            
-            // INSTANT CANCELLATION: Kill any in-flight resolution immediately
-            resolveJob?.cancel()
-            resolveTargetSongId = videoId
-            
-            resolveJob = serviceScope.launch {
-                Log.d(TAG, "Pre-resolving stream ahead of injector injection: $videoId")
-                
-                // Fetch stream URL only, don't wait for position yet
-                val streamDeferred = async(Dispatchers.IO) { YouTubeMusic.getStreamUrl(videoId).getOrNull() }
-                val streamUrl = streamDeferred.await()
-                
-                // Guard: If user clicked another song while we were resolving, abort silently
-                ensureActive()
-                if (resolveTargetSongId != videoId) {
-                    Log.d(TAG, "Stale resolution for $videoId discarded (target changed to $resolveTargetSongId)")
-                    return@launch
-                }
-                
-                if (!streamUrl.isNullOrEmpty()) {
-                    loadAudioInternal(streamUrl.toUri(), keepPlayingUntilReady = true)
-                    
-                    // Asynchronously fetch and apply resume position with a 2-second timeout
-                    if (pendingSeekPos <= 0) {
-                        launch(Dispatchers.IO) {
-                            val position = kotlinx.coroutines.withTimeoutOrNull(2000L.milliseconds) {
-                                YouTubeMusic.getPlaybackPosition(videoId).getOrNull() ?: 0L
-                            } ?: return@launch
-                            
-                            if (position > 2000L) {
-                                withContext(Dispatchers.Main) {
-                                    Log.d(TAG, "Synced cross-device playback position: ${position}ms asynchronously")
-                                    pendingSeekPos = position
-                                    // If player already started playing from 0, seek it now
-                                    if (player.playbackState == Player.STATE_READY) {
-                                        player.seekTo(position)
-                                        pendingSeekPos = -1
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    Log.e(TAG, "Failed resolving upfront for: $videoId")
-                    // Auto-skip on resolution failure
-                    viewModel?.playNextSong(true)
-                }
-            }
-        } else {
-            // Local or pre-determined resource, injection is instant
-            resolveJob?.cancel()
-            resolveTargetSongId = null
-            loadAudioInternal(uri)
-        }
-    }
-
-    /**
-     * The Ultimate Solution: Proactively builds the native ExoPlayer queue by resolving the NEXT track
+     * Proactively builds the native ExoPlayer queue by resolving the NEXT track
      * in background and adding it to the pipeline BEFORE the current track completes.
      */
     private fun preloadNextSongIntoQueue() {
@@ -586,11 +497,6 @@ class AudioPlaybackService : MediaSessionService() {
         // Shuffle-aware next index prediction
         val nextIndex = vm.getNextSongIndex() 
         if (nextIndex < 0 || nextIndex >= songs.size) {
-            // Queue is ending! Proactively fetch related songs to enable infinite loop if current is online!
-            val currentSong = vm.currentSong.value
-            if (currentSong != null && !currentSong.videoId.isNullOrEmpty()) {
-                fetchAndAppendRelatedSongsProactively(currentSong.videoId!!)
-            }
             return
         }
         
@@ -598,22 +504,7 @@ class AudioPlaybackService : MediaSessionService() {
         Log.d(TAG, "Initializing proactive queue preloading for native transition: ${nextSong.title}")
         
         serviceScope.launch {
-            var nextUri = nextSong.contentUri
-            
-            // 1. Check dynamic cache & resolve if online source
-            val targetVideoId = nextSong.videoId
-            if (!targetVideoId.isNullOrEmpty()) {
-                val resolvedUrl = withContext(Dispatchers.IO) {
-                    YouTubeMusic.getStreamUrl(targetVideoId).getOrNull()
-                }
-                if (!resolvedUrl.isNullOrEmpty()) {
-                    nextUri = resolvedUrl.toUri()
-                    Log.d(TAG, "Next track stream URL pre-resolved successfully")
-                    
-                    // First-chunk byte pre-caching: download first 512KB into SimpleCache
-                    preCacheFirstChunk(resolvedUrl)
-                }
-            }
+            val nextUri = nextSong.contentUri
             
             // 2. Warm-inject into ExoPlayer Natively with mediaId for accurate resync
             withContext(Dispatchers.Main) {
@@ -653,90 +544,6 @@ class AudioPlaybackService : MediaSessionService() {
         }
         // Force a fresh proactive preload with the newly updated queue
         preloadNextSongIntoQueue()
-    }
-
-    private fun fetchAndAppendRelatedSongsProactively(videoId: String) {
-        if (isFetchingRelatedProactively) return
-        isFetchingRelatedProactively = true
-        
-        serviceScope.launch(Dispatchers.IO) {
-            try {
-                Log.d(TAG, "Native queue is ending. Proactively fetching related songs for autoplay loop from YouTube Music...")
-                val result = YouTubeMusic.relatedSongs(videoId)
-                result.onSuccess { related ->
-                    if (related.isNotEmpty()) {
-                        serviceScope.launch(Dispatchers.Main) {
-                            viewModel?.let { vm ->
-                                val existingIds = vm.songList.value.map { it.id }.toSet()
-                                val newSongs = related.map { onlineSong ->
-                                    com.alexbyxd.sonicflow.model.SongItem.createOnlineSong(
-                                        onlineSong.videoId,
-                                        onlineSong.title,
-                                        onlineSong.artist,
-                                        "", // streamUrl placeholder
-                                        onlineSong.durationMs,
-                                        onlineSong.thumbnailUrl,
-                                        onlineSong.artistId
-                                    )
-                                }.filter { it.id !in existingIds }
-                                
-                                if (newSongs.isNotEmpty()) {
-                                    val newList = ArrayList(vm.songList.value)
-                                    newList.addAll(newSongs)
-                                    vm.setSongList(newList)
-                                    Log.d(TAG, "Successfully pre-appended ${newSongs.size} related songs to autoplay queue.")
-                                    
-                                    // Re-trigger preloading so the newly appended song gets hot-queued immediately!
-                                    preloadNextSongIntoQueue()
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to proactively fetch related songs for loop", e)
-            } finally {
-                isFetchingRelatedProactively = false
-            }
-        }
-    }
-    
-    /**
-     * Pre-cache the first 512KB of the audio stream into SimpleCache for instant playback start.
-     */
-    private fun preCacheFirstChunk(streamUrl: String) {
-        serviceScope.launch(Dispatchers.IO) {
-            try {
-                val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                    .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0")
-                    .setConnectTimeoutMs(5000)
-                    .setReadTimeoutMs(5000)
-                    .setAllowCrossProtocolRedirects(true)
-                
-                val upstreamFactory = androidx.media3.datasource.DefaultDataSource.Factory(applicationContext, httpDataSourceFactory)
-                val cacheDataSourceFactory = androidx.media3.datasource.cache.CacheDataSource.Factory()
-                    .setCache(getCache(applicationContext))
-                    .setUpstreamDataSourceFactory(upstreamFactory)
-                    .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-                
-                val dataSpec = DataSpec.Builder()
-                    .setUri(streamUrl)
-                    .setLength(512 * 1024) // 512KB first chunk
-                    .build()
-                
-                val cacheWriter = CacheWriter(
-                    cacheDataSourceFactory.createDataSource(),
-                    dataSpec,
-                    null, // no progress listener
-                    null  // no cancellation
-                )
-                cacheWriter.cache()
-                Log.d(TAG, "⚡ First-chunk pre-cached (512KB) for instant start")
-            } catch (e: Exception) {
-                // Non-critical: pre-caching failure just means normal buffering on play
-                Log.w(TAG, "First-chunk pre-cache failed (non-critical): ${e.message}")
-            }
-        }
     }
 
     fun play() {
@@ -1050,12 +857,7 @@ class AudioPlaybackService : MediaSessionService() {
         val uri = currentSourceUri ?: return
         FFmpegKit.cancel()
         
-        val scheme = uri.scheme
-        val sourcePath = if (scheme == "http" || scheme == "https" || scheme == "innertube") {
-            uri.toString()
-        } else {
-            AudioFileManager.getRealPathFromURI(this, uri) ?: return
-        }
+        val sourcePath = AudioFileManager.getRealPathFromURI(this, uri) ?: return
         if (!enable8D) {
             is8DEnabled = false
             hasProcessed8D = false
@@ -1124,9 +926,7 @@ class AudioPlaybackService : MediaSessionService() {
     private fun loadOriginalAudio() {
         val uri = currentSourceUri ?: return
         val currentPos = player.currentPosition
-        val scheme = uri.scheme
-        currentlyLoadedPath = if (scheme == "http" || scheme == "https" || scheme == "innertube") null
-            else AudioFileManager.getRealPathFromURI(this, uri)
+        currentlyLoadedPath = AudioFileManager.getRealPathFromURI(this, uri)
         player.setMediaItem(buildMediaItem(uri))
         player.seekTo(currentPos)
         player.prepare()
@@ -1161,23 +961,11 @@ class AudioPlaybackService : MediaSessionService() {
         }
 
         currentSourceUri = uri
+        originalSourceUri = uri
         hasProcessed8D = false
-        isNextSongPreCached = false
         
         try {
-            val scheme = uri.scheme
-            if (scheme == "http" || scheme == "https" || scheme == "innertube") {
-                currentlyLoadedPath = null
-                Log.d(TAG, "Loading remote stream: ${uri.toString().take(80)}...")
-            } else {
-                val path = AudioFileManager.getRealPathFromURI(this, uri)
-                currentlyLoadedPath = path
-            }
-            
-            val currentSong = viewModel?.currentSong?.value
-            if (currentSong != null && !currentSong.videoId.isNullOrEmpty()) {
-                telemetryManager.onSongChanged(currentSong.videoId!!, currentSong.duration)
-            }
+            currentlyLoadedPath = AudioFileManager.getRealPathFromURI(this, uri)
             
             player.setMediaItem(buildMediaItem(uri))
             
@@ -1311,7 +1099,6 @@ class AudioPlaybackService : MediaSessionService() {
                     viewModel?.setCurrentPosition(pos.toInt())
                     if (dur > 0) viewModel?.setDuration(dur.toInt())
                     
-                    telemetryManager.updateProgress(pos, dur)
                     
                     // Secure persistence periodically (approx every 5 seconds at 250ms tick rate = every 20 cycles)
                     // We use static modulo counter logic.
@@ -1325,19 +1112,6 @@ class AudioPlaybackService : MediaSessionService() {
 
                     if (player.isPlaying && crossfadeDurationMs > 0 && dur > 0 && (dur - pos) <= crossfadeDurationMs && !isCrossfading) {
                         startCrossfadeOut()
-                    }
-
-                    // Predictive Pre-Caching at 80% playback progression (shuffle-aware)
-                    if (player.isPlaying && dur > 0 && !isNextSongPreCached && (pos.toFloat() / dur.toFloat() >= 0.8f)) {
-                        isNextSongPreCached = true
-                        viewModel?.let { vm ->
-                            val songs = vm.songList.value
-                            val nextIndex = vm.getNextSongIndex()
-                            if (nextIndex >= 0 && nextIndex < songs.size) {
-                                val nextSong = songs[nextIndex]
-                                YouTubeMusic.preCacheNextSong(nextSong)
-                            }
-                        }
                     }
                 }
                 handler.postDelayed(this, 250)
@@ -1663,9 +1437,6 @@ class AudioPlaybackService : MediaSessionService() {
                     } else {
                         setSongMetadataById(song.title, song.albumId)
                     }
-                    if (!song.videoId.isNullOrEmpty()) {
-                        telemetryManager.onSongChanged(song.videoId!!, song.duration)
-                    }
                 }
                 // Preload the next song into the newly initialized nextPlayer
                 handler.postDelayed({ preloadNextSongIntoQueue() }, 300)
@@ -1944,14 +1715,14 @@ class AudioPlaybackService : MediaSessionService() {
         val targetLufs = prefs.getFloat(com.alexbyxd.sonicflow.ui.SettingsViewModel.KEY_TARGET_LUFS, -14f)
         val song = viewModel?.currentSong?.value
         
-        Log.d(TAG, "updateBaseVolume: targetLufs=$targetLufs, song=${song?.title}, videoId=${song?.videoId}")
+        Log.d(TAG, "updateBaseVolume: targetLufs=$targetLufs, song=${song?.title}")
         
         if (song == null) return
         
         if (song.lufs != null) {
             Log.d(TAG, "updateBaseVolume: Using pre-cached LUFS (${song.lufs})")
             applyLufsGain(song.lufs!!, targetLufs)
-        } else if (song.videoId.isNullOrEmpty() && !song.path.isNullOrEmpty() && song.path?.startsWith("http") == false) {
+        } else if (!song.path.isNullOrEmpty()) {
             // Local file with missing LUFS metadata
             Log.d(TAG, "updateBaseVolume: Analyzing local file LUFS for ${song.path}")
             serviceScope.launch(Dispatchers.IO) {
@@ -1968,27 +1739,9 @@ class AudioPlaybackService : MediaSessionService() {
                     }
                 }
             }
-        } else if (!song.videoId.isNullOrEmpty()) {
-            // Online stream: fetch true loudness offset from YouTube Music API
-            Log.d(TAG, "updateBaseVolume: Fetching online loudnessDb for videoId=${song.videoId}")
-            serviceScope.launch(Dispatchers.IO) {
-                val loudnessDb = com.alexbyxd.sonicflow.data.innertube.YouTubeMusic.getLoudnessDb(song.videoId!!).getOrNull()
-                val estimatedLufs = if (loudnessDb != null) {
-                    // YouTube target is roughly -14 LUFS. The loudnessDb is the relative offset.
-                    -14.0f + loudnessDb
-                } else {
-                    // Fallback if API doesn't provide the loudness
-                    Log.d(TAG, "updateBaseVolume: Falling back to -10 LUFS")
-                    -10f 
-                }
-                
-                withContext(Dispatchers.Main) {
-                    applyLufsGain(estimatedLufs, targetLufs)
-                }
-            }
         } else {
-            // Unrecognized streams get a fallback normalization of -10 LUFS
-            Log.d(TAG, "updateBaseVolume: Unrecognized stream, using fallback -10 LUFS")
+            // Unrecognized sources get a fallback normalization of -10 LUFS
+            Log.d(TAG, "updateBaseVolume: Unrecognized source, using fallback -10 LUFS")
             applyLufsGain(-10f, targetLufs)
         }
     }

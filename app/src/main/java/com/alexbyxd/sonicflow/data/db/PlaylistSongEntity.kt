@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 data class PlaylistSongEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val playlistId: Long,
-    val songId: String, // String representation of song ID or YouTube videoId
+    val songId: String, // String representation of the MediaStore song ID
     val title: String,
     val artist: String,
     val album: String,

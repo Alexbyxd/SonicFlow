@@ -151,9 +151,6 @@ dependencies {
     implementation libs.media3.common
     implementation libs.media3.ui
 
-    // NewPipe Extractor — local YouTube stream extraction (no proxy dependency)
-    implementation libs.newpipeextractor
-
     // Hilt
     implementation libs.hilt.android
     ksp libs.hilt.compiler

@@ -61,15 +61,8 @@
 -keep class org.jaudiotagger.** { *; }
 -dontwarn org.jaudiotagger.**
 
-# ============ InnerTube & Models ============
--keep class com.alexbyxd.sonicflow.data.innertube.** { *; }
+# ============ App Models ============
 -keep class com.alexbyxd.sonicflow.model.** { *; }
-
-# ============ NewPipe Extractor & Jsoup ============
--keep class org.schabi.newpipe.extractor.** { *; }
--dontwarn org.schabi.newpipe.extractor.**
--keep class org.jsoup.** { *; }
--dontwarn org.jsoup.**
 
 # ============ FFmpegKit ============
 -keep class com.arthenica.ffmpegkit.** { *; }

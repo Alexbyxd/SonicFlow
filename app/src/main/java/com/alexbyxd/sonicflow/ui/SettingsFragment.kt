@@ -20,9 +20,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.webkit.CookieManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedContent
@@ -63,10 +60,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NightsStay
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
@@ -80,7 +75,6 @@ import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,7 +102,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,7 +120,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
@@ -143,7 +135,6 @@ import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.ui.player.SleepTimerBottomSheet
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -188,21 +179,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             if (enabled) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
             else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
         )
-    }
-
-    // ── YouTube Music Cookies ──────────────────────────────────────────────────
-    private val _ytCookies = MutableStateFlow(prefs.getString("yt_cookies", null))
-    val ytCookies: StateFlow<String?> = _ytCookies.asStateFlow()
-
-    fun setYtCookies(cookies: String?) {
-        _ytCookies.value = cookies
-        if (cookies != null) {
-            prefs.edit {putString("yt_cookies", cookies)}
-            com.alexbyxd.sonicflow.data.innertube.InnerTubeClient.cookie = cookies
-        } else {
-            prefs.edit {remove("yt_cookies")}
-            com.alexbyxd.sonicflow.data.innertube.InnerTubeClient.cookie = null
-        }
     }
 
     // ── Haptics ──────────────────────────────────────────────────────────────
@@ -325,26 +301,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         prefs.edit {putFloat(KEY_IGNORE_SHORT_AUDIO_DURATION, duration)}
     }
 
-    // ── Data Saver ──────────────────────────────────────────────────────────
-    private val _dataSaver = MutableStateFlow(prefs.getBoolean(KEY_DATA_SAVER, false))
-    val dataSaver: StateFlow<Boolean> = _dataSaver.asStateFlow()
-
-    fun setDataSaver(enabled: Boolean) {
-        _dataSaver.value = enabled
-        prefs.edit {putBoolean(KEY_DATA_SAVER, enabled)}
-        com.alexbyxd.sonicflow.data.innertube.NewPipeStreamExtractor.clearCache()
-    }
-
-    // ── Audio Quality ────────────────────────────────────────────────────────
-    private val _audioQuality = MutableStateFlow(prefs.getString(KEY_AUDIO_QUALITY, "High") ?: "High")
-    val audioQuality: StateFlow<String> = _audioQuality.asStateFlow()
-
-    fun setAudioQuality(quality: String) {
-        _audioQuality.value = quality
-        prefs.edit {putString(KEY_AUDIO_QUALITY, quality)}
-        com.alexbyxd.sonicflow.data.innertube.NewPipeStreamExtractor.clearCache()
-    }
-
     // ── Pause Listening History ────────────────────────────────────────────────
     private val _pauseHistory = MutableStateFlow(prefs.getBoolean("pause_history", false))
     val pauseHistory: StateFlow<Boolean> = _pauseHistory.asStateFlow()
@@ -423,19 +379,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         prefs.edit {putString(KEY_HIDDEN_FOLDERS, newList.joinToString("||"))}
     }
 
-    // ── Cache & Downloads ───────────────────────────────────────────────────
-    private val _downloadFolder = MutableStateFlow(prefs.getString("download_folder", null))
-    val downloadFolder: StateFlow<String?> = _downloadFolder.asStateFlow()
-
-    fun setDownloadFolder(uri: String?) {
-        _downloadFolder.value = uri
-        if (uri != null) {
-            prefs.edit {putString("download_folder", uri)}
-        } else {
-            prefs.edit {remove("download_folder")}
-        }
-    }
-
+    // ── Cache ───────────────────────────────────────────────────────────────
     // Sizes in MB. -1 or 0 could mean unlimited, or we can use large numbers. We'll use Int (MB). 0 = unlimited.
     private val _songCacheMaxSize = MutableStateFlow(prefs.getInt("song_cache_max_size", 1024)) // Default 1GB
     val songCacheMaxSize: StateFlow<Int> = _songCacheMaxSize.asStateFlow()
@@ -554,10 +498,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     _crossfadeEnabled.value = prefs.getBoolean(KEY_CROSSFADE_ENABLED, false)
                     _crossfadeDuration.value = prefs.getFloat(KEY_CROSSFADE_DURATION, 3f)
                     _audioFocus.value = prefs.getBoolean(KEY_AUDIO_FOCUS, true)
-                    _dataSaver.value = prefs.getBoolean(KEY_DATA_SAVER, false)
-                    _audioQuality.value = prefs.getString(KEY_AUDIO_QUALITY, "High") ?: "High"
                     _pauseHistory.value = prefs.getBoolean("pause_history", false)
-                    _downloadFolder.value = prefs.getString("download_folder", null)
                     _songCacheMaxSize.value = prefs.getInt("song_cache_max_size", 1024)
                     _imageCacheMaxSize.value = prefs.getInt("image_cache_max_size", 512)
                     _hapticPlayPause.value = prefs.getBoolean(KEY_HAPTIC_PLAY_PAUSE, true)
@@ -696,9 +637,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         const val KEY_AMOLED_BLACK = "amoled_black"
         const val KEY_IGNORE_SHORT_AUDIO = "ignore_short_audio"
         const val KEY_IGNORE_SHORT_AUDIO_DURATION = "ignore_short_audio_duration"
-        const val KEY_DATA_SAVER = "data_saver"
-        const val KEY_AUDIO_QUALITY = "audio_quality"
-        const val KEY_SYNC_FREQUENCY = "sync_frequency"
         const val KEY_HAPTIC_PLAY_PAUSE = "haptic_play_pause"
         const val KEY_HAPTIC_QUEUE = "haptic_queue"
         const val KEY_HAPTIC_FAVORITE = "haptic_favorite"
@@ -770,18 +708,13 @@ fun SettingsScreenContent(
     val ignoreShortAudioDuration by viewModel.ignoreShortAudioDuration.collectAsStateWithLifecycle()
     val hiddenFolders by viewModel.hiddenFolders.collectAsStateWithLifecycle()
 
-    val dataSaver by viewModel.dataSaver.collectAsStateWithLifecycle()
-    val audioQuality by viewModel.audioQuality.collectAsStateWithLifecycle()
     val pauseHistory by viewModel.pauseHistory.collectAsStateWithLifecycle()
-    val downloadFolder by viewModel.downloadFolder.collectAsStateWithLifecycle()
     val songCacheMaxSize by viewModel.songCacheMaxSize.collectAsStateWithLifecycle()
     val imageCacheMaxSize by viewModel.imageCacheMaxSize.collectAsStateWithLifecycle()
 
     val hapticPlayPause by viewModel.hapticPlayPause.collectAsStateWithLifecycle()
     val hapticQueue by viewModel.hapticQueue.collectAsStateWithLifecycle()
     val hapticFavorite by viewModel.hapticFavorite.collectAsStateWithLifecycle()
-
-    val ytCookies by viewModel.ytCookies.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
 
@@ -793,18 +726,6 @@ fun SettingsScreenContent(
                 it, Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
             viewModel.addLibraryPath(it.toString())
-        }
-    }
-
-    val downloadFolderPickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        uri?.let {
-            context.contentResolver.takePersistableUriPermission(
-                it, Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-            val path = getPathFromUri(it)
-            viewModel.setDownloadFolder(path)
         }
     }
 
@@ -885,8 +806,8 @@ fun SettingsScreenContent(
                 onSongCacheMaxSizeChange = { viewModel.setSongCacheMaxSize(it) },
                 imageCacheMaxSize = imageCacheMaxSize,
                 onImageCacheMaxSizeChange = { viewModel.setImageCacheMaxSize(it) },
-                downloadFolder = downloadFolder,
-                onDownloadFolderClick = { downloadFolderPickerLauncher.launch(null) },
+                pauseHistory = pauseHistory,
+                onPauseHistoryChange = { viewModel.setPauseHistory(it) },
                 ignoreShortAudio = ignoreShortAudio,
                 onIgnoreShortAudioChange = { viewModel.setIgnoreShortAudio(it) },
                 ignoreShortAudioDuration = ignoreShortAudioDuration,
@@ -901,17 +822,6 @@ fun SettingsScreenContent(
                 navController = navController,
                 onBackupClick = { exportBackupLauncher.launch("sonicflow_backup.json") },
                 onRestoreClick = { importBackupLauncher.launch(arrayOf("application/json")) }
-            )
-        }
-        composable(SettingsRoute.Account.route) {
-            AccountScreen(
-                navController = navController,
-                ytCookies = ytCookies,
-                onYtCookiesChange = { viewModel.setYtCookies(it) },
-                dataSaver = dataSaver,
-                onDataSaverChange = { viewModel.setDataSaver(it) },
-                pauseHistory = pauseHistory,
-                onPauseHistoryChange = { viewModel.setPauseHistory(it) }
             )
         }
         composable(SettingsRoute.Appearance.route) {
@@ -946,8 +856,6 @@ fun SettingsScreenContent(
                     if (enable) playerSharedViewModel.setSleepTimerMode(PlayerSharedViewModel.SleepTimerMode.END_OF_SONG)
                     else playerSharedViewModel.cancelSleepTimer()
                 },
-                audioQuality = audioQuality,
-                onAudioQualityChange = { viewModel.setAudioQuality(it) },
                 volumeNormalizationEnabled = volumeNormalizationEnabled,
                 onVolumeNormalizationChange = { viewModel.setVolumeNormalizationEnabled(it) },
                 targetLufs = targetLufs,
@@ -1023,7 +931,6 @@ private fun SettingsDetailTopBar(title: String, onBack: () -> Unit) {
 sealed class SettingsRoute(val route: String) {
     object Main : SettingsRoute("main")
     object MusicManagement : SettingsRoute("music_management")
-    object Account : SettingsRoute("account")
     object Appearance : SettingsRoute("appearance")
     object Playback : SettingsRoute("playback")
     object Haptics : SettingsRoute("haptics")
@@ -1078,14 +985,6 @@ private fun SettingsMainScreen(navController: androidx.navigation.NavController)
 
         SettingsGroupCard(
             items = listOf(
-                {
-                    SettingsCategoryItem(
-                        title = "Account & Sync",
-                        subtitle = "YouTube Music login, history sync",
-                        icon = Icons.Rounded.AccountCircle,
-                        onClick = { navController.navigate(SettingsRoute.Account.route) }
-                    )
-                },
                 {
                     SettingsCategoryItem(
                         title = "Playback",
@@ -1202,8 +1101,8 @@ private fun MusicManagementScreen(
     onSongCacheMaxSizeChange: (Int) -> Unit,
     imageCacheMaxSize: Int,
     onImageCacheMaxSizeChange: (Int) -> Unit,
-    downloadFolder: String?,
-    onDownloadFolderClick: () -> Unit,
+    pauseHistory: Boolean,
+    onPauseHistoryChange: (Boolean) -> Unit,
     hiddenFolders: List<String>,
     onAddHiddenFolderClick: () -> Unit,
     onRemoveHiddenFolder: (String) -> Unit
@@ -1261,9 +1160,9 @@ private fun MusicManagementScreen(
                 }
             })
 
-            SettingsHeader("Downloads")
+            SettingsHeader("Listening History")
             SettingsGroupCard(listOf(
-                { DownloadFolderRow(downloadFolder, onDownloadFolderClick) }
+                { PauseHistoryRow(pauseHistory, onPauseHistoryChange) }
             ))
 
             SettingsHeader(stringResource(R.string.settings_header_storage))
@@ -1467,131 +1366,6 @@ private fun AddHiddenFolderRow(onClick: () -> Unit) {
 }
 
 @Composable
-private fun AccountScreen(
-    navController: androidx.navigation.NavController,
-    ytCookies: String?,
-    onYtCookiesChange: (String?) -> Unit,
-    dataSaver: Boolean,
-    onDataSaverChange: (Boolean) -> Unit,
-    pauseHistory: Boolean,
-    onPauseHistoryChange: (Boolean) -> Unit
-) {
-    Scaffold(
-        topBar = { SettingsDetailTopBar("Account & Sync") { navController.popBackStack() } }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 120.dp)
-        ) {
-            SettingsHeader("YouTube Music Account")
-            SettingsGroupCard(listOf(
-                {
-                    var showLoginDialog by remember { mutableStateOf(false) }
-
-                    if (showLoginDialog) {
-                        YouTubeMusicLoginDialog(
-                            onDismissRequest = { showLoginDialog = false },
-                            onLoginSuccess = { cookies ->
-                                onYtCookiesChange(cookies)
-                                showLoginDialog = false
-                            }
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (ytCookies != null) "Logged in to YouTube Music" else "Guest Mode (Anonymous)",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            if (ytCookies != null) {
-                                Text(
-                                    text = "Profile: SonicFlow User",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Text(
-                                text = if (ytCookies != null) "Accessing personalized playlists, library, and recommended interests." else "No account linked. Tap to sign in securely.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Button(
-                            onClick = {
-                                if (ytCookies != null) {
-                                    onYtCookiesChange(null)
-                                } else {
-                                    showLoginDialog = true
-                                }
-                            },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (ytCookies != null) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = if (ytCookies != null) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        ) {
-                            Text(if (ytCookies != null) "Log Out" else "Log In")
-                        }
-                    }
-                }
-            ))
-
-            SettingsHeader("Data Saving")
-            SettingsGroupCard(listOf(
-                { DataSaverRow(dataSaver, onDataSaverChange) }
-            ))
-
-            SettingsHeader("Sync & Privacy")
-            SettingsGroupCard(listOf(
-                { PauseHistoryRow(pauseHistory, onPauseHistoryChange) },
-                { ManualSyncRow() }
-            ))
-        }
-    }
-}
-
-@Composable
-private fun DataSaverRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
-    ListItem(
-        onClick = { onToggle(!checked) },
-        content = {
-            Column {
-                Text(
-                    text = "Data Saver (Wi-Fi Only)",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = "Restrict streaming and high-res cover art downloads to Wi-Fi only",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        trailingContent = {
-            Switch(
-                checked = checked,
-                onCheckedChange = onToggle
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-    )
-}
-
-@Composable
 private fun PauseHistoryRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
     ListItem(
         onClick = { onToggle(!checked) },
@@ -1602,7 +1376,7 @@ private fun PauseHistoryRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = "Stop tracking played songs for recommendations",
+                    text = "Stop recording played songs in your listening history",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1613,47 +1387,6 @@ private fun PauseHistoryRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
                 checked = checked,
                 onCheckedChange = onToggle
             )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-    )
-}
-
-@Composable
-private fun ManualSyncRow() {
-    var isSyncing by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    ListItem(
-        onClick = {
-            if (!isSyncing) {
-                isSyncing = true
-                scope.launch {
-                    delay(2000) // Simulate sync
-                    isSyncing = false
-                }
-            }
-        },
-        content = {
-            Column {
-                Text(text = "Manual Sync", style = MaterialTheme.typography.bodyLarge)
-                Text(text = "Sync playlists and favorites with server", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        trailingContent = {
-            if (isSyncing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = "Sync Now",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     )
@@ -1832,8 +1565,6 @@ private fun PlaybackScreen(
     onStartSleepTimer: (Int) -> Unit,
     onCancelSleepTimer: () -> Unit,
     onSetEndOfSong: (Boolean) -> Unit,
-    audioQuality: String,
-    onAudioQualityChange: (String) -> Unit,
     volumeNormalizationEnabled: Boolean,
     onVolumeNormalizationChange: (Boolean) -> Unit,
     targetLufs: Float,
@@ -1855,11 +1586,6 @@ private fun PlaybackScreen(
                 { CrossfadeRow(crossfadeEnabled, onCrossfadeToggle, crossfadeDuration, onCrossfadeDurationChange) }
             ))
 
-            SettingsHeader("Streaming Quality")
-            SettingsGroupCard(listOf(
-                { AudioQualityRow(audioQuality, onAudioQualityChange) }
-            ))
-            
             SettingsHeader("Audio Focus")
             SettingsGroupCard(listOf(
                 { AudioFocusRow(audioFocus, onAudioFocusToggle) }
@@ -1876,55 +1602,6 @@ private fun PlaybackScreen(
             ))
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun AudioQualityRow(
-    currentQuality: String,
-    onQualityChange: (String) -> Unit
-) {
-    val options = listOf("High", "Normal", "Data Saver")
-    
-    ListItem(
-        headlineContent = {
-            Column {
-                Text(
-                    text = "Streaming Quality",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = "High uses more data, Data Saver uses lowest bitrate",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                
-                Spacer(modifier = Modifier.height(12.dp))
-                
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    options.forEach { option ->
-                        val isSelected = option == currentQuality
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            onClick = { onQualityChange(option) }
-                        ) {
-                            Text(
-                                text = option,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -2699,37 +2376,6 @@ private fun AddMorePathRow(onClick: () -> Unit) {
 // ── Storage ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun DownloadFolderRow(path: String?, onClick: () -> Unit) {
-    ListItem(
-        onClick = onClick,
-        content = {
-            Column {
-                Text(
-                    text = "Download Location",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = path ?: "Not Set",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
-        leadingContent = {
-            Icon(
-                painter = painterResource(R.drawable.ic_folder_open),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-    )
-}
-
-@Composable
 private fun CacheSizeRow(
     title: String,
     currentSize: String, // from calculation, e.g. "120 MB"
@@ -3019,76 +2665,6 @@ private fun AppLogoSection(isLandscape: Boolean) {
             modifier = Modifier.padding(top = 4.dp)
         )
     }
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-fun YouTubeMusicLoginDialog(
-    onDismissRequest: () -> Unit,
-    onLoginSuccess: (String) -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text("Cancel", color = MaterialTheme.colorScheme.primary)
-            }
-        },
-        title = {
-            Text(
-                text = "Log In to YouTube Music",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth().height(420.dp)) {
-                Text(
-                    text = "Sign in to access your real playlists, library, and personalized interests.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White)
-                ) {
-                    AndroidView(
-                        factory = { context ->
-                            WebView(context).apply {
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.userAgentString = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-                                
-                                webViewClient = object : WebViewClient() {
-                                    override fun onPageFinished(view: WebView?, url: String?) {
-                                        super.onPageFinished(view, url)
-                                        val cookieManager = CookieManager.getInstance()
-                                        val cookies = cookieManager.getCookie("https://music.youtube.com")
-                                        if (cookies != null && cookies.contains("SAPISID") && cookies.contains("HSID")) {
-                                            onLoginSuccess(cookies)
-                                        }
-                                    }
-                                }
-                                
-                                // Load Google login continuing to YouTube Music
-                                loadUrl("https://accounts.google.com/ServiceLogin?service=youtube&passive=true&continue=https://music.youtube.com/")
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        },
-        shape = RoundedCornerShape(28.dp),
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.padding(horizontal = 24.dp)
-    )
 }
 
 // ── Feedback & Bug Reports ──────────────────────────────────────────────────

@@ -105,8 +105,7 @@ class LyricsRepository private constructor(context: Context) {
         album: String?,
         durationMs: Long,
         filePath: String?,
-        callback: ExtendedLyricsCallback,
-        videoId: String? = null
+        callback: ExtendedLyricsCallback
     ) {
         fetchManager.fetchLyrics(title, artist, album, durationMs, filePath,
             object : LyricsFetchManager.LyricsCallback {
@@ -133,8 +132,7 @@ class LyricsRepository private constructor(context: Context) {
                 override fun onProviderResult(providerName: String, result: LyricsResult?) {
                     callback.onProviderResult(providerName, result)
                 }
-            },
-            videoId
+            }
         )
     }
 
@@ -147,8 +145,7 @@ class LyricsRepository private constructor(context: Context) {
         album: String?,
         durationMs: Long,
         filePath: String?,
-        callback: ExtendedLyricsCallback,
-        videoId: String? = null
+        callback: ExtendedLyricsCallback
     ) {
         fetchManager.retryLyrics(title, artist, album, durationMs, filePath,
             object : LyricsFetchManager.LyricsCallback {
@@ -175,8 +172,7 @@ class LyricsRepository private constructor(context: Context) {
                 override fun onProviderResult(providerName: String, result: LyricsResult?) {
                     callback.onProviderResult(providerName, result)
                 }
-            },
-            videoId
+            }
         )
     }
 

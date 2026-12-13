@@ -69,7 +69,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.alexbyxd.sonicflow.MainActivity
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.lyrics.LyricLine
 import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
@@ -84,7 +83,6 @@ import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun FullPlayerScreen(
-    activity: MainActivity,
     viewModel: PlayerSharedViewModel,
     uiState: PlayerUiState,
     songList: List<SongItem>,
@@ -180,13 +178,6 @@ fun FullPlayerScreen(
         onFavoriteClick = {
             viewModel.toggleFavorite()
         },
-        onDislikeClick = {
-            viewModel.toggleDislike()
-        },
-        onArtistClick = { artistId, artistName ->
-            onCollapse()
-            activity.showArtistPage(artistId, artistName)
-        },
         dragModifier = dragModifier,
         modifier = modifier
     )
@@ -224,11 +215,9 @@ fun FullPlayer(
     onRetryLyrics: () -> Unit,
     onSeekTo: (Int) -> Unit,
     onFavoriteClick: () -> Unit,
-    onDislikeClick: () -> Unit,
     providerResults: Map<String, LyricsResult>,
     selectedProvider: String?,
     onProviderSelected: (String) -> Unit,
-    onArtistClick: (String?, String) -> Unit = { _, _ -> },
     dragModifier: Modifier = Modifier,
     modifier: Modifier = Modifier
 ) {
@@ -415,14 +404,7 @@ fun FullPlayer(
                         style = MaterialTheme.typography.bodyMedium,
                         color = contentSecondary,
                         maxLines = 1,
-                        modifier = Modifier
-                            .basicMarqueeWithFadedEdges()
-                            .clickable {
-                                val song = uiState.currentSong
-                                if (song != null) {
-                                    onArtistClick(song.artistId, song.artist)
-                                }
-                            }
+                        modifier = Modifier.basicMarqueeWithFadedEdges()
                     )
                 }
             }
@@ -450,12 +432,11 @@ fun FullPlayer(
             ) {
                 Spacer(modifier = Modifier.width(12.dp))
 
-                SplitLikeDislikeChip(
-                    isLiked = uiState.isCurrentSongFavorite,
-                    isDisliked = uiState.isCurrentSongDisliked,
-                    likesCount = uiState.likesCount,
-                    onLikeClick = onFavoriteClick,
-                    onDislikeClick = onDislikeClick,
+                PillChip(
+                    icon = painterResource(id = if (uiState.isCurrentSongFavorite) R.drawable.ic_thumbup else R.drawable.ic_outline_thumbup),
+                    label = "Like",
+                    isSelected = uiState.isCurrentSongFavorite,
+                    onClick = onFavoriteClick,
                     contentColor = contentColor,
                     accentColor = dynamicAccentColor,
                     isDark = isDark
@@ -507,39 +488,13 @@ fun FullPlayer(
                     onClick = {
                         val shareIntent = Intent().apply {
                             action = Intent.ACTION_SEND
-                            putExtra(Intent.EXTRA_TEXT, "Listening on SonicFlow Check out : https://music.youtube.com/watch?v=${uiState.currentSong?.videoId}")
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Listening to ${uiState.currentSong?.title} by ${uiState.currentSong?.artist} on SonicFlow"
+                            )
                             type = "text/plain"
                         }
                         context.startActivity(Intent.createChooser(shareIntent, "Share Track"))
-                    },
-                    contentColor = contentColor,
-                    accentColor = dynamicAccentColor,
-                    isDark = isDark
-                )
-
-                val realDownloaded = uiState.isCurrentSongDownloaded
-                val realDownloadProgress = uiState.currentSongDownloadProgress
-                val isDownloading = realDownloadProgress != null
-                
-                val downloadLabel = when {
-                    realDownloaded -> "Downloaded"
-                    isDownloading -> "Downloading ${realDownloadProgress}%"
-                    else -> "Download"
-                }
-                val downloadIcon: Any = when {
-                    realDownloaded -> painterResource(id = R.drawable.ic_downloaded)
-                    else -> painterResource(id = R.drawable.ic_download)
-                }
-                PillChip(
-                    icon = downloadIcon,
-                    label = downloadLabel,
-                    isSelected = realDownloaded || isDownloading,
-                    progress = if (isDownloading) realDownloadProgress / 100f else null,
-                    onClick = {
-                        val currentSong = uiState.currentSong
-                        if (currentSong != null && !realDownloaded && !isDownloading) {
-                            com.alexbyxd.sonicflow.util.SongDownloader.downloadSong(context, currentSong)
-                        }
                     },
                     contentColor = contentColor,
                     accentColor = dynamicAccentColor,
