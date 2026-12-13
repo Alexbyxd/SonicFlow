@@ -53,3 +53,12 @@ L8 — Desvío de toolchain: el JDK 21 del sistema no está instalado (el direct
 resolvió contra `platforms/android-37.0` (Android 17), que AGP descargó por su cuenta; el primer intento
 falló porque la plataforma todavía no estaba en disco. `local.properties` con `sdk.dir` es local y no se
 commitea.
+
+L9 — Review nativa (RDD on, riesgo high con escalación item 5). `gentle_review` assess → `reviewDue: true`.
+El START fue rechazado por el provider en preflight con `lens_context_budget_exceeded`: contó 87.184 líneas
+porque suma el move de paquete como delete+add de cada archivo (`git diff` normal detecta 100 renames y
+reporta 840 insertions / 10.856 deletions). `mutation_performed: false`: no se creó autoridad, nada que
+reparar ni abandonar. **Decisión del humano: dejar este candidato sin review nativo.** La evidencia de
+verificación es en su lugar: S7 (build verde + `aapt2 badging`), chequeos estáticos de S1-S6, y el
+verificador independiente lanzado por el plan de assess (devolvió sólo probes estáticos, sin veredictos:
+su re-run de `assembleDebug` quedó en un clon scratch y no terminó).
