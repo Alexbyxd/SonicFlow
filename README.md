@@ -28,6 +28,11 @@ YouTube Music streaming, a multi-provider synced-lyrics engine, and real-time au
 
 The Android SDK location is read from `local.properties` (`sdk.dir=...`) or from `ANDROID_HOME`.
 
+The build JVM is pinned by `gradle/gradle-daemon-jvm.properties` (`toolchainVersion=21`, vendor JetBrains)
+and Gradle provisions that JDK itself, so locally only a working `java` launcher is needed. The bytecode
+target stays at Java 17 (`compileOptions`), which is what Android supports with `minSdk 25`; CI sets up the
+same JDK 21.
+
 ```properties
 # local.properties (never committed)
 sdk.dir=/path/to/Android/Sdk

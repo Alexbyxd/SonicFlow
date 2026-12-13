@@ -62,3 +62,17 @@ reparar ni abandonar. **Decisión del humano: dejar este candidato sin review na
 verificación es en su lugar: S7 (build verde + `aapt2 badging`), chequeos estáticos de S1-S6, y el
 verificador independiente lanzado por el plan de assess (devolvió sólo probes estáticos, sin veredictos:
 su re-run de `assembleDebug` quedó en un clon scratch y no terminó).
+
+L10 — Alineación de toolchain a JDK 21 (pedido del humano). El proyecto ya fijaba el daemon a 21 vía
+`gradle/gradle-daemon-jvm.properties` (`toolchainVersion=21`, vendor JETBRAINS), que Gradle auto-provisiona
+desde foojay (`~/.gradle/jdks/jetbrains_s_r_o_-21-amd64-linux.2`). El único desalineado era el CI:
+`.github/workflows/release.yml` instalaba JDK 17 con `setup-java` mientras el daemon corría 21. Se cambió
+`java-version: '17'` → `'21'` y se documentó el split launcher/daemon/target en el README. El bytecode
+sigue en Java 17 (`compileOptions`), que es lo que Android soporta con `minSdk 25`; subir el *target* a 21
+sería un cambio de otra naturaleza y no se hizo.
+
+L11 — Review nativa de L10 (`review-6d64cb38f555d733`, tier high por `shell_source` en el workflow,
+lentes risk + readability, 2 archivos / 7 líneas, 2 model runs vía pi_host_relay). Resultado: **aprobada**,
+sin bloqueantes. Hallazgo no bloqueante R2-001 (readability, SUGGESTION): el `name:` del step seguía
+diciendo "Set up JDK 17" mientras instala 21, así que los logs del CI mentían sobre el JDK usado. Aplicado
+después del acknowledge, en el commit de alineación.
