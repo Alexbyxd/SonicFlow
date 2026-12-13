@@ -21,6 +21,14 @@ data class SongItem(
     @JvmField var thumbnailUrl: String? = null
     @JvmField var lufs: Float? = null
 
+    /**
+     * Album artwork resolved from an online catalogue (Deezer / iTunes) for a
+     * local file that carries no embedded picture. Filled by the artwork
+     * provider; `null` until a lookup succeeds, and it stays `null` when no
+     * catalogue knows the song.
+     */
+    @JvmField var artworkUrl: String? = null
+
     private var uriString: String? = null
 
     var contentUri: Uri
@@ -61,8 +69,16 @@ data class SongItem(
         if (path != null && File(path).exists()) {
             return Uri.fromFile(File(path))
         }
+        getOnlineArtworkUri()?.let { return it }
         return contentUri
     }
+
+    /**
+     * Artwork resolved online for this song, or `null` when nothing was found.
+     * This is the last resort: embedded pictures and MediaStore album art stay
+     * the preferred sources.
+     */
+    fun getOnlineArtworkUri(): Uri? = artworkUrl?.takeIf { it.isNotBlank() }?.toUri()
 
     @RequiresApi(Build.VERSION_CODES.Q)
     fun getEmbeddedPicture(context: android.content.Context): ByteArray? {
