@@ -40,6 +40,7 @@ fun SlidingQueueDrawer(
     onQueueExpandedChange: (Boolean) -> Unit,
     songList: List<SongItem>,
     currentSongIndex: Int,
+    artworkUrls: Map<Long, String> = emptyMap(),
     isShuffleEnabled: Boolean,
     repeatMode: Int,
     sleepTimerMode: PlayerSharedViewModel.SleepTimerMode,
@@ -249,6 +250,7 @@ fun SlidingQueueDrawer(
                                 isPlaying = isPlaying,
                                 shapes = shapes,
                                 showReorderControls = true,
+                                artworkUrl = artworkUrls[song.id],
                                 dragDropState = if (isQueueExpanded) dragDropState else null,
                                 index = index,
                                 onMoveUp = {

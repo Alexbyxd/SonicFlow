@@ -246,6 +246,7 @@ fun FullPlayer(
     val isShuffleEnabled by viewModel.isShuffleEnabled.collectAsStateWithLifecycle()
     val repeatMode by viewModel.repeatMode.collectAsStateWithLifecycle()
     val currentSongIndex by viewModel.currentSongIndex.collectAsStateWithLifecycle()
+    val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
 
     // Unify BackHandler to collapse the sliding Queue drawer first
     BackHandler(enabled = isLyricsModeEnabled || isQueueExpanded) {
@@ -702,6 +703,7 @@ fun FullPlayer(
             onQueueExpandedChange = { viewModel.setQueueExpanded(it) },
             songList = songList,
             currentSongIndex = currentSongIndex,
+            artworkUrls = artworkUrls,
             isShuffleEnabled = isShuffleEnabled,
             repeatMode = repeatMode,
             sleepTimerMode = sleepTimerMode,

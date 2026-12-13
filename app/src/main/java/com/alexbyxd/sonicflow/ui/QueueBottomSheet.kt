@@ -77,9 +77,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
 import com.alexbyxd.sonicflow.ui.theme.SonicFlowTheme
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -127,6 +127,7 @@ fun QueueBottomSheetContent(
 
     val songList by viewModel.songListFlow.collectAsStateWithLifecycle()
     val currentSongIndex by viewModel.currentSongIndexFlow.collectAsStateWithLifecycle()
+    val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
 
     val displayedSongs = songList
 
@@ -267,6 +268,7 @@ fun QueueBottomSheetContent(
                                         isPlaying = isPlaying,
                                         shapes = shapes,
                                         showReorderControls = true,
+                                        artworkUrl = artworkUrls[song.id],
                                         dragDropState = dragDropState,
                                         index = index,
                                         onMoveUp = {
@@ -405,6 +407,7 @@ fun QueueBottomSheetContent(
                                             isPlaying = isPlaying,
                                             shapes = shapes,
                                             showReorderControls = true,
+                                            artworkUrl = artworkUrls[song.id],
                                             onMoveUp = {
                                                 if (index > 0) {
                                                     viewModel.reorderQueue(index, index - 1)
@@ -439,6 +442,7 @@ fun QueueListItem(
     showReorderControls: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    artworkUrl: String? = null,
     dragDropState: DragDropState? = null,
     index: Int = -1,
     @SuppressLint("ModifierParameter") modifier: Modifier = Modifier,
@@ -450,18 +454,18 @@ fun QueueListItem(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         leadingContent = {
-            val albumArtModel = remember(song.id) { song.getAlbumArtUri() ?: R.drawable.default_album_art }
             Box(
                 modifier = Modifier.size(52.dp),
                 contentAlignment = Alignment.Center
             ) {
-                AsyncImage(
-                    model = albumArtModel,
-                    contentDescription = null,
+                SongArtworkImage(
+                    song = song,
+                    resolvedOnlineUrl = artworkUrl,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp)),
+                    fallbackRes = R.drawable.default_album_art
                 )
                 if (isPlaying) {
                     Box(

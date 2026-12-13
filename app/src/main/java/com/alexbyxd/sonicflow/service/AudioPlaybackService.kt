@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.audiofx.BassBoost
@@ -47,6 +48,7 @@ import androidx.media3.session.SessionResult
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.ReturnCode
 import com.alexbyxd.sonicflow.R
+import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.ui.widget.SonicFlowWidgetProvider
 import com.alexbyxd.sonicflow.util.AudioFileManager
 import com.alexbyxd.sonicflow.util.FFmpegCommandBuilder
@@ -256,11 +258,7 @@ class AudioPlaybackService : MediaSessionService() {
                         
                         songs.getOrNull(nextIdx)?.let { song ->
                             currentSongName = song.title
-                            if (song.thumbnailUrl != null) {
-                                setSongMetadataByUrl(song.title, song.thumbnailUrl)
-                            } else {
-                                setSongMetadataById(song.title, song.albumId)
-                            }
+                            setSongMetadataForSong(song)
                         }
                         
                         if (interceptForSleepTimer) {
@@ -649,20 +647,58 @@ class AudioPlaybackService : MediaSessionService() {
 
     fun setSongMetadataById(songName: String?, albumId: Long) {
         serviceScope.launch(Dispatchers.IO) {
-            var albumArt: Bitmap? = null
-            if (albumId > 0) {
-                try {
-                    val artUri = "content://media/external/audio/albumart/$albumId".toUri()
-                    albumArt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        contentResolver.loadThumbnail(artUri, Size(512, 512), null)
-                    } else {
-                        @Suppress("DEPRECATION") MediaStore.Images.Media.getBitmap(contentResolver, artUri)
-                    }
-                } catch (_: Exception) {}
-            }
+            val albumArt = loadAlbumArtBitmap(albumId)
             withContext(Dispatchers.Main) {
                 setSongMetadata(songName, albumArt)
             }
+        }
+    }
+
+    /**
+     * Publishes the cover for [song] to the media session (notification, lock
+     * screen and widgets) with the same priority the UI uses: embedded picture,
+     * then MediaStore album art, then the resolved online artwork.
+     */
+    fun setSongMetadataForSong(song: SongItem) {
+        val title = song.title
+        val thumbnail = song.thumbnailUrl
+        val onlineUrl = song.getOnlineArtworkUri()?.toString()
+        val albumId = song.albumId
+        serviceScope.launch(Dispatchers.IO) {
+            val embedded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                song.getEmbeddedPicture(applicationContext)
+            } else {
+                null
+            }
+            val embeddedBitmap = embedded?.let { bytes ->
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }
+            if (embeddedBitmap != null) {
+                withContext(Dispatchers.Main) { setSongMetadata(title, embeddedBitmap) }
+                return@launch
+            }
+            val albumArt = loadAlbumArtBitmap(albumId)
+            if (albumArt != null) {
+                withContext(Dispatchers.Main) { setSongMetadata(title, albumArt) }
+                return@launch
+            }
+            withContext(Dispatchers.Main) {
+                setSongMetadataByUrl(title, thumbnail ?: onlineUrl)
+            }
+        }
+    }
+
+    private suspend fun loadAlbumArtBitmap(albumId: Long): Bitmap? {
+        if (albumId <= 0) return null
+        return try {
+            val artUri = "content://media/external/audio/albumart/$albumId".toUri()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                contentResolver.loadThumbnail(artUri, Size(512, 512), null)
+            } else {
+                @Suppress("DEPRECATION") MediaStore.Images.Media.getBitmap(contentResolver, artUri)
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -1432,11 +1468,7 @@ class AudioPlaybackService : MediaSessionService() {
                 vm.updateSongIndexOnly(nextIdx)
                 vm.songList.value.getOrNull(nextIdx)?.let { song ->
                     currentSongName = song.title
-                    if (song.thumbnailUrl != null) {
-                        setSongMetadataByUrl(song.title, song.thumbnailUrl)
-                    } else {
-                        setSongMetadataById(song.title, song.albumId)
-                    }
+                    setSongMetadataForSong(song)
                 }
                 // Preload the next song into the newly initialized nextPlayer
                 handler.postDelayed({ preloadNextSongIntoQueue() }, 300)

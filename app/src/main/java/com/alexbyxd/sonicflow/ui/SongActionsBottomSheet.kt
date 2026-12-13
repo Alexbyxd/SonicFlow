@@ -99,9 +99,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bumptech.glide.Glide
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.ui.artwork.SongArtwork
 import com.alexbyxd.sonicflow.ui.theme.GoogleSansFlex
 import com.alexbyxd.sonicflow.ui.theme.SonicFlowTheme
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
@@ -186,25 +186,21 @@ fun BottomSheetScaffoldContent(
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val context = LocalContext.current
     val favoritesManager = remember { com.alexbyxd.sonicflow.util.FavoritesManager(context) }
-    var isFavorite by remember { mutableStateOf(song?.let { favoritesManager.isFavorite(it.id) } ?: false) }
+    var isFavorite by remember(song?.id) { mutableStateOf(song?.let { favoritesManager.isFavorite(it.id) } ?: false) }
     var albumArtBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
 
     val localPlaylists by viewModel.localPlaylistsFlow.collectAsStateWithLifecycle(emptyList())
+    val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
+    val resolvedArtworkUrl = song?.let { artworkUrls[it.id] ?: it.artworkUrl }
 
     var showAddToPlaylistDialog by remember { mutableStateOf(false) }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(song) {
-        if (song != null) {
-            withContext(Dispatchers.IO) {
-                val embedded = song.getEmbeddedPicture(context)
-                val model = embedded ?: song.getAlbumArtUri()
-                if (model != null) {
-                    try {
-                        albumArtBitmap = Glide.with(context).asBitmap().load(model).override(256).submit().get()
-                    } catch (_: Exception) { /* Fallback */ }
-                }
-            }
+    LaunchedEffect(song?.id, resolvedArtworkUrl) {
+        val target = song ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            // Shared chain: embedded → MediaStore → online → no art.
+            albumArtBitmap = SongArtwork.resolveBitmap(context, target)
         }
     }
 

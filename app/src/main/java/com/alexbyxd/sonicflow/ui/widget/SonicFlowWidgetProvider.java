@@ -167,9 +167,10 @@ public class SonicFlowWidgetProvider extends AppWidgetProvider {
                 setupPendingIntents(context, views, isPlaying, layoutId, providerClass);
 
                 // Load Art and Aura
-                loadAlbumArt(context, views, song.getAlbumArtUri(), id);
+                Uri artUri = artworkUri(song);
+                loadAlbumArt(context, views, artUri, id);
                 if (layoutId == R.layout.widget_small || layoutId == R.layout.widget_medium) {
-                    loadBlurredAura(context, views, song.getAlbumArtUri(), id);
+                    loadBlurredAura(context, views, artUri, id);
                 }
             } else {
                 if (layoutId == R.layout.widget_medium || layoutId == R.layout.widget_large) {
@@ -206,6 +207,20 @@ public class SonicFlowWidgetProvider extends AppWidgetProvider {
 
     private static RemoteViews hideSkeleton(Context context, int layoutId) {
         return new RemoteViews(context.getPackageName(), layoutId);
+    }
+
+    /**
+     * Widgets can only render a URI. Prefer the online cover resolved for local
+     * files (MediaStore may not hold album art at all), then fall back to the
+     * MediaStore/file artwork of the song.
+     */
+    private static Uri artworkUri(SongItem song) {
+        Uri online = song.getOnlineArtworkUri();
+        if (online != null) return online;
+        if (song.albumId > 0) {
+            return Uri.parse("content://media/external/audio/albumart/" + song.albumId);
+        }
+        return song.getAlbumArtUri();
     }
 
     private static void loadAlbumArt(Context context, RemoteViews views, Uri artUri, int widgetId) {

@@ -122,6 +122,7 @@ import com.alexbyxd.sonicflow.data.db.PlaylistEntity
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.model.toSongItem
 import com.alexbyxd.sonicflow.ui.SongActionsBottomSheet
+import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -156,6 +157,7 @@ fun LibraryScreen(
     val localSongs by viewModel.localSongs.collectAsStateWithLifecycle(emptyList())
     val favoriteIds by viewModel.favoriteSongIds.collectAsStateWithLifecycle(emptySet())
     val currentSong by viewModel.currentSong.collectAsStateWithLifecycle()
+    val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
 
     val localPlaylists by viewModel.localPlaylistsFlow.collectAsStateWithLifecycle(emptyList())
 
@@ -544,6 +546,7 @@ fun LibraryScreen(
                                                             song = item,
                                                             isPlaying = isPlaying,
                                                             isFavorite = isFav,
+                                                            artworkUrl = artworkUrls[item.id],
                                                             localIndex = localIndex,
                                                             localCount = count,
                                                             onClick = {
@@ -623,6 +626,7 @@ fun SongListItem(
     isFavorite: Boolean,
     localIndex: Int,
     localCount: Int,
+    artworkUrl: String? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -648,16 +652,9 @@ fun SongListItem(
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 1.dp),
         leadingContent = {
-            val context = LocalContext.current
-            val artModel = remember(song) { song.getAlbumArtUri() ?: R.drawable.ic_music_note }
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(artModel)
-                    .crossfade(true)
-                    .error(R.drawable.ic_music_note)
-                    .placeholder(R.drawable.ic_music_note)
-                    .fallback(R.drawable.ic_music_note)
-                    .build(),
+            SongArtworkImage(
+                song = song,
+                resolvedOnlineUrl = artworkUrl,
                 contentDescription = "Album Art",
                 modifier = Modifier
                     .size(54.dp)
@@ -859,6 +856,7 @@ private fun LocalPlaylistDetailsBottomSheet(
 ) {
     val songsEntity by viewModel.getSongsForLocalPlaylist(playlist.id).collectAsStateWithLifecycle(emptyList())
     val songs = remember(songsEntity) { songsEntity.mapNotNull { it.toSongItem() } }
+    val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -999,25 +997,12 @@ private fun LocalPlaylistDetailsBottomSheet(
                                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (song.thumbnailUrl?.isNotEmpty() == true) {
-                                        androidx.compose.foundation.Image(
-                                            painter = coil.compose.rememberAsyncImagePainter(
-                                                model = ImageRequest.Builder(LocalContext.current)
-                                                    .data(song.thumbnailUrl)
-                                                    .crossfade(true)
-                                                    .build()
-                                            ),
-                                            contentDescription = null,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                    } else {
-                                        Icon(
-                                            Icons.Default.MusicNote,
-                                            null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    SongArtworkImage(
+                                        song = song,
+                                        resolvedOnlineUrl = artworkUrls[song.id],
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
                                 }
 
                                 Spacer(Modifier.width(12.dp))

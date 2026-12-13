@@ -69,6 +69,7 @@ fun HomeScreen(
     val localSongs by viewModel.localSongs.collectAsStateWithLifecycle(emptyList())
     val favoriteIds by viewModel.favoriteSongIds.collectAsStateWithLifecycle(emptySet())
     val currentSong by viewModel.currentSong.collectAsStateWithLifecycle()
+    val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
 
     val historyFlow = remember(context) {
         MusicDatabase.getDatabase(context).playlistDao().getAllHistoryEventsFlow()
@@ -136,6 +137,7 @@ fun HomeScreen(
                             song = song,
                             isPlaying = currentSong?.id == song.id,
                             isFavorite = favoriteIds.contains(song.id),
+                            artworkUrl = artworkUrls[song.id],
                             localIndex = index,
                             localCount = recentSongs.size,
                             onClick = { play(recentSongs, song) },
@@ -151,6 +153,7 @@ fun HomeScreen(
                             song = song,
                             isPlaying = currentSong?.id == song.id,
                             isFavorite = true,
+                            artworkUrl = artworkUrls[song.id],
                             localIndex = index,
                             localCount = favoriteSongs.size,
                             onClick = { play(favoriteSongs, song) },

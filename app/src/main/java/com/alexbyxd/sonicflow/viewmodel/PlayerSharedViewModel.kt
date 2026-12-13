@@ -18,6 +18,8 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.alexbyxd.sonicflow.R
+import com.alexbyxd.sonicflow.data.artwork.ArtworkLookup
+import com.alexbyxd.sonicflow.data.artwork.ArtworkProvider
 import com.alexbyxd.sonicflow.data.db.HistoryEventEntity
 import com.alexbyxd.sonicflow.data.db.PlaylistDao
 import com.alexbyxd.sonicflow.data.db.PlaylistEntity
@@ -55,7 +57,8 @@ import kotlin.time.Duration.Companion.milliseconds
 @HiltViewModel
 class PlayerSharedViewModel @Inject constructor(
     private val application: Application,
-    private val playlistDao: PlaylistDao
+    private val playlistDao: PlaylistDao,
+    private val artworkProvider: ArtworkProvider
 ) : AndroidViewModel(application) {
     
     val bgScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
@@ -239,6 +242,7 @@ class PlayerSharedViewModel @Inject constructor(
 
     companion object {
         private const val TAG = "PlayerSharedViewModel"
+        private const val ARTWORK_PREFETCH_LIMIT = 60
         
         const val REPEAT_OFF = 0
         const val REPEAT_ALL = 1
@@ -292,6 +296,7 @@ class PlayerSharedViewModel @Inject constructor(
         _localSongs.value = oldVm._localSongs.value
         _currentSongIndex.value = oldVm._currentSongIndex.value
         _currentSong.value = oldVm._currentSong.value
+        _artworkUrls.value = oldVm._artworkUrls.value
         _songUri.value = oldVm._songUri.value
         _isPlaying.value = oldVm._isPlaying.value
         _currentPosition.value = oldVm._currentPosition.value
@@ -446,6 +451,12 @@ class PlayerSharedViewModel @Inject constructor(
     private val _isCurrentSongFavorite = MutableStateFlow(false)
     val isCurrentSongFavorite: StateFlow<Boolean> = _isCurrentSongFavorite.asStateFlow()
 
+    // Resolved online artwork per song id. A separate observable is required because
+    // SongItem equality is id-only, so re-assigning a song copy with artwork to a
+    // StateFlow is conflated and never reaches the UI.
+    private val _artworkUrls = MutableStateFlow<Map<Long, String>>(emptyMap())
+    val artworkUrls: StateFlow<Map<Long, String>> = _artworkUrls.asStateFlow()
+
     // Haptics
     private val _isHapticsEnabled = MutableStateFlow(appContext.getSharedPreferences("AppSettings", Context.MODE_PRIVATE).getBoolean("haptics_enabled", false))
     val isHapticsEnabled: StateFlow<Boolean> = _isHapticsEnabled.asStateFlow()
@@ -521,6 +532,67 @@ class PlayerSharedViewModel @Inject constructor(
         setSleepTimerMode(SleepTimerMode.OFF)
     }
 
+    // ========== ONLINE ARTWORK ==========
+
+    private var historySongId: Long? = null
+
+    /**
+     * Resolves the online artwork for the song that just started playing. The
+     * lookup blocks, so it runs on IO; a miss stays cached in the provider and
+     * simply leaves the icon fallback in place.
+     */
+    private fun resolveCurrentSongArtwork(song: SongItem) {
+        if (!song.artworkUrl.isNullOrBlank()) return
+        bgScope.launch(Dispatchers.IO) {
+            val url = artworkProvider.resolve(song.title, song.artist) ?: return@launch
+            Log.d(TAG, "Artwork resolved for ${song.title}: $url")
+            withContext(Dispatchers.Main) { applyResolvedArtwork(song.id, url) }
+        }
+    }
+
+    /**
+     * Resolves artwork for an already visible slice of the library in the
+     * background and writes the URLs back into the in-memory songs, so scrolling
+     * does not flash the placeholder. Cached misses are skipped instead of being
+     * retried.
+     */
+    fun prefetchArtwork(songs: List<SongItem>, limit: Int = ARTWORK_PREFETCH_LIMIT) {
+        val targets = songs.asSequence()
+            .filter { it.artworkUrl.isNullOrBlank() }
+            .distinctBy { it.id }
+            .take(limit)
+            .toList()
+        if (targets.isEmpty()) return
+        Log.d(TAG, "Artwork prefetch: ${targets.size} song(s)")
+        bgScope.launch(Dispatchers.IO) {
+            for (song in targets) {
+                val url = when (val cached = artworkProvider.peek(song.title, song.artist)) {
+                    is ArtworkLookup.Found -> cached.url
+                    ArtworkLookup.NotFound -> null
+                    ArtworkLookup.Unknown -> artworkProvider.resolve(song.title, song.artist)
+                } ?: continue
+                Log.d(TAG, "Artwork prefetch hit for ${song.title}: $url")
+                withContext(Dispatchers.Main) { applyResolvedArtwork(song.id, url) }
+            }
+        }
+    }
+
+    private fun applyResolvedArtwork(songId: Long, url: String) {
+        // Store on the in-memory songs: the service, widgets and every non-Compose
+        // consumer read artwork straight off the SongItem instance.
+        _currentSong.value?.takeIf { it.id == songId }?.artworkUrl = url
+        _localSongs.value.forEach { if (it.id == songId) it.artworkUrl = url }
+        _songList.value.forEach { if (it.id == songId) it.artworkUrl = url }
+
+        _artworkUrls.value = _artworkUrls.value + (songId to url)
+        Log.d(TAG, "Artwork applied to song $songId")
+
+        _currentSong.value?.takeIf { it.id == songId }?.let { current ->
+            audioService?.setSongMetadataForSong(current)
+            audioService?.updateWidgetState(_isPlaying.value)
+        }
+    }
+
     // ========== INITIALIZATION ==========
 
     init {
@@ -537,18 +609,27 @@ class PlayerSharedViewModel @Inject constructor(
                     _miniPlayerBlendColor.value = colors.first
                     _playerBackgroundColor.value = colors.second
 
-                    trackHistoryForSong(song)
+                    // Artwork state changes re-emit the same song id; only a real
+                    // song change starts a new history record.
+                    if (historySongId != song.id) {
+                        historySongId = song.id
+                        trackHistoryForSong(song)
+                    }
                 } else {
+                    historySongId = null
                     _currentSongArtwork.value = null
                     _miniPlayerBlendColor.value = 0
                     _playerBackgroundColor.value = 0xFF0F0F0F.toInt()
                 }
             }
         }
+        bgScope.launch(Dispatchers.Main) {
+            currentSong.collect { song -> song?.let(::resolveCurrentSongArtwork) }
+        }
     }
 
     private suspend fun extractColorsFromArtwork(song: SongItem, embeddedArtwork: ByteArray?): Triple<Int, Int, Int> {
-        val artworkSource = embeddedArtwork ?: song.getAlbumArtUri() ?: R.drawable.ic_music_note
+        val artworkSource = embeddedArtwork ?: song.getOnlineArtworkUri() ?: song.getAlbumArtUri() ?: R.drawable.ic_music_note
         
         val request = ImageRequest.Builder(appContext)
             .data(artworkSource)
@@ -794,18 +875,27 @@ class PlayerSharedViewModel @Inject constructor(
         PlayerHapticManager.triggerInteractionHaptic(appContext, "haptic_play_pause")
     }
     fun seekTo(position: Int) = audioService?.seekTo(position)
-    fun toggleFavorite(songId: Long) = toggleFavorite()
-
-    fun toggleFavorite() {
-        val song = _currentSong.value ?: return
+    /**
+     * Toggles the favourite of the song identified by [songId], not whichever
+     * song happens to be playing.
+     */
+    fun toggleFavorite(songId: Long) {
         val manager = favoritesManager ?: return
 
-        val newState = !manager.isFavorite(song.id)
-        manager.setFavorite(song.id, newState)
-        _isCurrentSongFavorite.value = newState
+        val newState = !manager.isFavorite(songId)
+        manager.setFavorite(songId, newState)
+        // Re-derive both the per-row ids the UI queries ([favoriteSongIds]) and the
+        // current-song flag from the current song, so toggling another row leaves
+        // the playing track's heart untouched.
+        refreshFavorites()
         PlayerHapticManager.triggerInteractionHaptic(appContext, "haptic_favorite")
 
         audioService?.updateWidgetState(_isPlaying.value)
+    }
+
+    fun toggleFavorite() {
+        val song = _currentSong.value ?: return
+        toggleFavorite(song.id)
     }
 
     fun toggleLoopMode() {
@@ -965,6 +1055,9 @@ class PlayerSharedViewModel @Inject constructor(
 
     fun setLocalSongs(songs: List<SongItem>) {
         _localSongs.value = songs
+        // A fresh scan is the natural moment to warm the covers for the first
+        // screenful of songs without blocking the main thread.
+        prefetchArtwork(songs)
     }
 
     fun setCurrentSong(song: SongItem?) {
@@ -1007,12 +1100,8 @@ class PlayerSharedViewModel @Inject constructor(
             // 1. Start playback immediately
             it.loadAndPlay(song.contentUri)
             
-            // 2. Set metadata asynchronously
-            if (song.thumbnailUrl != null) {
-                it.setSongMetadataByUrl(song.title, song.thumbnailUrl)
-            } else {
-                it.setSongMetadataById(song.title, song.albumId)
-            }
+            // 2. Set metadata asynchronously (embedded → MediaStore → online cover)
+            it.setSongMetadataForSong(song)
         } ?: run {
             // Service not yet bound — queue for when it connects
             Log.w(TAG, "AudioService not bound yet, song queued for cold-start loading")

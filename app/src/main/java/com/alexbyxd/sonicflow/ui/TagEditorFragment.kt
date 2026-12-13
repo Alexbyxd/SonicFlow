@@ -73,8 +73,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bumptech.glide.Glide
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.ui.artwork.SongArtwork
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -100,6 +102,7 @@ fun TagEditorScreenEntryPoint(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var pendingSaveData by remember { mutableStateOf<Pair<String, String>?>(null) }
 
@@ -139,6 +142,7 @@ fun TagEditorScreenEntryPoint(
 
     TagEditorScreen(
         song = song,
+        artworkUrl = artworkUrls[song.id] ?: song.artworkUrl,
         selectedImageUri = selectedImageUri,
         onNavigateUp = onNavigateUp,
         onSave = { title, artist ->
@@ -499,6 +503,7 @@ private fun ActionButtonsRow(
 @Composable
 private fun TagEditorScreen(
     song: SongItem,
+    artworkUrl: String?,
     selectedImageUri: Uri?,
     onNavigateUp: () -> Unit,
     onSave: (String, String) -> Unit,
@@ -515,7 +520,7 @@ private fun TagEditorScreen(
     val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     var albumArtBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
 
-    LaunchedEffect(song, selectedImageUri) {
+    LaunchedEffect(song, selectedImageUri, artworkUrl) {
         if (selectedImageUri != null) {
             withContext(Dispatchers.IO) {
                 try {
@@ -530,20 +535,8 @@ private fun TagEditorScreen(
             }
         } else {
             withContext(Dispatchers.IO) {
-                val embedded = song.getEmbeddedPicture(context)
-                val model = embedded ?: song.getAlbumArtUri()
-                if (model != null) {
-                    try {
-                        val future = Glide.with(context)
-                            .asBitmap()
-                            .load(model)
-                            .submit()
-                        val bitmap = future.get()
-                        albumArtBitmap = bitmap
-                    } catch (_: Exception) {
-                        // fallback
-                    }
-                }
+                // Shared chain: embedded → MediaStore → online → no art.
+                albumArtBitmap = SongArtwork.resolveBitmap(context, song)
             }
         }
     }

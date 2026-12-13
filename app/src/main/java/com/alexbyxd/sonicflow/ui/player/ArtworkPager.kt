@@ -21,12 +21,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import coil.request.ImageRequest
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.ui.artwork.rememberSongArtworkModel
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 
 @Composable
@@ -44,6 +45,8 @@ fun ArtworkPager(
     ) {
         songList.size.coerceAtLeast(1)
     }
+
+    val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
 
     // Sync Pager Page with VM when active song changes externally
     LaunchedEffect(currentSongIndex) {
@@ -69,21 +72,20 @@ fun ArtworkPager(
             modifier = Modifier.fillMaxSize()
         ) { page ->
             val song = if (page == currentSongIndex) currentSong else (songList.getOrNull(page) ?: currentSong)
-            val rawUri = song.getAlbumArtUri()
+            val onlineUrl = artworkUrls[song.id] ?: song.artworkUrl
+            val artworkModel = rememberSongArtworkModel(song, onlineUrl)
 
-            val artworkUrl = rawUri?.toString()?.takeIf { it.isNotEmpty() }
-
-            var isError by remember(artworkUrl) { mutableStateOf(false) }
+            var isError by remember(song.id, onlineUrl) { mutableStateOf(false) }
 
             Box(
                 modifier = Modifier
                     .fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                if (!artworkUrl.isNullOrEmpty() && !isError) {
+                if (artworkModel != null && !isError) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
-                            .data(artworkUrl.toUri())
+                            .data(artworkModel)
                             .crossfade(true)
                             .precision(coil.size.Precision.EXACT)
                             .build(),
