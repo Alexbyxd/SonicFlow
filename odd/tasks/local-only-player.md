@@ -74,3 +74,26 @@ hay crashes. Dos defectos encontrados que no estaban en el plan y que T6/T7 debe
 (a) el onboarding tiene 7 pasos y la tarjeta "Audio Engine" pide **RECORD_AUDIO** (micrófono) y bloquea el
 paso 3 hasta concederlo — inaceptable en un reproductor local, hay que sacarlo del manifest y del flujo;
 (b) copy heredado con error: "Lets setup the everything for you".
+
+L10 — T5/T6/T7 (commit 5edb820): `RECORD_AUDIO` fuera del manifest y de la UI (los haptics nunca usaron
+`AudioRecord`), onboarding de 7 a 2 pasos, barra Home / Library / Settings con pantalla Inicio nueva
+(recientes + favoritos + estado vacío), Effects accesible desde Settings y 21 drawables huérfanos borrados con
+prueba de cero referencias. Verificado por taps reales en Waydroid, sin `pm grant`.
+
+L11 — T4 (commits 8ad8710 y 673af50): capa `data/artwork` con Deezer primario e iTunes de fallback, cache de
+sesión que registra también los fallos, binding Hilt, `SongItem.artworkUrl`, y 28 tests JUnit4 con RED
+(fallo de compilación por API inexistente) → GREEN (29/29). El enganche vive en `ui/artwork/SongArtwork.kt`
+como única cadena de fallback (embebido → MediaStore validado → online → ícono), y llega a now-playing,
+biblioteca, Home, colas, actions sheet, tag editor, notificación, lock screen y widgets. Los tres tracks sin
+match en catálogo degradan al ícono sin spinner ni reintento (evidencia: `curl` a Deezer/iTunes devuelve 0
+resultados para "Test Tone A/B" y "Flac Track").
+
+L12 — Bug encontrado por el writer de UI y arreglado en 673af50: `toggleFavorite(songId)` descartaba su
+argumento y toggleaba la pista en reproducción, y nunca refrescaba `favoriteSongIds` (el set por fila que
+consulta la UI), así que el corazón de la fila tocada no podía cambiar. Ahora togglea por id y re-deriva
+ambos estados. Verificado: marcar "Test Tone A" deja "Another Track" (en reproducción) sin marcar.
+
+L13 — Cierre del primer paso. `assess` sobre `8dd9f4e..HEAD` (53 archivos, 3.528 líneas): riesgo medium,
+`reviewDue: false` (`under_budget`), sin verificador independiente requerido. El commit de borrado masivo
+(8dd9f4e, 13.193 líneas) queda fuera de ese candidato; su verificación es la prueba funcional en Waydroid
+documentada en L9.
