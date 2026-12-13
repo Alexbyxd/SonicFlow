@@ -1541,7 +1541,7 @@ private fun toHistorySongItem(stat: PlayerSharedViewModel.TopSongStat): SongItem
 
 // Background scanner helper
 @RequiresApi(Build.VERSION_CODES.Q)
-private suspend fun scanLocalFiles(context: Context, viewModel: PlayerSharedViewModel) {
+internal suspend fun scanLocalFiles(context: Context, viewModel: PlayerSharedViewModel) {
     withContext(Dispatchers.IO) {
         val songs = ArrayList<SongItem>()
         try {

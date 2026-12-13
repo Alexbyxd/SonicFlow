@@ -65,6 +65,7 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.OpenInNew
@@ -683,6 +684,7 @@ private fun Context.findActivity(): Activity? {
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
 fun SettingsScreenContent(
+    onOpenEffects: () -> Unit = {},
     viewModel: SettingsViewModel = androidx.lifecycle.viewmodel.compose.viewModel(LocalContext.current.findActivity() as androidx.activity.ComponentActivity),
     playerSharedViewModel: PlayerSharedViewModel = androidx.lifecycle.viewmodel.compose.viewModel(LocalContext.current.findActivity() as androidx.activity.ComponentActivity)
 ) {
@@ -782,7 +784,7 @@ fun SettingsScreenContent(
         popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) }
     ) {
         composable(SettingsRoute.Main.route) {
-            SettingsMainScreen(navController = navController)
+            SettingsMainScreen(navController = navController, onOpenEffects = onOpenEffects)
         }
         composable(SettingsRoute.MusicManagement.route) {
             MusicManagementScreen(
@@ -941,7 +943,7 @@ sealed class SettingsRoute(val route: String) {
 }
 
 @Composable
-private fun SettingsMainScreen(navController: androidx.navigation.NavController) {
+private fun SettingsMainScreen(navController: androidx.navigation.NavController, onOpenEffects: () -> Unit = {}) {
     val scrollState = rememberScrollState()
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -991,6 +993,14 @@ private fun SettingsMainScreen(navController: androidx.navigation.NavController)
                         subtitle = "Audio behavior, crossfade, audio focus",
                         icon = Icons.Rounded.PlayCircle,
                         onClick = { navController.navigate(SettingsRoute.Playback.route) }
+                    )
+                },
+                {
+                    SettingsCategoryItem(
+                        title = "Effects",
+                        subtitle = "Equalizer, bass boost, reverb, 8D audio",
+                        icon = Icons.Rounded.Equalizer,
+                        onClick = onOpenEffects
                     )
                 },
                 {

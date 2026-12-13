@@ -39,6 +39,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -56,7 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -78,6 +82,7 @@ import com.alexbyxd.sonicflow.ui.EffectsScreenEntryPoint
 import com.alexbyxd.sonicflow.ui.PlayerBottomSheetCompose
 import com.alexbyxd.sonicflow.ui.SettingsScreenContent
 import com.alexbyxd.sonicflow.ui.TagEditorScreenEntryPoint
+import com.alexbyxd.sonicflow.ui.home.HomeScreen
 import com.alexbyxd.sonicflow.ui.library.LibraryScreen
 import com.alexbyxd.sonicflow.ui.theme.SonicFlowTheme
 import com.alexbyxd.sonicflow.ui.theme.observeKey
@@ -189,7 +194,7 @@ class MainActivity : AppCompatActivity() {
                         val navBackStackEntry by currentNavController.currentBackStackEntryAsState()
                         val currentDestination = navBackStackEntry?.destination
 
-                        val showBottomBar = currentDestination?.route in listOf("library", "effects", "settings")
+                        val showBottomBar = currentDestination?.route in listOf("home", "library", "settings", "effects")
 
                         val density = LocalDensity.current
                         val navigationBarsHeightPx = WindowInsets.navigationBars.getBottom(density).toFloat()
@@ -245,11 +250,11 @@ class MainActivity : AppCompatActivity() {
                             tonalElevation = navElevation
                         ) {
                             val items = listOf(
-                                Triple("library", "Library", R.drawable.ic_library_music),
-                                Triple("effects", "Effects", R.drawable.ic_equalizer),
-                                Triple("settings", "Settings", R.drawable.ic_settings)
+                                Triple("home", stringResource(R.string.tab_home), Icons.Rounded.Home),
+                                Triple("library", stringResource(R.string.tab_library), Icons.Rounded.LibraryMusic),
+                                Triple("settings", stringResource(R.string.tab_settings), Icons.Rounded.Settings)
                             )
-                             items.forEach { (route, label, iconResId) ->
+                             items.forEach { (route, label, iconVector) ->
                                 val selected = currentDestination?.route == route
                                 NavigationBarItem(
                                     selected = selected,
@@ -264,7 +269,7 @@ class MainActivity : AppCompatActivity() {
                                             }
                                         }
                                     },
-                                    icon = { Icon(painter = painterResource(id = iconResId), contentDescription = label, modifier = Modifier.size(navIconSize)) },
+                                    icon = { Icon(imageVector = iconVector, contentDescription = label, modifier = Modifier.size(navIconSize)) },
                                     label = if (hideNavLabels) null else { { Text(label) } }
                                 )
                             }
@@ -273,7 +278,7 @@ class MainActivity : AppCompatActivity() {
                 ) { paddingValues ->
                     val navBackStackEntry by currentNavController.currentBackStackEntryAsState()
                     val currentDestination = navBackStackEntry?.destination
-                    val showBottomBar = currentDestination?.route in listOf("library", "effects", "settings")
+                    val showBottomBar = currentDestination?.route in listOf("home", "library", "settings", "effects")
 
                     val playerExpansionFractionState = playerViewModel.playerExpansionFraction.collectAsState()
 
@@ -308,15 +313,17 @@ class MainActivity : AppCompatActivity() {
                             val routeIndices = remember {
                                 mapOf(
                                     "onboarding" to -1,
-                                    "library" to 0,
-                                    "effects" to 1,
-                                    "settings" to 2
+                                    "home" to 0,
+                                    "library" to 1,
+                                    "settings" to 2,
+                                    "effects" to 3,
+                                    "tag_editor" to 4
                                 )
                             }
 
                             NavHost(
                                 navController = currentNavController,
-                                startDestination = if (hasSeenOnboarding) "library" else "onboarding",
+                                startDestination = if (hasSeenOnboarding) "home" else "onboarding",
                                 modifier = Modifier.fillMaxSize(),
                                 enterTransition = {
                                     val initialRoute = initialState.destination.route ?: ""
@@ -394,8 +401,22 @@ class MainActivity : AppCompatActivity() {
                                 composable("onboarding") {
                                     OnboardingScreen(
                                         onComplete = {
-                                            currentNavController.navigate("library") {
+                                            currentNavController.navigate("home") {
                                                 popUpTo("onboarding") { inclusive = true }
+                                            }
+                                        }
+                                    )
+                                }
+                                composable("home") {
+                                    HomeScreen(
+                                        viewModel = playerViewModel,
+                                        onOpenLibrary = {
+                                            currentNavController.navigate("library") {
+                                                popUpTo(currentNavController.graph.findStartDestination().id) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
                                             }
                                         }
                                     )
@@ -414,6 +435,13 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 composable("settings") {
                                     SettingsScreenContent(
+                                        onOpenEffects = {
+                                            if (currentNavController.currentDestination?.route != "effects") {
+                                                currentNavController.navigate("effects") {
+                                                    launchSingleTop = true
+                                                }
+                                            }
+                                        }
                                     )
                                 }
                                 composable("tag_editor") {
@@ -546,17 +574,14 @@ class MainActivity : AppCompatActivity() {
         return when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
                 Manifest.permission.READ_MEDIA_AUDIO,
-                Manifest.permission.POST_NOTIFICATIONS,
-                Manifest.permission.RECORD_AUDIO
+                Manifest.permission.POST_NOTIFICATIONS
             )
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> arrayOf(
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-                Manifest.permission.RECORD_AUDIO
+                Manifest.permission.READ_EXTERNAL_STORAGE
             )
             else -> arrayOf(
                 Manifest.permission.READ_EXTERNAL_STORAGE,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                Manifest.permission.RECORD_AUDIO
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
             )
         }
     }

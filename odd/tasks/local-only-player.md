@@ -66,3 +66,11 @@ borradas**, 19 archivos eliminados (`data/innertube` 8, `ui/explore` 5, `History
 (`AudioPlaybackService:936`), los playlists filtran ids no-media (`SongItem:157`), y "Pause Listening History"
 se mudó de la pantalla de cuenta a Music Management. `AndroidManifest.xml` no necesitó cambios: ningún
 componente era exclusivo de streaming.
+
+L9 — Hallazgos de la prueba en Waydroid (Android 13, x86_64) con 4 pistas locales en /sdcard/Music:
+la biblioteca las lista con sus tags, al tocar una arranca la reproducción (`PlaybackState state=3`,
+posición avanzando), la MediaSession publica título/artista/álbum, el siguiente tema queda hot-queado y no
+hay crashes. Dos defectos encontrados que no estaban en el plan y que T6/T7 deben resolver:
+(a) el onboarding tiene 7 pasos y la tarjeta "Audio Engine" pide **RECORD_AUDIO** (micrófono) y bloquea el
+paso 3 hasta concederlo — inaceptable en un reproductor local, hay que sacarlo del manifest y del flujo;
+(b) copy heredado con error: "Lets setup the everything for you".

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources> <!-- App name -->
     <string name="app_name">SonicFlow</string> <!-- Bottom tabs -->
+    <string name="tab_home">Home</string>
     <string name="tab_library">Library</string>
     <string name="tab_effects">Effects</string>
     <string name="tab_settings">Settings</string> <!-- Player fragment -->

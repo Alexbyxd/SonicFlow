@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -116,17 +114,6 @@ fun FullPlayerScreen(
         }
     }
 
-    // Modern Compose-way of handling audio recording permission
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            viewModel.setHapticsEnabled(true)
-        } else {
-            com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Microphone permission required for haptics")
-        }
-    }
-
     FullPlayer(
         viewModel = viewModel,
         uiState = uiState,
@@ -152,16 +139,9 @@ fun FullPlayerScreen(
             viewModel.playNextSong(force = true)
         },
         onHapticChipClick = {
-            val hasPermission = androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                android.Manifest.permission.RECORD_AUDIO
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-
-            if (!hasPermission) {
-                permissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-            } else {
-                viewModel.setHapticsEnabled(!uiState.isHapticsEnabled)
-            }
+            // Music haptics are driven by the playback position, not by recording audio,
+            // so the feature must not ask for the microphone permission.
+            viewModel.setHapticsEnabled(!uiState.isHapticsEnabled)
         },
         onLyricsModeChanged = { enabled ->
             viewModel.setLyricsModeEnabled(enabled)
