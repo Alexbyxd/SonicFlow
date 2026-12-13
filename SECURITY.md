@@ -2,26 +2,26 @@
 
 ## Supported Versions
 
-Only the latest release line of **SpatialFlow** receives security updates and fixes. Older builds are unsupported.
+Only the latest release line of **SonicFlow** receives security updates and fixes. Older builds are unsupported.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.8.x   | :white_check_mark: |
-| < 1.8.0 | :x:                |
+| 0.1.x   | :white_check_mark: |
+| < 0.1.0 | :x:                |
 
-> **Platform Support:** Android 7.1+ (`minSdk 25`, `targetSdk 36`).
+> **Platform Support:** Android 7.1+ (`minSdk 25`, `targetSdk 37`).
 
 ## Reporting a Vulnerability
 
-Please **do not** report security vulnerabilities through public GitHub Issues, Discussions, or Telegram.
+Please **do not** report security vulnerabilities through public GitHub Issues or Discussions.
 
 Instead, report vulnerabilities privately using **GitHub Security Advisories**:
-- **Report here:** [https://github.com/MythicalSHUB/SpatialFlow/security/advisories/new](https://github.com/MythicalSHUB/SpatialFlow/security/advisories/new)
+- **Report here:** [https://github.com/Alexbyxd/SonicFlow/security/advisories/new](https://github.com/Alexbyxd/SonicFlow/security/advisories/new)
 
 ### What to Include
 To help reproduce and resolve the issue quickly, please include:
 - A clear description of the vulnerability and potential impact (e.g., token/credential exposure, deep-link/OAuth hijack, unsafe intent handling, native/JNI crash).
-- SpatialFlow app version (`versionName` / `versionCode`), Android version, and device model.
+- SonicFlow app version (`versionName` / `versionCode`), Android version, and device model.
 - Step-by-step reproduction instructions or a minimal proof of concept (PoC).
 
 ### Response Timeline & Process
