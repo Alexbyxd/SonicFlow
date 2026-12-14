@@ -33,19 +33,63 @@ class MlKitTranslationSourceTest {
     }
 
     @Test
-    fun `a translation that drops a line is a clean malformed response failure`() {
+    fun `a chunk that loses a line is retried line by line`() {
         val engine = FakeMlKitTranslationEngine().apply {
             identifyHandler = { "en" }
-            translateHandler = { _, _, _ -> "Estática de medianoche" }
+            translateHandler = { text, _, _ ->
+                // A whole-chunk call collapses both lines into one; a single line works.
+                if (text.contains('\n')) "Estática de medianoche"
+                else "ES:$text"
+            }
         }
         val source = MlKitTranslationSource(engine)
 
         val outcome = source.translate("Midnight static\nOn the radio", "es")
 
         assertEquals(
+            SourceTranslationOutcome.Translated(
+                text = "ES:Midnight static\nES:On the radio",
+                sourceLanguage = "en"
+            ),
+            outcome
+        )
+    }
+
+    @Test
+    fun `blank lines dropped by the engine are restored so the line count survives`() {
+        val engine = FakeMlKitTranslationEngine().apply {
+            identifyHandler = { "en" }
+            translateHandler = { text, _, _ ->
+                text.split('\n').filter { it.isNotBlank() }.joinToString("\n") { "ES:$it" }
+            }
+        }
+        val source = MlKitTranslationSource(engine)
+
+        val outcome = source.translate("Midnight static\n\nOn the radio", "es")
+
+        assertEquals(
+            SourceTranslationOutcome.Translated(
+                text = "ES:Midnight static\n\nES:On the radio",
+                sourceLanguage = "en"
+            ),
+            outcome
+        )
+    }
+
+    @Test
+    fun `an engine that returns nothing for a line is a clean malformed response`() {
+        val engine = FakeMlKitTranslationEngine().apply {
+            identifyHandler = { "en" }
+            translateHandler = { _, _, _ -> "" }
+        }
+        val source = MlKitTranslationSource(engine)
+
+        val outcome = source.translate("Midnight static", "es")
+
+        assertEquals(
             SourceTranslationOutcome.Failure(
                 TranslationFailureReason.MALFORMED_RESPONSE,
-                "Translated line count did not match the source chunk"
+                "ML Kit returned a translation that could not be aligned with the source lines"
             ),
             outcome
         )

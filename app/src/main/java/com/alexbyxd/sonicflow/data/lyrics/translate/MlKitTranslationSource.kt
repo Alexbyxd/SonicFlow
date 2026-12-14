@@ -83,17 +83,18 @@ class MlKitTranslationSource(
 
         val chunks = chunkLines(text.split('\n'))
         val translatedChunks = ArrayList<String>(chunks.size)
-        chunks.forEach { chunk ->
-            val translated = engine.translate(chunk, sourceTag, targetTag)
-                .replace("\r\n", "\n")
-                .replace('\r', '\n')
-            if (lineCount(translated) != lineCount(chunk)) {
-                return SourceTranslationOutcome.Failure(
-                    TranslationFailureReason.MALFORMED_RESPONSE,
-                    "Translated line count did not match the source chunk"
-                )
+        for (chunk in chunks) {
+            val aligned = translateChunkAligned(chunk, sourceTag, targetTag)
+            if (aligned != null) {
+                translatedChunks += aligned
+                continue
             }
-            translatedChunks += translated
+            val perLine = translateLineByLine(chunk, sourceTag, targetTag)
+                ?: return SourceTranslationOutcome.Failure(
+                    TranslationFailureReason.MALFORMED_RESPONSE,
+                    "ML Kit returned a translation that could not be aligned with the source lines"
+                )
+            translatedChunks += perLine
         }
 
         return SourceTranslationOutcome.Translated(
@@ -137,6 +138,51 @@ class MlKitTranslationSource(
         false
     }
 
+        /**
+     * Translates a whole chunk and puts the result back onto the source lines. The
+     * engine is allowed to reflow blank lines (it happens with real lyrics), so the
+     * alignment compares only the non-blank lines and restores the blank ones, which
+     * keeps the mapper's one-translated-line-per-source-line contract. Returns null
+     * when the engine lost or added real lines, so the caller can retry line by line.
+     */
+    private fun translateChunkAligned(chunk: String, sourceTag: String, targetTag: String): String? {
+        val sourceLines = chunk.split('\n')
+        val translated = engine.translate(chunk, sourceTag, targetTag)
+            .replace("\r\n", "\n")
+            .replace('\r', '\n')
+        val translatedLines = translated.split('\n').filter { it.isNotBlank() }
+        val sourceNonBlank = sourceLines.count { it.isNotBlank() }
+        if (translatedLines.size != sourceNonBlank) return null
+        var index = 0
+        return sourceLines.joinToString("\n") { line ->
+            if (line.isBlank()) line else translatedLines[index++]
+        }
+    }
+
+    /**
+     * Last resort for a chunk the engine reflowed: translate each non-blank line on
+     * its own. An empty answer for a line is a real failure, not something to paper
+     * over with an empty lyric.
+     */
+    private fun translateLineByLine(chunk: String, sourceTag: String, targetTag: String): String? {
+        val sourceLines = chunk.split('\n')
+        val output = ArrayList<String>(sourceLines.size)
+        for (line in sourceLines) {
+            if (line.isBlank()) {
+                output += line
+                continue
+            }
+            val translated = engine.translate(line, sourceTag, targetTag)
+                .replace("\r\n", " ")
+                .replace('\r', ' ')
+                .replace('\n', ' ')
+                .trim()
+            if (translated.isEmpty()) return null
+            output += translated
+        }
+        return output.joinToString("\n")
+    }
+
     companion object {
         /** Enough lyric text for a confident detection without scanning the whole song. */
         const val DETECTION_SAMPLE_CHARS = 512
@@ -145,9 +191,6 @@ class MlKitTranslationSource(
         const val MAX_CHUNK_CHARS = 480
 
         private const val UNDETERMINED = "und"
-
-        private fun lineCount(value: String): Int =
-            if (value.isEmpty()) 0 else value.count { it == '\n' } + 1
 
         private fun chunkLines(lines: List<String>): List<String> {
             val chunks = ArrayList<String>()

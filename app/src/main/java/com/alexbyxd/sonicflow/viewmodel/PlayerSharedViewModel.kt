@@ -854,6 +854,9 @@ class PlayerSharedViewModel @Inject constructor(
                 lyrics = source,
                 targetLanguage = targetLanguage
             )
+            if (result is com.alexbyxd.sonicflow.data.lyrics.translate.LyricsTranslationResult.Failure) {
+                Log.w(TAG, "Lyrics translation failed: ${result.reason} ${result.detail ?: ""}")
+            }
             withContext(Dispatchers.Main) {
                 lyricsController.finishTranslation(song.id, result)
             }
