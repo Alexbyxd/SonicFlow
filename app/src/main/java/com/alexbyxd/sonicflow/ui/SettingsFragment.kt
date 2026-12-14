@@ -88,6 +88,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -135,6 +136,7 @@ import androidx.navigation.compose.rememberNavController
 import com.alexbyxd.sonicflow.BuildConfig
 import com.alexbyxd.sonicflow.MainActivity
 import com.alexbyxd.sonicflow.R
+import com.alexbyxd.sonicflow.data.lyrics.translate.TranslationSettings
 import com.alexbyxd.sonicflow.ui.player.SleepTimerBottomSheet
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import kotlinx.coroutines.Dispatchers
@@ -315,6 +317,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setOnlineArtwork(enabled: Boolean) {
         _onlineArtwork.value = enabled
         prefs.edit { putBoolean("online_artwork_enabled", enabled) }
+    }
+
+    // ── Lyrics translation ───────────────────────────────────────────────────
+    private val _translationEndpoint = MutableStateFlow(TranslationSettings.endpoint(context))
+    val translationEndpoint: StateFlow<String> = _translationEndpoint.asStateFlow()
+
+    fun setTranslationEndpoint(endpoint: String) {
+        TranslationSettings.setEndpoint(context, endpoint)
+        _translationEndpoint.value = TranslationSettings.endpoint(context)
     }
 
     fun setPauseHistory(pause: Boolean) {
@@ -515,6 +526,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     _pauseHistory.value = prefs.getBoolean("pause_history", false)
                     _songCacheMaxSize.value = prefs.getInt("song_cache_max_size", 1024)
                     _imageCacheMaxSize.value = prefs.getInt("image_cache_max_size", 512)
+                    _translationEndpoint.value = TranslationSettings.endpoint(context)
                     _hapticPlayPause.value = prefs.getBoolean(KEY_HAPTIC_PLAY_PAUSE, true)
                     _hapticQueue.value = prefs.getBoolean(KEY_HAPTIC_QUEUE, true)
                     _hapticFavorite.value = prefs.getBoolean(KEY_HAPTIC_FAVORITE, true)
@@ -727,6 +739,7 @@ fun SettingsScreenContent(
 
     val pauseHistory by viewModel.pauseHistory.collectAsStateWithLifecycle()
     val onlineArtwork by viewModel.onlineArtwork.collectAsStateWithLifecycle()
+    val translationEndpoint by viewModel.translationEndpoint.collectAsStateWithLifecycle()
     val songCacheMaxSize by viewModel.songCacheMaxSize.collectAsStateWithLifecycle()
     val imageCacheMaxSize by viewModel.imageCacheMaxSize.collectAsStateWithLifecycle()
 
@@ -832,6 +845,14 @@ fun SettingsScreenContent(
                 onPauseHistoryChange = { viewModel.setPauseHistory(it) },
                 onlineArtwork = onlineArtwork,
                 onOnlineArtworkChange = { viewModel.setOnlineArtwork(it) },
+                translationEndpoint = translationEndpoint,
+                onTranslationEndpointChange = { viewModel.setTranslationEndpoint(it) },
+                onClearTranslationCache = {
+                    playerSharedViewModel.clearLyricsTranslationCache()
+                    (context as? MainActivity)?.showSnackbar(
+                        context.getString(R.string.settings_translation_cache_cleared), 0
+                    )
+                },
                 ignoreShortAudio = ignoreShortAudio,
                 onIgnoreShortAudioChange = { viewModel.setIgnoreShortAudio(it) },
                 ignoreShortAudioDuration = ignoreShortAudioDuration,
@@ -1151,6 +1172,9 @@ private fun MusicManagementScreen(
     onPauseHistoryChange: (Boolean) -> Unit,
     onlineArtwork: Boolean,
     onOnlineArtworkChange: (Boolean) -> Unit,
+    translationEndpoint: String,
+    onTranslationEndpointChange: (String) -> Unit,
+    onClearTranslationCache: () -> Unit,
     hiddenFolders: List<String>,
     onAddHiddenFolderClick: () -> Unit,
     onRemoveHiddenFolder: (String) -> Unit
@@ -1221,6 +1245,12 @@ private fun MusicManagementScreen(
             SettingsGroupCard(listOf(
                 { OnlineArtworkRow(onlineArtwork, onOnlineArtworkChange) }
             ))
+
+            SettingsHeader(stringResource(R.string.settings_translation_header))
+            SettingsGroupCard(buildList {
+                add { TranslationEndpointRow(translationEndpoint, onTranslationEndpointChange) }
+                add { ClearTranslationCacheRow(onClearTranslationCache) }
+            })
 
             SettingsHeader(stringResource(R.string.settings_listening_history_header))
             SettingsGroupCard(listOf(
@@ -1467,6 +1497,114 @@ private fun OnlineArtworkRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
             Switch(
                 checked = checked,
                 onCheckedChange = onToggle
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    )
+}
+
+@Composable
+private fun TranslationEndpointRow(
+    endpoint: String,
+    onEndpointChange: (String) -> Unit
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf(endpoint) }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(stringResource(R.string.settings_translation_endpoint_dialog_title)) },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.settings_translation_endpoint_subtitle),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        singleLine = true,
+                        placeholder = {
+                            Text(stringResource(R.string.settings_translation_endpoint_hint))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEndpointChange(draft)
+                        showDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.settings_translation_endpoint_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    ListItem(
+        onClick = {
+            draft = endpoint
+            showDialog = true
+        },
+        content = {
+            Column {
+                Text(
+                    text = stringResource(R.string.settings_translation_endpoint_title),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = endpoint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        leadingContent = {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_translate),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    )
+}
+
+@Composable
+private fun ClearTranslationCacheRow(onClick: () -> Unit) {
+    ListItem(
+        onClick = onClick,
+        content = {
+            Column {
+                Text(
+                    text = stringResource(R.string.settings_translation_clear_title),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = stringResource(R.string.settings_translation_clear_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        leadingContent = {
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
             )
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent)

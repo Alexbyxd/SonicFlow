@@ -9,14 +9,18 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
+import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.artwork.ArtworkLookup
 import com.alexbyxd.sonicflow.data.artwork.ArtworkProvider
 import com.alexbyxd.sonicflow.data.db.HistoryEventEntity
 import com.alexbyxd.sonicflow.data.db.PlaylistDao
 import com.alexbyxd.sonicflow.data.db.PlaylistEntity
+import com.alexbyxd.sonicflow.data.lyrics.translate.LyricsTranslationProvider
+import com.alexbyxd.sonicflow.data.lyrics.translate.TranslationLanguages
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.model.toPlaylistSongEntity
 import com.alexbyxd.sonicflow.service.AudioPlaybackService
+import com.alexbyxd.sonicflow.ui.LanguageSettings
 import com.alexbyxd.sonicflow.ui.color.CoverExtraction
 import com.alexbyxd.sonicflow.ui.color.CoverPaletteExtractor
 import com.alexbyxd.sonicflow.util.FavoritesManager
@@ -50,7 +54,8 @@ import kotlin.time.Duration.Companion.milliseconds
 class PlayerSharedViewModel @Inject constructor(
     private val application: Application,
     private val playlistDao: PlaylistDao,
-    private val artworkProvider: ArtworkProvider
+    private val artworkProvider: ArtworkProvider,
+    private val translationProvider: LyricsTranslationProvider
 ) : AndroidViewModel(application) {
     
     val bgScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
@@ -743,6 +748,8 @@ class PlayerSharedViewModel @Inject constructor(
     val isLyricsModeEnabled get() = lyricsController.isLyricsModeEnabled
     val providerResults get() = lyricsController.providerResults
     val selectedProvider get() = lyricsController.selectedProvider
+    val translatedLyrics get() = lyricsController.translatedLyrics
+    val lyricsTranslationState get() = lyricsController.translationState
 
     // ========== PLAYBACK CONTROLS ==========
 
@@ -827,6 +834,34 @@ class PlayerSharedViewModel @Inject constructor(
 
     fun selectLyricsProvider(providerName: String) {
         lyricsController.selectProvider(providerName)
+    }
+
+    /**
+     * Translates the current song's lyrics into the user's app language on
+     * demand. The cache and language gate live in the translation provider;
+     * a translated lyric is line-synced only because word timings cannot
+     * survive a translation.
+     */
+    fun translateLyrics() {
+        val song = _currentSong.value ?: return
+        val source = lyricsController.startTranslation() ?: return
+        val mode = LanguageSettings.currentMode(appContext)
+        val systemTag = appContext.resources.configuration.locales[0].toLanguageTag()
+        val targetLanguage = TranslationLanguages.targetFor(mode, systemTag)
+        bgScope.launch(Dispatchers.IO) {
+            val result = translationProvider.translate(
+                songKey = song.id.toString(),
+                lyrics = source,
+                targetLanguage = targetLanguage
+            )
+            withContext(Dispatchers.Main) {
+                lyricsController.finishTranslation(song.id, result)
+            }
+        }
+    }
+
+    fun clearLyricsTranslationCache() {
+        translationProvider.clearCache()
     }
 
 
@@ -1001,8 +1036,8 @@ class PlayerSharedViewModel @Inject constructor(
         val item = service.player.currentMediaItem ?: return null
         val currentId = item.mediaId.toLongOrNull()
         if (currentId == songId) {
-            val title = item.mediaMetadata.title?.toString() ?: "Unknown"
-            val artist = item.mediaMetadata.artist?.toString() ?: "Unknown"
+            val title = item.mediaMetadata.title?.toString() ?: appContext.getString(R.string.common_unknown)
+            val artist = item.mediaMetadata.artist?.toString() ?: appContext.getString(R.string.artist_unknown)
             return SongItem(
                 currentId,
                 title,

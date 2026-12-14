@@ -11,6 +11,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -109,6 +110,8 @@ internal fun PillChip(
     isDark: Boolean,
     isSelected: Boolean = false,
     supportingLabel: String? = null,
+    enabled: Boolean = true,
+    isLoading: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val backgroundColor = if (isSelected) {
@@ -123,7 +126,7 @@ internal fun PillChip(
             .height(36.dp)
             .clip(CircleShape)
             .background(backgroundColor)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled && !isLoading, onClick = onClick),
         contentAlignment = Alignment.CenterStart
     ) {
         Row(
@@ -131,22 +134,30 @@ internal fun PillChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            when (icon) {
-                is ImageVector -> {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = tintColor,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                is Painter -> {
-                    Icon(
-                        painter = icon,
-                        contentDescription = label,
-                        tint = tintColor,
-                        modifier = Modifier.size(18.dp)
-                    )
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = tintColor
+                )
+            } else {
+                when (icon) {
+                    is ImageVector -> {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = label,
+                            tint = tintColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    is Painter -> {
+                        Icon(
+                            painter = icon,
+                            contentDescription = label,
+                            tint = tintColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
             Text(

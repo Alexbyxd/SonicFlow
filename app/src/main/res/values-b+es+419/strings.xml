@@ -43,6 +43,7 @@
     <string name="player_next">Siguiente</string>
     <string name="player_repeat">Repetir</string>
     <string name="player_chip_lyrics">Letras</string>
+    <string name="player_chip_translate">Traducir al español</string>
     <string name="player_chip_like">Me gusta</string>
     <string name="player_chip_haptics">Vibración musical</string>
     <string name="player_chip_queue">Cola</string>
@@ -54,6 +55,8 @@
     <string name="player_pause">Pausar</string>
     <string name="player_play">Reproducir</string>
     <string name="player_play_pause">Reproducir/Pausar</string>
+    <string name="notification_normal_playback">Reproducción normal</string>
+    <string name="notification_8d_audio">🎧 Audio 8D</string>
 
     <!-- Lyrics -->
     <string name="lyrics_status_untimed">sin sincronizar</string>
@@ -73,6 +76,12 @@
     <string name="lyrics_provider_selected">Seleccionado</string>
     <string name="lyrics_provider_search_again">Buscar de nuevo</string>
     <string name="lyrics_by_provider">Letras de %1$s</string>
+    <string name="lyrics_translate_showing">Viendo traducción · Original</string>
+    <string name="lyrics_translate_show_again">Ver traducción</string>
+    <string name="lyrics_translate_busy">traduciendo…</string>
+    <string name="lyrics_translate_already">Ya está en español</string>
+    <string name="lyrics_translate_failed">No se pudo traducir</string>
+    <string name="lyrics_translated_line_synced">Traducida · solo por línea</string>
 
     <!-- Sleep timer -->
     <string name="sleep_timer_title">Temporizador de sueño</string>
@@ -314,6 +323,15 @@
     <string name="settings_add_hidden_folder">Agregar carpeta oculta</string>
     <string name="settings_online_artwork_title">Portadas en línea</string>
     <string name="settings_online_artwork_subtitle">Busca portadas faltantes enviando el título y el artista a Deezer e iTunes</string>
+    <string name="settings_translation_header">Traducción de letras</string>
+    <string name="settings_translation_endpoint_title">Servicio de traducción</string>
+    <string name="settings_translation_endpoint_subtitle">URL base compatible con LibreTranslate</string>
+    <string name="settings_translation_endpoint_dialog_title">Endpoint de traducción</string>
+    <string name="settings_translation_endpoint_hint">https://translate.argosopentech.com</string>
+    <string name="settings_translation_endpoint_save">Guardar</string>
+    <string name="settings_translation_clear_title">Borrar caché de traducción</string>
+    <string name="settings_translation_clear_subtitle">Olvidar las traducciones de letras guardadas</string>
+    <string name="settings_translation_cache_cleared">Caché de traducción borrada</string>
     <string name="settings_pause_history_title">Pausar historial de escucha</string>
     <string name="settings_pause_history_subtitle">Dejar de registrar las canciones reproducidas en tu historial de escucha</string>
     <string name="settings_navbar_header">Barra de navegación</string>
@@ -411,6 +429,15 @@
     <string name="update_dialog_update_now">Actualizar ahora</string>
     <string name="update_dialog_later">Después</string>
     <string name="update_dialog_dont_show_again">No volver a mostrar</string>
+    <string name="update_checking">Buscando actualizaciones…</string>
+    <string name="update_check_failed">No se pudieron buscar actualizaciones</string>
+    <string name="update_up_to_date">¡Ya tienes la última versión! 🎉</string>
+    <string name="update_download_manager_unavailable">El gestor de descargas no está disponible</string>
+    <string name="update_download_title">Actualización de SonicFlow</string>
+    <string name="update_download_description">Descargando la última versión…</string>
+    <string name="update_downloading">Descargando actualización…</string>
+    <string name="update_view">Ver</string>
+    <string name="update_download_failed">La descarga falló. Inténtalo de nuevo.</string>
 
     <!-- Tag editor -->
     <string name="tag_image_selected">Imagen seleccionada</string>

@@ -1,5 +1,6 @@
 package com.alexbyxd.sonicflow.ui.player
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +68,7 @@ internal fun FullScreenLyricsOverlay(
     onSeekTo: (Int) -> Unit,
     providerResults: Map<String, LyricsResult>,
     selectedProvider: String?,
+    isShowingTranslation: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val fallbackParsed = remember(syncedLyrics) {
@@ -86,24 +88,52 @@ internal fun FullScreenLyricsOverlay(
     ) {
         when {
             resolved != null && !resolved.isEmpty -> {
-                if (resolved.isUntimed) {
-                    StaticLyricsCompose(
-                        lines = resolved.lines.map { it.content },
-                        contentColor = contentColor,
-                        contentSecondary = contentSecondary,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    SyncedLyricsCompose(
-                        parsed = resolved,
-                        currentPositionProvider = currentPositionProvider,
-                        onSeekTo = onSeekTo,
-                        contentColor = contentColor,
-                        contentSecondary = contentSecondary,
-                        accentColor = dynamicAccentColor,
-                        reducedMotion = reducedMotion,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (isShowingTranslation) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.lyrics_translated_line_synced),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = contentSecondary,
+                                modifier = Modifier
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        CircleShape
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        if (resolved.isUntimed) {
+                            StaticLyricsCompose(
+                                lines = resolved.lines.map { it.content },
+                                contentColor = contentColor,
+                                contentSecondary = contentSecondary,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            SyncedLyricsCompose(
+                                parsed = resolved,
+                                currentPositionProvider = currentPositionProvider,
+                                onSeekTo = onSeekTo,
+                                contentColor = contentColor,
+                                contentSecondary = contentSecondary,
+                                accentColor = dynamicAccentColor,
+                                reducedMotion = reducedMotion,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
                 }
             }
 

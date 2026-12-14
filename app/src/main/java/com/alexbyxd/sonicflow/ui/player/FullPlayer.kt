@@ -69,6 +69,8 @@ import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
 import com.alexbyxd.sonicflow.data.lyrics.ParsedLyrics
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
+import com.alexbyxd.sonicflow.viewmodel.lyrics.LyricsTranslationState
+import com.alexbyxd.sonicflow.viewmodel.lyrics.LyricsTranslationStatus
 import kotlin.math.min
 
 /**
@@ -99,6 +101,8 @@ fun FullPlayerScreen(
     val lyricsError by viewModel.lyricsError.collectAsStateWithLifecycle()
     val providerResults by viewModel.providerResults.collectAsStateWithLifecycle()
     val selectedProvider by viewModel.selectedProvider.collectAsStateWithLifecycle()
+    val translationState by viewModel.lyricsTranslationState.collectAsStateWithLifecycle()
+    val translatedLyrics by viewModel.translatedLyrics.collectAsStateWithLifecycle()
     val currentPositionState = viewModel.currentPosition.collectAsStateWithLifecycle()
 
     // Dynamically register the active Compose view hosting FullPlayer inside PlayerHapticManager.
@@ -122,7 +126,10 @@ fun FullPlayerScreen(
         lyricsError = lyricsError,
         providerResults = providerResults,
         selectedProvider = selectedProvider,
+        translationState = translationState,
+        translatedLyrics = translatedLyrics,
         onProviderSelected = { viewModel.selectLyricsProvider(it) },
+        onTranslateClick = { viewModel.translateLyrics() },
         currentPositionProvider = { currentPositionState.value },
         onCollapse = onCollapse,
         onPlayPauseClick = {
@@ -181,7 +188,10 @@ fun FullPlayer(
     onFavoriteClick: () -> Unit,
     providerResults: Map<String, LyricsResult>,
     selectedProvider: String?,
+    translationState: LyricsTranslationState,
+    translatedLyrics: ParsedLyrics?,
     onProviderSelected: (String) -> Unit,
+    onTranslateClick: () -> Unit,
     dragModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
     onArtworkSlotChanged: (Rect?) -> Unit = {}
@@ -324,12 +334,13 @@ fun FullPlayer(
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
+                val isShowingTranslation = translationState.isShowingTranslation && translatedLyrics != null
                 if (isLyricsModeEnabled) {
                     FullScreenLyricsOverlay(
                         currentSong = uiState.currentSong,
-                        parsedLyrics = parsedLyrics,
-                        syncedLyrics = syncedLyrics,
-                        plainLyrics = plainLyrics,
+                        parsedLyrics = if (isShowingTranslation) translatedLyrics else parsedLyrics,
+                        syncedLyrics = if (isShowingTranslation) null else syncedLyrics,
+                        plainLyrics = if (isShowingTranslation) null else plainLyrics,
                         isLoading = isLyricsLoading,
                         lyricsError = lyricsError,
                         currentPositionProvider = currentPositionProvider,
@@ -342,6 +353,7 @@ fun FullPlayer(
                         onSeekTo = onSeekTo,
                         providerResults = providerResults,
                         selectedProvider = selectedProvider,
+                        isShowingTranslation = isShowingTranslation,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -502,6 +514,35 @@ fun FullPlayer(
                     modifier = Modifier.semantics {
                         contentDescription = lyricsToggleDescription
                     }
+                )
+                val translationStatus = translationState.status
+                val translateLabel = when {
+                    translationStatus == LyricsTranslationStatus.TRANSLATED &&
+                        translationState.isShowingTranslation ->
+                        stringResource(R.string.lyrics_translate_showing)
+                    translationStatus == LyricsTranslationStatus.TRANSLATED ->
+                        stringResource(R.string.lyrics_translate_show_again)
+                    else -> stringResource(R.string.player_chip_translate)
+                }
+                val translateSupporting = when (translationStatus) {
+                    LyricsTranslationStatus.TRANSLATING -> stringResource(R.string.lyrics_translate_busy)
+                    LyricsTranslationStatus.ALREADY_IN_LANGUAGE -> stringResource(R.string.lyrics_translate_already)
+                    LyricsTranslationStatus.FAILED -> stringResource(R.string.lyrics_translate_failed)
+                    else -> null
+                }
+                PillChip(
+                    icon = painterResource(id = R.drawable.ic_translate),
+                    label = translateLabel,
+                    supportingLabel = translateSupporting,
+                    isSelected = translationStatus == LyricsTranslationStatus.TRANSLATED &&
+                        translationState.isShowingTranslation,
+                    isLoading = translationStatus == LyricsTranslationStatus.TRANSLATING,
+                    enabled = translationStatus != LyricsTranslationStatus.TRANSLATING &&
+                        translationStatus != LyricsTranslationStatus.ALREADY_IN_LANGUAGE,
+                    onClick = onTranslateClick,
+                    contentColor = contentColor,
+                    accentColor = accentColorRole,
+                    isDark = isDark
                 )
                 PillChip(
                     icon = painterResource(

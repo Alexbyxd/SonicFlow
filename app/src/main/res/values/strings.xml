@@ -43,6 +43,7 @@
     <string name="player_next">Next</string>
     <string name="player_repeat">Repeat</string>
     <string name="player_chip_lyrics">Lyrics</string>
+    <string name="player_chip_translate">Translate to English</string>
     <string name="player_chip_like">Like</string>
     <string name="player_chip_haptics">Music Haptics</string>
     <string name="player_chip_queue">Queue</string>
@@ -54,6 +55,8 @@
     <string name="player_pause">Pause</string>
     <string name="player_play">Play</string>
     <string name="player_play_pause">Play/Pause</string>
+    <string name="notification_normal_playback">Normal Playback</string>
+    <string name="notification_8d_audio">🎧 8D Audio</string>
 
     <!-- Lyrics -->
     <string name="lyrics_status_untimed">unsynced</string>
@@ -73,6 +76,12 @@
     <string name="lyrics_provider_selected">Selected</string>
     <string name="lyrics_provider_search_again">Search again</string>
     <string name="lyrics_by_provider">Lyrics by %1$s</string>
+    <string name="lyrics_translate_showing">Viewing translation · Original</string>
+    <string name="lyrics_translate_show_again">View translation</string>
+    <string name="lyrics_translate_busy">translating…</string>
+    <string name="lyrics_translate_already">Already in English</string>
+    <string name="lyrics_translate_failed">Couldn\'t translate</string>
+    <string name="lyrics_translated_line_synced">Translated · line-synced only</string>
 
     <!-- Sleep timer -->
     <string name="sleep_timer_title">Sleep Timer</string>
@@ -314,6 +323,15 @@
     <string name="settings_add_hidden_folder">Add Hidden Folder</string>
     <string name="settings_online_artwork_title">Online cover art</string>
     <string name="settings_online_artwork_subtitle">Look up missing album covers by sending the song title and artist to Deezer and iTunes</string>
+    <string name="settings_translation_header">Lyrics translation</string>
+    <string name="settings_translation_endpoint_title">Translation service endpoint</string>
+    <string name="settings_translation_endpoint_subtitle">LibreTranslate-compatible base URL</string>
+    <string name="settings_translation_endpoint_dialog_title">Translation endpoint</string>
+    <string name="settings_translation_endpoint_hint">https://translate.argosopentech.com</string>
+    <string name="settings_translation_endpoint_save">Save</string>
+    <string name="settings_translation_clear_title">Clear translation cache</string>
+    <string name="settings_translation_clear_subtitle">Forget cached lyric translations</string>
+    <string name="settings_translation_cache_cleared">Translation cache cleared</string>
     <string name="settings_pause_history_title">Pause Listening History</string>
     <string name="settings_pause_history_subtitle">Stop recording played songs in your listening history</string>
     <string name="settings_navbar_header">Navigation Bar</string>
@@ -411,6 +429,15 @@
     <string name="update_dialog_update_now">Update Now</string>
     <string name="update_dialog_later">Later</string>
     <string name="update_dialog_dont_show_again">Don\'t Show Again</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_check_failed">Failed to check for updates</string>
+    <string name="update_up_to_date">You\'re on the latest version! 🎉</string>
+    <string name="update_download_manager_unavailable">Download manager not available</string>
+    <string name="update_download_title">SonicFlow Update</string>
+    <string name="update_download_description">Downloading latest version…</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_view">View</string>
+    <string name="update_download_failed">Download failed. Try again.</string>
 
     <!-- Tag editor -->
     <string name="tag_image_selected">Image selected</string>

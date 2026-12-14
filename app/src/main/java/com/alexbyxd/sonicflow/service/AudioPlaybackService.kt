@@ -1742,7 +1742,10 @@ class AudioPlaybackService : MediaSessionService() {
             // Explicitly set channel and properties to match Java example exactly
             notificationBuilder.setSmallIcon(R.drawable.ic_music_note)
             notificationBuilder.setContentTitle(currentSongName)
-            notificationBuilder.setContentText(if (is8DEnabled) "🎧 8D Audio" else "Normal Playback")
+            notificationBuilder.setContentText(
+                if (is8DEnabled) getString(R.string.notification_8d_audio)
+                else getString(R.string.notification_normal_playback)
+            )
             notificationBuilder.setSubText("SonicFlow")
             notificationBuilder.setChannelId("audio_playback_channel")
             notificationBuilder.setOngoing(isPlaying)

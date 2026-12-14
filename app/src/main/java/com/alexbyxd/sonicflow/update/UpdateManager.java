@@ -10,6 +10,7 @@ import android.os.Environment;
 import android.util.Log;
 import android.view.View;
 
+import com.alexbyxd.sonicflow.R;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -31,14 +32,18 @@ public class UpdateManager {
     // CHECK FOR UPDATE
     // -----------------------------------------------------
     public void checkForUpdate(View rootView, String currentVersion) {
-        showSnackbarAnchored(rootView, "Checking for updates...", Snackbar.LENGTH_SHORT);
+        showSnackbarAnchored(rootView, context.getString(R.string.update_checking), Snackbar.LENGTH_SHORT);
 
         new Thread(() -> {
             final GitHubReleaseClient.ReleaseInfo release = client.getLatestRelease(); // ✅ FIXED (final variable)
 
             if (release == null) {
                 runOnUi(() ->
-                        showSnackbarAnchored(rootView, "Failed to check for updates", Snackbar.LENGTH_LONG)
+                        showSnackbarAnchored(
+                                rootView,
+                                context.getString(R.string.update_check_failed),
+                                Snackbar.LENGTH_LONG
+                        )
                 );
                 return;
             }
@@ -49,7 +54,11 @@ public class UpdateManager {
                 if (isNewer) {
                     promptUpdate(rootView, release);
                 } else {
-                    showSnackbarAnchored(rootView, "You're on the latest version! 🎉", Snackbar.LENGTH_LONG);
+                    showSnackbarAnchored(
+                            rootView,
+                            context.getString(R.string.update_up_to_date),
+                            Snackbar.LENGTH_LONG
+                    );
                 }
             });
         }).start();
@@ -59,25 +68,25 @@ public class UpdateManager {
     // UPDATE PROMPT
     // -----------------------------------------------------
     private void promptUpdate(View rootView, GitHubReleaseClient.ReleaseInfo release) {
-        String message = "New version " + release.tagName + " is available!\n\n";
+        String message = context.getString(R.string.update_dialog_intro, release.tagName);
 
         if (release.changelog != null && !release.changelog.isEmpty()) {
             String changelog = release.changelog.length() > 400
                     ? release.changelog.substring(0, 400) + "..."
                     : release.changelog;
-            message += changelog;
+            message += context.getString(R.string.update_dialog_whats_new) + changelog;
         }
 
         Activity host = getActivityIfPossible();
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(
                 host != null ? host : rootView.getContext()
         )
-                .setTitle("Update Available")
+                .setTitle(R.string.update_dialog_title)
                 .setMessage(message)
-                .setPositiveButton("Update", (dialog, which) -> {
+                .setPositiveButton(R.string.update_dialog_update_now, (dialog, which) -> {
                     startDownload(rootView, release.apkUrl);
                 })
-                .setNegativeButton("Later", null);
+                .setNegativeButton(R.string.update_dialog_later, null);
 
         runOnUi(builder::show);
     }
@@ -90,15 +99,19 @@ public class UpdateManager {
 
             DownloadManager dm = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm == null) {
-                runOnUi(() -> showSnackbarAnchored(rootView, "Download Manager not available", Snackbar.LENGTH_LONG));
+                runOnUi(() -> showSnackbarAnchored(
+                        rootView,
+                        context.getString(R.string.update_download_manager_unavailable),
+                        Snackbar.LENGTH_LONG
+                ));
                 return;
             }
 
             Uri uri = Uri.parse(apkUrl);
             DownloadManager.Request request = new DownloadManager.Request(uri);
 
-            request.setTitle("SonicFlow Update");
-            request.setDescription("Downloading latest version...");
+            request.setTitle(context.getString(R.string.update_download_title));
+            request.setDescription(context.getString(R.string.update_download_description));
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
 
             String filename = "SonicFlow-update.apk";
@@ -113,8 +126,12 @@ public class UpdateManager {
                     .apply();
 
             runOnUi(() -> {
-                Snackbar sb = makeAnchoredSnackbar(rootView, "Downloading update...", Snackbar.LENGTH_LONG);
-                sb.setAction("View", v -> {
+                Snackbar sb = makeAnchoredSnackbar(
+                        rootView,
+                        context.getString(R.string.update_downloading),
+                        Snackbar.LENGTH_LONG
+                );
+                sb.setAction(R.string.update_view, v -> {
                     Intent intent = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     context.startActivity(intent);
@@ -125,7 +142,11 @@ public class UpdateManager {
         } catch (Exception e) {
             Log.e(TAG, "Download failed", e);
             runOnUi(() ->
-                    showSnackbarAnchored(rootView, "Download failed. Try again.", Snackbar.LENGTH_LONG)
+                    showSnackbarAnchored(
+                            rootView,
+                            context.getString(R.string.update_download_failed),
+                            Snackbar.LENGTH_LONG
+                    )
             );
         }
     }

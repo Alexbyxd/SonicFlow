@@ -8,6 +8,7 @@ import com.alexbyxd.sonicflow.data.lyrics.LyricsRepository
 import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
 import com.alexbyxd.sonicflow.data.lyrics.LyricsState
 import com.alexbyxd.sonicflow.data.lyrics.ParsedLyrics
+import com.alexbyxd.sonicflow.data.lyrics.translate.LyricsTranslationResult
 import com.alexbyxd.sonicflow.model.SongItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +52,12 @@ class PlayerLyricsStateController(private val logTag: String) {
     private val _selectedProvider = MutableStateFlow<String?>(null)
     val selectedProvider: StateFlow<String?> = _selectedProvider.asStateFlow()
 
+    private val _translatedLyrics = MutableStateFlow<ParsedLyrics?>(null)
+    val translatedLyrics: StateFlow<ParsedLyrics?> = _translatedLyrics.asStateFlow()
+
+    private val _translationState = MutableStateFlow(LyricsTranslationState())
+    val translationState: StateFlow<LyricsTranslationState> = _translationState.asStateFlow()
+
     val shouldShowLyrics: Boolean get() = _isLyricsModeEnabled.value
 
     fun setLyricsModeEnabled(enabled: Boolean) {
@@ -68,6 +75,7 @@ class PlayerLyricsStateController(private val logTag: String) {
         _statusMessage.value = null
         _providerResults.value = emptyMap()
         _selectedProvider.value = null
+        resetTranslation()
     }
 
     fun fetchLyrics(context: Context, song: SongItem?) {
@@ -85,6 +93,7 @@ class PlayerLyricsStateController(private val logTag: String) {
         _error.value = null
         _providerResults.value = emptyMap()
         _selectedProvider.value = null
+        resetTranslation()
 
         setLyricsState(LyricsState.FETCHING)
         _statusMessage.value = "Searching for lyrics..."
@@ -117,6 +126,7 @@ class PlayerLyricsStateController(private val logTag: String) {
         _lyricsState.value = LyricsState.IDLE
         _providerResults.value = emptyMap()
         _selectedProvider.value = null
+        resetTranslation()
 
         setLyricsState(LyricsState.FETCHING)
         _statusMessage.value = "Retrying all sources..."
@@ -139,11 +149,94 @@ class PlayerLyricsStateController(private val logTag: String) {
     fun selectProvider(providerName: String) {
         val result = _providerResults.value[providerName]
         if (result != null && result.hasLyrics()) {
+            resetTranslation()
             _selectedProvider.value = providerName
             applyLyricsResult(result)
             _lyricsState.value = LyricsState.SUCCESS
             _error.value = null
         }
+    }
+
+    /**
+     * Handles a tap on the translate control:
+     * - idle/failed with lyrics: returns the source lyric so the caller can translate it;
+     * - translated: toggles between translated and original lyric without a request;
+     * - translating/already in language: does nothing and returns `null`.
+     */
+    fun startTranslation(): ParsedLyrics? {
+        val current = _translationState.value
+        when (current.status) {
+            LyricsTranslationStatus.TRANSLATING,
+            LyricsTranslationStatus.ALREADY_IN_LANGUAGE -> return null
+            LyricsTranslationStatus.TRANSLATED -> {
+                if (_translatedLyrics.value != null) {
+                    _translationState.value = current.copy(
+                        isShowingTranslation = !current.isShowingTranslation
+                    )
+                    return null
+                }
+            }
+            LyricsTranslationStatus.IDLE,
+            LyricsTranslationStatus.FAILED -> Unit
+        }
+        val source = currentSourceLyrics() ?: return null
+        _translationState.value = LyricsTranslationState(
+            status = LyricsTranslationStatus.TRANSLATING
+        )
+        return source
+    }
+
+    fun finishTranslation(songId: Long, result: LyricsTranslationResult) {
+        if (!isActiveLyricsRequest(songId)) return
+        when (result) {
+            is LyricsTranslationResult.Translated -> {
+                _translatedLyrics.value = result.lyrics
+                _translationState.value = LyricsTranslationState(
+                    status = LyricsTranslationStatus.TRANSLATED,
+                    isShowingTranslation = true,
+                    sourceLanguage = result.sourceLanguage
+                )
+            }
+            is LyricsTranslationResult.AlreadyInLanguage -> {
+                _translatedLyrics.value = null
+                _translationState.value = LyricsTranslationState(
+                    status = LyricsTranslationStatus.ALREADY_IN_LANGUAGE,
+                    isShowingTranslation = false,
+                    sourceLanguage = result.language
+                )
+            }
+            is LyricsTranslationResult.Failure -> {
+                _translatedLyrics.value = null
+                _translationState.value = LyricsTranslationState(
+                    status = LyricsTranslationStatus.FAILED,
+                    isShowingTranslation = false,
+                    failureReason = result.reason
+                )
+            }
+        }
+    }
+
+    private fun resetTranslation() {
+        _translatedLyrics.value = null
+        _translationState.value = LyricsTranslationState()
+    }
+
+    private fun currentSourceLyrics(): ParsedLyrics? {
+        val parsed = _parsedLyrics.value
+        if (parsed != null && !parsed.isEmpty) return parsed
+        val synced = _syncedLyrics.value
+        if (!synced.isNullOrEmpty()) {
+            return ParsedLyrics(
+                lines = synced,
+                isSynced = true,
+                isWordByWord = synced.any { it.isWordByWord && it.words.isNotEmpty() }
+            )
+        }
+        val plain = _plainLyrics.value
+        if (!plain.isNullOrBlank()) {
+            return LrcParser.parseResult(plain).takeIf { !it.isEmpty }
+        }
+        return null
     }
 
     fun determineBestResult(results: Map<String, LyricsResult>): LyricsResult? {
@@ -290,6 +383,7 @@ class PlayerLyricsStateController(private val logTag: String) {
     }
 
     private fun applyLyricsResult(result: LyricsResult) {
+        resetTranslation()
         val rawSynced = result.syncedLyrics
         val rawPlain = result.plainLyrics
         if (!rawSynced.isNullOrEmpty()) {
