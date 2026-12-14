@@ -37,3 +37,24 @@ L2 — Decisiones del humano: alcance «Toda la app, siempre»; «La portada ree
 L3 — Estado del código al arrancar: `Theme.kt` ya acepta `dynamicAlbumColor: Int?` y lee el pref `dynamic_album_theme` (default `false`); `LibraryScreen` ya extrae una `Palette` de la portada del hero del recap. No existe un controlador global: el color se pasa pantalla por pantalla, así que hoy no pinta "toda la app".
 
 L4 — Restricción de máquina: 8 GB de RAM. Todo build corre con `--max-workers=2` y `./gradlew --stop` al terminar. La sesión de Waydroid que estaba levantada fue detenida por el humano, así que la verificación visual necesita que la arranque él (`waydroid session start` + `waydroid show-full-ui`).
+
+L5 — Implementación (commit `bfcb44f`, 30 archivos, +1882/-507): `ui/color/` con mapper puro, `ColorMath` (WCAG),
+`AlbumColorMapper` (25 roles, contraste 4.5:1 por construcción), `ArtworkPaletteStore` y
+`CoverPaletteExtractor` (una sola decodificación, reusa el arte que el player ya resolvía). `Theme.kt` anima
+los seeds con `tween(400)` y re-deriva roles cada frame; AMOLED sigue aplicándose encima. Fuera de la app:
+`AccentColors` alimenta `setColor` de la notificación y el tinte de los 3 widgets. Se eliminó el camino del
+wallpaper (`DynamicColors` en Application y Activity, parents `Theme.Material3.DynamicColors.*`, colores
+`system_neutral1_*` de widgets y splash) y el switch inerte. 50 tests unitarios en verde.
+
+L6 — Verificación en Waydroid (Android 13, x86_64): se generó un mp3 con arte embebido rojo (para no depender
+del switch de portadas online). Al reproducirlo, **toda la interfaz tomó el rojo**: chips, botones de orden,
+fila seleccionada, mini-player y el indicador de la barra inferior; la portada se ve en fila y mini-player.
+La notificación reporta `color=0xffe03828` (el rojo exacto de la portada) y `android.largeIcon=Icon(typ=BITMAP)`,
+y en la cortina se renderiza la portada como fondo con controles y progreso en ese acento. Al pasar a un tema
+sin arte, la interfaz vuelve a la paleta base. Sin crashes en logcat.
+
+L7 — Pendiente de verificación en dispositivo real: los widgets. Waydroid no ofrece un host de widgets donde
+colgarlos, así que quedan sin probar visualmente; el punto frágil es `RemoteViews.setInt(id, "setImageLevel", n)`
+para el progreso (si el launcher lo rechaza se ve "Problem loading widget"; el fallback documentado es
+renderizar la barra a un bitmap y usar `setImageViewBitmap`). También sin probar a ojo: glow del play (alpha
+0x38) y los colores de widget en API 27/28/31+.
