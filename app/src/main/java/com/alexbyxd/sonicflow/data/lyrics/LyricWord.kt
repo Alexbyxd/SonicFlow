@@ -8,4 +8,6 @@ data class LyricWord(
     val absoluteStartTimeMs: Long,
     val durationMs: Long,
     val charRange: IntRange = 0..0
-)
+) {
+    val endTimeMs: Long get() = absoluteStartTimeMs + durationMs
+}

@@ -1,83 +1,122 @@
 package com.alexbyxd.sonicflow.data.lyrics
 
-import android.util.Log
 import org.akanework.gramophone.logic.utils.LrcUtils
 import org.akanework.gramophone.logic.utils.SemanticLyrics
+import org.akanework.gramophone.logic.utils.parseLrc
 
 /**
  * Parses lyrics content into a list of [LyricLine]s.
  * Delegate parsing to Gramophone's high-fidelity LrcUtils parser.
  */
 object LrcParser {
-    private const val TAG = "LrcParser"
-    
     // Minimum gap (ms) between two lyric lines to insert an interlude marker
     private const val INTERLUDE_THRESHOLD_MS = 5000L
 
+    // TTML/SRT content is still routed through LrcUtils; LRC and plain text go directly to
+    // parseLrc so parsing stays pure Kotlin and testable on the JVM.
+    private val TTML_START = Regex("^<(?:\\?xml|tt(?:\\s|:|>))", RegexOption.IGNORE_CASE)
+
     @JvmStatic
-    fun parse(lrcContent: String?): List<LyricLine> {
-        if (lrcContent.isNullOrEmpty()) {
-            return emptyList()
+    fun parse(lrcContent: String?): List<LyricLine> = parseResult(lrcContent).lines
+
+    /**
+     * Parses lyric content into a timing-explicit [ParsedLyrics].
+     * Never throws: malformed or blank input yields an empty (untimed) result.
+     */
+    @JvmStatic
+    fun parseResult(lrcContent: String?): ParsedLyrics {
+        if (lrcContent.isNullOrBlank()) {
+            return ParsedLyrics.EMPTY
         }
 
-        // Use Gramophone's robust parser options: trim=true, multiLine=true
-        val parserOptions = LrcUtils.LrcParserOptions(trim = true, multiLine = true, errorText = null)
         val semanticLyrics = try {
-            LrcUtils.parseLyrics(lrcContent, null, parserOptions, null)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error parsing lyrics via Gramophone parser", e)
+            parseSemantic(lrcContent)
+        } catch (_: Exception) {
             null
-        } ?: return emptyList()
+        } ?: return ParsedLyrics.EMPTY
 
+        return when (semanticLyrics) {
+            is SemanticLyrics.SyncedLyrics -> parseSynced(semanticLyrics)
+            is SemanticLyrics.UnsyncedLyrics -> parseUnsynced(semanticLyrics)
+        }
+    }
+
+    private fun parseSemantic(content: String): SemanticLyrics? {
+        val trimmed = content.trimStart()
+        val isTtml = TTML_START.containsMatchIn(trimmed)
+        val isSrt = content.contains("-->")
+        if (isTtml || isSrt) {
+            val options = LrcUtils.LrcParserOptions(trim = true, multiLine = true, errorText = null)
+            return LrcUtils.parseLyrics(content, null, options, null)
+        }
+        return parseLrc(content, trimEnabled = true, multiLineEnabled = true)
+    }
+
+    private fun parseSynced(semanticLyrics: SemanticLyrics.SyncedLyrics): ParsedLyrics {
         val parsedLines = mutableListOf<LyricLine>()
-        if (semanticLyrics is SemanticLyrics.SyncedLyrics) {
-            for (line in semanticLyrics.text) {
-                val words = line.words?.map { word ->
-                    val wordText = if (word.charRange.first in 0 until line.text.length &&
-                        word.charRange.last in 0 until line.text.length &&
-                        word.charRange.first <= word.charRange.last) {
-                        line.text.substring(word.charRange)
-                    } else {
-                        ""
-                    }
-                                        val duration = (word.endInclusive?.toLong()?.minus(word.begin.toLong()))?.coerceAtLeast(0L) ?: 0L
-                    LyricWord(
-                        text = wordText,
-                        absoluteStartTimeMs = word.begin.toLong(),
-                        durationMs = duration,
-                        charRange = word.charRange
-                    )
-                } ?: emptyList()
+        for (line in semanticLyrics.text) {
+            val startTimeMs = line.start.toLong()
+            val endTimeMs = line.end.toLong().let { if (it > startTimeMs) it else startTimeMs }
+            val words = line.words?.map { word ->
+                val wordText = if (word.charRange.first in 0 until line.text.length &&
+                    word.charRange.last in 0 until line.text.length &&
+                    word.charRange.first <= word.charRange.last) {
+                    line.text.substring(word.charRange)
+                } else {
+                    ""
+                }
+                val begin = word.begin.toLong()
+                val duration = word.endInclusive?.toLong()?.minus(begin)?.coerceAtLeast(0L) ?: 0L
+                LyricWord(
+                    text = wordText,
+                    absoluteStartTimeMs = begin,
+                    durationMs = duration,
+                    charRange = word.charRange
+                )
+            } ?: emptyList()
 
-                parsedLines.add(
-                    LyricLine(
-                        startTimeMs = line.start.toLong(),
-                        content = line.text,
-                        isInterlude = false,
-                        isWordByWord = words.isNotEmpty(),
-                        words = words
-                    )
+            parsedLines.add(
+                LyricLine(
+                    startTimeMs = startTimeMs,
+                    content = line.text,
+                    isInterlude = false,
+                    isWordByWord = words.isNotEmpty(),
+                    words = words,
+                    endTimeMs = endTimeMs
                 )
-            }
-        } else if (semanticLyrics is SemanticLyrics.UnsyncedLyrics) {
-            // Unsynced lyrics (plain lyrics)
-            for (line in semanticLyrics.unsyncedText) {
-                parsedLines.add(
-                    LyricLine(
-                        startTimeMs = 0L,
-                        content = line.first,
-                        isInterlude = false,
-                        isWordByWord = false,
-                        words = emptyList()
-                    )
-                )
-            }
+            )
         }
 
         parsedLines.sort()
 
         // Insert interlude markers for instrumental gaps
-        return insertInterludes(parsedLines)
+        val lines = insertInterludes(parsedLines)
+        return ParsedLyrics(
+            lines = lines,
+            isSynced = true,
+            isWordByWord = lines.any { it.isWordByWord && it.words.isNotEmpty() }
+        )
+    }
+
+    private fun parseUnsynced(semanticLyrics: SemanticLyrics.UnsyncedLyrics): ParsedLyrics {
+        val parsedLines = semanticLyrics.unsyncedText.map { (content, _) ->
+            LyricLine(
+                startTimeMs = 0L,
+                content = content,
+                isInterlude = false,
+                isWordByWord = false,
+                words = emptyList(),
+                endTimeMs = 0L
+            )
+        }.toMutableList()
+
+        parsedLines.sort()
+        val lines = insertInterludes(parsedLines)
+        return ParsedLyrics(
+            lines = lines,
+            isSynced = false,
+            isWordByWord = false
+        )
     }
 
     private fun insertInterludes(sorted: List<LyricLine>): List<LyricLine> {
@@ -93,7 +132,14 @@ object LrcParser {
                 val nextTime = if (i + 1 < sorted.size) sorted[i + 1].startTimeMs else current.startTimeMs
                 val prevTime = sorted[i - 1].startTimeMs
                 if (nextTime - prevTime > INTERLUDE_THRESHOLD_MS) {
-                    result.add(LyricLine(current.startTimeMs, "♪", true))
+                    result.add(
+                        LyricLine(
+                            startTimeMs = current.startTimeMs,
+                            content = "♪",
+                            isInterlude = true,
+                            endTimeMs = if (nextTime > current.startTimeMs) nextTime - 1L else current.endTimeMs
+                        )
+                    )
                     continue
                 }
                 continue
@@ -103,11 +149,19 @@ object LrcParser {
 
             // Check gap to next line
             if (i + 1 < sorted.size) {
-                val gap = sorted[i + 1].startTimeMs - current.startTimeMs
-                if (gap > INTERLUDE_THRESHOLD_MS && sorted[i + 1].content.isNotEmpty()) {
+                val next = sorted[i + 1]
+                val gap = next.startTimeMs - current.startTimeMs
+                if (gap > INTERLUDE_THRESHOLD_MS && next.content.isNotEmpty()) {
                     val padding = (gap / 3).coerceAtMost(3500)
                     val interludeTime = current.startTimeMs + padding
-                    result.add(LyricLine(interludeTime, "♪", true))
+                    result.add(
+                        LyricLine(
+                            startTimeMs = interludeTime,
+                            content = "♪",
+                            isInterlude = true,
+                            endTimeMs = (next.startTimeMs - 1L).coerceAtLeast(interludeTime)
+                        )
+                    )
                 }
             }
         }

@@ -12,7 +12,8 @@ data class LyricLine @JvmOverloads constructor(
     @JvmField val content: String,
     @JvmField val isInterlude: Boolean = false,
     @JvmField val isWordByWord: Boolean = false,
-    @JvmField val words: List<LyricWord> = emptyList()
+    @JvmField val words: List<LyricWord> = emptyList(),
+    @JvmField val endTimeMs: Long = startTimeMs
 ) : Comparable<LyricLine> {
 
     override fun compareTo(other: LyricLine): Int {
