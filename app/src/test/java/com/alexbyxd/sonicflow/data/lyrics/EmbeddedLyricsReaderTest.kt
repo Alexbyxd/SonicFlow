@@ -142,6 +142,111 @@ class EmbeddedLyricsReaderTest {
         return header
     }
 
+    private fun oggPage(packet: ByteArray, sequence: Int): ByteArray {
+        val segs = mutableListOf<Int>()
+        var remaining = packet.size
+        while (remaining >= 255) {
+            segs.add(255)
+            remaining -= 255
+        }
+        segs.add(remaining)
+        return ByteArrayOutputStream().apply {
+            write("OggS".toByteArray(StandardCharsets.US_ASCII))
+            write(0) // version
+            write(0) // header type
+            write(ByteArray(8)) // granule
+            write(ByteArray(4)) // serial
+            write(le32(sequence))
+            write(ByteArray(4)) // checksum
+            write(segs.size)
+            segs.forEach { write(it) }
+            write(packet)
+        }.toByteArray()
+    }
+
+    private fun oggFlacFixture(comments: List<Pair<String, String>>): ByteArray {
+        val firstPacket = ByteArrayOutputStream().apply {
+            write(0x7f)
+            write("FLAC".toByteArray(StandardCharsets.US_ASCII))
+            write(1) // major version
+            write(0) // minor version
+            write(byteArrayOf(0, 2)) // header packet count
+            write("fLaC".toByteArray(StandardCharsets.US_ASCII))
+            write(0x00) // STREAMINFO metadata block header (not last)
+            write(byteArrayOf(0, 0, 34))
+            write(ByteArray(34))
+        }.toByteArray()
+        val commentBlock = vorbisCommentBlock(comments)
+        val commentPacket = ByteArrayOutputStream().apply {
+            write(0x84) // last metadata block, type 4 (VORBIS_COMMENT)
+            write((commentBlock.size shr 16) and 0xff)
+            write((commentBlock.size shr 8) and 0xff)
+            write(commentBlock.size and 0xff)
+            write(commentBlock)
+        }.toByteArray()
+        return oggPage(firstPacket, 0) + oggPage(commentPacket, 1)
+    }
+
+    private fun mp4Box(type: String, payload: ByteArray): ByteArray =
+        ByteArrayOutputStream().apply {
+            write(be32(payload.size + 8))
+            write(type.toByteArray(StandardCharsets.ISO_8859_1))
+            write(payload)
+        }.toByteArray()
+
+    private fun mp4DataAtom(text: String, typeCode: Int = 1): ByteArray =
+        mp4Box(
+            "data",
+            ByteArrayOutputStream().apply {
+                write(be32(typeCode))
+                write(be32(0)) // locale
+                write(text.toByteArray(StandardCharsets.UTF_8))
+            }.toByteArray()
+        )
+
+    private fun mp4Ilst(lyric: String?): ByteArray {
+        val items = ByteArrayOutputStream()
+        if (lyric != null) {
+            items.write(mp4Box("\u00A9lyr", mp4DataAtom(lyric)))
+        } else {
+            items.write(mp4Box("\u00A9nam", mp4DataAtom("Title")))
+        }
+        return mp4Box("ilst", items.toByteArray())
+    }
+
+    private fun mp4File(
+        ilst: ByteArray,
+        metaFullBox: Boolean = true,
+        includeMdatBeforeMoov: Boolean = false
+    ): ByteArray {
+        val ftyp = mp4Box(
+            "ftyp",
+            "M4A \u0000\u0000\u0000\u0000M4A isom".toByteArray(StandardCharsets.ISO_8859_1)
+        )
+        val metaPayload = ByteArrayOutputStream().apply {
+            if (metaFullBox) write(be32(0)) // meta version/flags
+            write(ilst)
+        }.toByteArray()
+        val moov = mp4Box("moov", mp4Box("udta", mp4Box("meta", metaPayload)))
+        return ByteArrayOutputStream().apply {
+            write(ftyp)
+            if (includeMdatBeforeMoov) {
+                write(mp4Box("mdat", ByteArray(1024) { 0x55 }))
+            }
+            write(moov)
+        }.toByteArray()
+    }
+
+    private fun mp4Fixture(
+        lyric: String?,
+        metaFullBox: Boolean = true,
+        includeMdatBeforeMoov: Boolean = false
+    ): ByteArray = mp4File(
+        ilst = mp4Ilst(lyric),
+        metaFullBox = metaFullBox,
+        includeMdatBeforeMoov = includeMdatBeforeMoov
+    )
+
     // ---------- Tests ----------
 
     @Test
@@ -284,6 +389,133 @@ class EmbeddedLyricsReaderTest {
             assertNull(EmbeddedLyricsReader.read("/path/that/does/not/exist.mp3"))
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `reads Ogg-contained FLAC Vorbis comments`() {
+        val oggFlac = oggFlacFixture(listOf("LYRICS" to "Ogg FLAC line"))
+
+        val found = EmbeddedLyricsReader.parse(oggFlac)
+
+        assertNotNull(found)
+        assertEquals("Ogg FLAC line", found!!.text)
+        assertFalse(found.isSynced)
+        assertTrue(found.source.contains("VORBIS"))
+    }
+
+    @Test
+    fun `reads MP4 copyright lyr data atom as plain lyrics`() {
+        val fixture = mp4Fixture("First line\nSecond line")
+
+        val found = EmbeddedLyricsReader.parse(fixture)
+
+        assertNotNull(found)
+        assertEquals("First line\nSecond line", found!!.text)
+        assertFalse(found.isSynced)
+        assertTrue(found.source.contains("MP4", ignoreCase = true) || found.source.contains("lyr"))
+    }
+
+    @Test
+    fun `reads MP4 copyright lyr with LRC timestamps as synced karaoke lyrics`() {
+        val lrc = "[00:01.00] Hello\n[00:03.50] World"
+        val fixture = mp4Fixture(lrc)
+
+        val found = EmbeddedLyricsReader.parse(fixture)
+
+        assertNotNull(found)
+        assertEquals(lrc, found!!.text)
+        assertTrue(found.isSynced)
+        val parsed = LrcParser.parseResult(found.text)
+        assertTrue(parsed.isSynced)
+        assertFalse(parsed.isUntimed)
+        assertEquals(listOf("Hello", "World"), parsed.lines.map { it.content })
+        assertEquals(listOf(1000L, 3500L), parsed.lines.map { it.startTimeMs })
+
+        val track = TrackMetadata(
+            rawTitle = "Song",
+            rawArtist = "Artist",
+            cleanedTitle = "Song",
+            cleanedArtist = "Artist",
+            durationMs = 180_000
+        )
+        val result = EmbeddedLyricsReader.toLyricsResult(found, track)
+        assertTrue(result.isSynced)
+        assertNotNull(result.syncedLyrics)
+    }
+
+    @Test
+    fun `reads older MP4 meta atom without full box version flags`() {
+        val fixture = mp4Fixture("Old style plain lyric", metaFullBox = false)
+
+        val found = EmbeddedLyricsReader.parse(fixture)
+
+        assertNotNull(found)
+        assertEquals("Old style plain lyric", found!!.text)
+    }
+
+    @Test
+    fun `reads MP4 lyrics from disk when mdat comes before moov`() {
+        val dir = Files.createTempDirectory("lyrics-mp4").toFile()
+        try {
+            val audio = File(dir, "track.m4a")
+            audio.writeBytes(
+                mp4Fixture("Embedded in m4a", includeMdatBeforeMoov = true)
+            )
+
+            val found = EmbeddedLyricsReader.read(audio)
+
+            assertNotNull(found)
+            assertEquals("Embedded in m4a", found!!.text)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `MP4 ilst without copyright lyr returns clean not found`() {
+        val fixture = mp4Fixture(lyric = null)
+
+        assertNull(EmbeddedLyricsReader.parse(fixture))
+    }
+
+    @Test
+    fun `truncated MP4 is clean not found and never throws`() {
+        val full = mp4Fixture("[00:01.00] Hello")
+        val cases = listOf(
+            full.copyOf(full.size / 2),
+            full.copyOf(8),
+            full.copyOf(full.size - 4)
+        )
+
+        for (case in cases) {
+            val found = runCatching { EmbeddedLyricsReader.parse(case) }.getOrNull()
+            assertNull("expected no lyrics for truncated fixture of ${case.size} bytes", found)
+        }
+    }
+
+    @Test
+    fun `MP4 atom size overrunning the buffer is clean not found without OOM`() {
+        val topLevelOverrun = ByteArrayOutputStream().apply {
+            write(be32(Int.MAX_VALUE))
+            write("moov".toByteArray(StandardCharsets.US_ASCII))
+            write(mp4Box("udta", ByteArray(16)))
+        }.toByteArray()
+
+        val dataOverrun = ByteArrayOutputStream().apply {
+            write(be32(Int.MAX_VALUE))
+            write("data".toByteArray(StandardCharsets.ISO_8859_1))
+            write(be32(1))
+            write(be32(0))
+            write("x".toByteArray(StandardCharsets.UTF_8))
+        }.toByteArray()
+        val nestedOverrun = mp4File(
+            mp4Box("ilst", mp4Box("\u00A9lyr", dataOverrun))
+        )
+
+        for (case in listOf(topLevelOverrun, nestedOverrun)) {
+            val found = runCatching { EmbeddedLyricsReader.parse(case) }.getOrNull()
+            assertNull("expected no lyrics for overrunning fixture of ${case.size} bytes", found)
         }
     }
 

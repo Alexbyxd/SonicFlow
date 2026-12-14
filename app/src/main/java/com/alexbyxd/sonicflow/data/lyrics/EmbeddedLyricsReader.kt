@@ -28,8 +28,9 @@ data class EmbeddedLyrics(
  *  2. ID3v2.2/2.3/2.4 tags in MP3 files: `SYLT` (timestamps → LRC),
  *     `USLT` (unsynced, or LRC text inside it), `TXXX` descriptions
  *     `LYRICS` / `UNSYNCEDLYRICS` / `SYNCEDLYRICS` / `LRC`.
- *  3. Vorbis comments in FLAC and OGG (Vorbis packet and OpusTags):
+ *  3. Vorbis comments in FLAC and OGG (Vorbis packet, OpusTags and Ogg FLAC):
  *     `SYNCEDLYRICS`, `LRC`, `LYRICS`, `UNSYNCEDLYRICS`.
+ *  4. MP4/M4A ISO BMFF boxes: `moov.udta.meta.ilst.©lyr.data` (UTF-8).
  *
  * Any other container or a malformed/truncated tag is a clean `null`.
  */
@@ -39,6 +40,7 @@ object EmbeddedLyricsReader {
     private const val MAX_SIDECAR_BYTES = 1 * 1024 * 1024
     private const val MAX_OGG_BYTES = 256 * 1024
     private const val MAX_VORBIS_COMMENTS = 100_000
+    private const val MAX_MP4_BOXES = 1024
 
     private val ISO_8859_1: Charset = StandardCharsets.ISO_8859_1
     private val UTF_8: Charset = StandardCharsets.UTF_8
@@ -125,7 +127,7 @@ object EmbeddedLyricsReader {
                 startsWith(bytes, 0, "ID3") -> parseId3v2(bytes)
                 startsWith(bytes, 0, "fLaC") -> parseFlac(bytes)
                 startsWith(bytes, 0, "OggS") -> parseOgg(bytes)
-                else -> null
+                else -> parseMp4(bytes)
             }
         }.getOrNull()
     }
@@ -192,7 +194,8 @@ object EmbeddedLyricsReader {
                 val read = readUpTo(raf, bytes)
                 return parseOgg(bytes.copyOf(read))
             }
-            return null
+
+            return readMp4FromRaf(raf)
         }
     }
 
@@ -505,7 +508,7 @@ object EmbeddedLyricsReader {
                     packetCount++
                     val found = parseOggCommentPacket(complete)
                     if (found != null) return found
-                    if (packetCount >= 4) return null
+                    if (packetCount >= 16) return null
                 }
             }
             pos = bodyEnd
@@ -520,6 +523,37 @@ object EmbeddedLyricsReader {
         }
         if (packet.size > 8 && startsWith(packet, 0, "OpusTags")) {
             return parseVorbisCommentBlock(packet, 8, packet.size)
+        }
+        return parseOggFlacMetadataPacket(packet)
+    }
+
+    private fun parseOggFlacMetadataPacket(packet: ByteArray): EmbeddedLyrics? {
+        var pos = 0
+        if (packet.size >= 13 &&
+            (packet[0].toInt() and 0xff) == 0x7f &&
+            startsWith(packet, 1, "FLAC")
+        ) {
+            if (!startsWith(packet, 9, "fLaC")) return null
+            pos = 13
+        }
+        var blocks = 0
+        while (pos + 4 <= packet.size && blocks < 16) {
+            val first = packet[pos].toInt() and 0xff
+            val isLast = first and 0x80 != 0
+            val type = first and 0x7f
+            if (type > 6) return null // FLAC metadata block types only
+            val size = ((packet[pos + 1].toInt() and 0xff) shl 16) or
+                ((packet[pos + 2].toInt() and 0xff) shl 8) or
+                (packet[pos + 3].toInt() and 0xff)
+            val blockStart = pos + 4
+            val blockEnd = blockStart + size
+            if (blockEnd > packet.size || blockEnd < blockStart) return null
+            if (type == 4) {
+                return parseVorbisCommentBlock(packet, blockStart, blockEnd)
+            }
+            if (isLast) break
+            pos = blockEnd
+            blocks++
         }
         return null
     }
@@ -570,6 +604,196 @@ object EmbeddedLyricsReader {
             source = "VORBIS:${chosen.first}",
             isSynced = isSynced
         )
+    }
+
+    // ---------- MP4 / M4A (ISO BMFF) ----------
+
+    private data class Mp4Box(
+        val type: String,
+        val contentStart: Int,
+        val contentEnd: Int,
+        val next: Int
+    )
+
+    private fun parseMp4(bytes: ByteArray): EmbeddedLyrics? {
+        if (bytes.size < 8) return null
+        var pos = 0
+        var boxes = 0
+        while (pos + 8 <= bytes.size && boxes < MAX_MP4_BOXES) {
+            val box = readMp4Box(bytes, pos, bytes.size) ?: return null
+            if (box.type == "moov") {
+                return parseMp4Moov(bytes, box.contentStart, box.contentEnd)
+            }
+            if (box.next <= pos) return null
+            pos = box.next
+            boxes++
+        }
+        return null
+    }
+
+    private fun readMp4Box(bytes: ByteArray, offset: Int, limit: Int): Mp4Box? {
+        if (offset < 0 || offset + 8 > limit || limit > bytes.size) return null
+        val size32 = be32At(bytes, offset)
+        val sizeField = size32.toLong() and 0xffffffffL
+        val type = String(bytes, offset + 4, 4, ISO_8859_1)
+        var headerSize = 8
+        val boxSize: Long = when {
+            size32 == 0 -> (limit - offset).toLong()
+            size32 == 1 -> {
+                if (offset + 16 > limit) return null
+                headerSize = 16
+                val hi = be32At(bytes, offset + 8).toLong() and 0xffffffffL
+                val lo = be32At(bytes, offset + 12).toLong() and 0xffffffffL
+                if (hi > 0) return null
+                lo
+            }
+            else -> sizeField
+        }
+        if (boxSize < headerSize) return null
+        if (boxSize > (limit - offset).toLong()) return null
+        val endLong = offset.toLong() + boxSize
+        if (endLong > Int.MAX_VALUE) return null
+        val end = endLong.toInt()
+        return Mp4Box(type, offset + headerSize, end, end)
+    }
+
+    private fun findMp4Child(
+        bytes: ByteArray,
+        start: Int,
+        end: Int,
+        type: String
+    ): Mp4Box? {
+        var pos = start
+        var boxes = 0
+        while (pos + 8 <= end && boxes < MAX_MP4_BOXES) {
+            val box = readMp4Box(bytes, pos, end) ?: return null
+            if (box.type == type) return box
+            if (box.next <= pos) return null
+            pos = box.next
+            boxes++
+        }
+        return null
+    }
+
+    private fun parseMp4Moov(bytes: ByteArray, start: Int, end: Int): EmbeddedLyrics? {
+        val udta = findMp4Child(bytes, start, end, "udta") ?: return null
+        return parseMp4Udta(bytes, udta.contentStart, udta.contentEnd)
+    }
+
+    private fun parseMp4Udta(bytes: ByteArray, start: Int, end: Int): EmbeddedLyrics? {
+        val meta = findMp4Child(bytes, start, end, "meta") ?: return null
+        return parseMp4Meta(bytes, meta.contentStart, meta.contentEnd)
+    }
+
+    private fun parseMp4Meta(bytes: ByteArray, start: Int, end: Int): EmbeddedLyrics? {
+        // Standard ISO BMFF `meta` is a FullBox: 4 version/flags bytes precede its children.
+        // Older/QuickTime files write `meta` as a plain container; fall back to that layout.
+        if (start + 4 <= end) {
+            parseMp4MetaChildren(bytes, start + 4, end)?.let { return it }
+        }
+        return parseMp4MetaChildren(bytes, start, end)
+    }
+
+    private fun parseMp4MetaChildren(bytes: ByteArray, start: Int, end: Int): EmbeddedLyrics? {
+        val ilst = findMp4Child(bytes, start, end, "ilst") ?: return null
+        return parseMp4Ilst(bytes, ilst.contentStart, ilst.contentEnd)
+    }
+
+    private fun parseMp4Ilst(bytes: ByteArray, start: Int, end: Int): EmbeddedLyrics? {
+        var pos = start
+        var boxes = 0
+        while (pos + 8 <= end && boxes < MAX_MP4_BOXES) {
+            val item = readMp4Box(bytes, pos, end) ?: return null
+            if (item.type == "\u00A9lyr") {
+                val text = parseMp4LyricItem(bytes, item.contentStart, item.contentEnd)
+                if (!text.isNullOrBlank()) {
+                    val parsed = LrcParser.parseResult(text)
+                    return EmbeddedLyrics(
+                        text = text,
+                        source = "MP4:\u00A9lyr",
+                        isSynced = parsed.isSynced
+                    )
+                }
+            }
+            if (item.next <= pos) return null
+            pos = item.next
+            boxes++
+        }
+        return null
+    }
+
+    private fun parseMp4LyricItem(bytes: ByteArray, start: Int, end: Int): String? {
+        // `©lyr` is a container holding one or more `data` atoms.
+        var pos = start
+        var boxes = 0
+        while (pos + 8 <= end && boxes < MAX_MP4_BOXES) {
+            val child = readMp4Box(bytes, pos, end) ?: return null
+            if (child.type == "data") {
+                parseMp4DataAtom(bytes, child.contentStart, child.contentEnd)?.let { return it }
+            }
+            if (child.next <= pos) return null
+            pos = child.next
+            boxes++
+        }
+        return null
+    }
+
+    private fun parseMp4DataAtom(bytes: ByteArray, start: Int, end: Int): String? {
+        // data atom content: 4-byte type indicator, 4-byte locale/reserved, then payload.
+        if (start < 0 || end > bytes.size || start + 8 > end) return null
+        val payloadStart = start + 8
+        val text = cleanText(
+            String(bytes, payloadStart, end - payloadStart, UTF_8)
+                .removePrefix("\uFEFF")
+                .removeSuffix("\uFEFF")
+        )
+        return text.takeIf { it.isNotBlank() }
+    }
+
+    private fun readMp4FromRaf(raf: RandomAccessFile): EmbeddedLyrics? {
+        val length = raf.length()
+        if (length < 8) return null
+        var pos = 0L
+        var boxes = 0
+        val header = ByteArray(8)
+        while (pos + 8 <= length && boxes < MAX_MP4_BOXES) {
+            raf.seek(pos)
+            if (readUpTo(raf, header) < 8) return null
+            val size32 = be32At(header, 0)
+            val type = String(header, 4, 4, ISO_8859_1)
+            var headerSize = 8L
+            val boxSize: Long = when {
+                size32 == 0 -> length - pos
+                size32 == 1 -> {
+                    val large = ByteArray(8)
+                    if (readUpTo(raf, large) < 8) return null
+                    val hi = be32At(large, 0).toLong() and 0xffffffffL
+                    val lo = be32At(large, 4).toLong() and 0xffffffffL
+                    if (hi > 0) return null
+                    headerSize = 16L
+                    lo
+                }
+                else -> size32.toLong() and 0xffffffffL
+            }
+            if (boxSize < headerSize) return null
+            if (boxSize > length - pos) return null
+
+            if (type == "moov") {
+                val payloadSize = boxSize - headerSize
+                if (payloadSize <= 0 || payloadSize > MAX_TAG_BYTES) return null
+                val bytes = ByteArray(payloadSize.toInt())
+                raf.seek(pos + headerSize)
+                val read = readUpTo(raf, bytes)
+                if (read < bytes.size) return null
+                return parseMp4Moov(bytes, 0, read)
+            }
+
+            val next = pos + boxSize
+            if (next <= pos) return null
+            pos = next
+            boxes++
+        }
+        return null
     }
 
     // ---------- Shared helpers ----------
