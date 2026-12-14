@@ -117,3 +117,22 @@ segundo tap vuelve al original.
 
 L15 — `assess` sobre `df8ebfd..HEAD` (15 archivos, 1.339 líneas): riesgo medium, `reviewDue: false` (`under_budget`).
 Suite: 107 tests, 0 fallos.
+
+L16 — Feedback del humano probando en un Redmi con Android 17. Specs nuevas:
+
+S11 — Las letras se leen **primero de los metadatos del archivo** (letras embebidas, sincronizadas incluidas) y sólo
+si no hay, de los proveedores online. Debe funcionar sin internet cuando el archivo trae la letra.
+
+S12 — Animación fluida en las letras: sin jank, sin que la lista se reajuste al cambiar de línea activa, y
+**alineadas a la izquierda** (no centradas).
+
+S13 — Jerarquía visual clara en el modo bilingüe: original en **negrita** y la traducción debajo **más chica** y
+regular, como en la referencia de Spotify.
+
+S14 — Estado "traduciendo…" con un tratamiento premium (no texto plano), coherente con la marca y con movimiento reducido.
+
+S15 — La portada se ve **desenfocada detrás de la letra**; hoy no se ve.
+
+S16 — Rendimiento del catálogo: la lista de canciones no puede laguear con muchas canciones con portada.
+
+S17 — El cambio de paleta por portada se aplica de forma fluida en toda la app sin requerir un toque para refrescar.
