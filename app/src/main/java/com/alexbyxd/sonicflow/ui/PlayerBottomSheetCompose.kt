@@ -869,6 +869,13 @@ fun PlayerBottomSheetCompose(
             }
         }
 
+        // S19: only the crossing of the 95 % threshold matters, so the pager
+        // (and this whole sheet scope) is not recomposed on every frame of the
+        // expansion animation.
+        val pagerUserScrollEnabled by remember {
+            derivedStateOf { playerContentExpansionFraction.value > 0.95f }
+        }
+
         // Resolves sheet animations
         suspend fun animatePlayerSheet(targetExpanded: Boolean, initialVelocity: Float = 0f) {
             val expectedBottomNavHeight = if (dynamicBottomNavHeightState.value > 0f) {
@@ -1151,7 +1158,7 @@ fun PlayerBottomSheetCompose(
                             songList = songList,
                             currentSongIndex = uiState.currentSongIndex,
                             context = context,
-                            userScrollEnabled = playerContentExpansionFraction.value > 0.95f && !isLyricsModeEnabled && !isQueueExpanded,
+                            userScrollEnabled = pagerUserScrollEnabled && !isLyricsModeEnabled && !isQueueExpanded,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -1282,16 +1289,28 @@ private fun MiniPlayerContentInternal(
             modifier = Modifier.size(60.dp),
             contentAlignment = Alignment.Center
         ) {
-            val currentPosition by viewModel.currentPosition.collectAsStateWithLifecycle()
-            val duration by viewModel.duration.collectAsStateWithLifecycle()
+            // S19: the playback position is read inside the draw lambdas of the
+            // wavy indicator and by the progress animation, never during
+            // composition, so a position tick redraws the ring without
+            // recomposing this row.
+            val positionState = viewModel.currentPosition.collectAsStateWithLifecycle()
+            val durationState = viewModel.duration.collectAsStateWithLifecycle()
 
             val progressAnimatable = remember { Animatable(0f) }
-            LaunchedEffect(currentPosition, duration) {
-                val target = if (duration > 0) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
-                progressAnimatable.animateTo(
-                    targetValue = target,
-                    animationSpec = tween(durationMillis = 350, easing = LinearEasing)
-                )
+            LaunchedEffect(Unit) {
+                snapshotFlow {
+                    val duration = durationState.value
+                    if (duration > 0) {
+                        (positionState.value.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                }.collect { target ->
+                    progressAnimatable.animateTo(
+                        targetValue = target,
+                        animationSpec = tween(durationMillis = 350, easing = LinearEasing)
+                    )
+                }
             }
 
             val amplitudeAnimatable = remember { Animatable(if (isPlaying) 1f else 0f) }

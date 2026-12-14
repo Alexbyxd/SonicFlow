@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
@@ -58,9 +57,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -95,6 +96,7 @@ import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -112,11 +114,18 @@ class MainActivity : AppCompatActivity() {
     var isBottomNavVisible by mutableStateOf(true)
         private set
 
+    /**
+     * S19: the catalogue calls these from its nested-scroll callback, i.e. on
+     * every frame of a scroll. Writing the same boolean is already a snapshot
+     * no-op, and returning early keeps the scroll path free of state writes.
+     */
     fun hideBottomNavWithAnimation() {
+        if (!isBottomNavVisible) return
         isBottomNavVisible = false
     }
 
     fun showBottomNavWithAnimation() {
+        if (isBottomNavVisible) return
         isBottomNavVisible = true
     }
 
@@ -222,7 +231,7 @@ class MainActivity : AppCompatActivity() {
                                 val currentBase = animatedBaseTranslationState.value
                                 val currentFraction = playerExpansionFractionState.value
                                 (currentBase + (totalSlideDistPx * currentFraction)).coerceAtMost(totalSlideDistPx)
-                            }.collect { translationY ->
+                            }.distinctUntilChanged().collect { translationY ->
                                 playerViewModel.setBottomNavTranslationY(translationY)
                             }
                         }
@@ -299,16 +308,20 @@ class MainActivity : AppCompatActivity() {
                     )
 
                     // Final padding does not scale down during expansion to prevent massive Layout invalidation
-                    // The player sheet covers the NavHost anyway, so keeping padding static is optimal
-                    val finalPadding = animatedBasePaddingState.value
-
+                    // The player sheet covers the NavHost anyway, so keeping padding static is optimal.
+                    // S19: the animated inset is read in the layout phase by
+                    // [bottomNavPadding], so the collapsing bottom bar never
+                    // recomposes the navigation graph (and the song list) while
+                    // the catalogue scrolls.
                     Box(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(bottom = finalPadding.coerceAtLeast(0.dp))
+                                .bottomNavPadding {
+                                    animatedBasePaddingState.value.coerceAtLeast(0.dp)
+                                }
                         ) {
                             val routeIndices = remember {
                                 mapOf(
@@ -738,5 +751,28 @@ class MainActivity : AppCompatActivity() {
         private const val AUDIO_PERMISSION_REQUEST = 100
         private const val SPLASH_DURATION = 800L
         const val EXTRA_OPEN_PLAYER = "open_player"
+    }
+}
+
+/**
+ * S19: applies a bottom inset the way `Modifier.padding(bottom = …)` does, but
+ * reads the value in the layout phase instead of during composition. The
+ * bottom bar slides away while the catalogue scrolls and the content area
+ * follows it; reading the animated inset here keeps that animation from
+ * recomposing the navigation graph (and with it the song list) on every frame.
+ */
+private fun Modifier.bottomNavPadding(bottom: () -> Dp): Modifier = layout { measurable, constraints ->
+    val bottomPx = bottom().roundToPx().coerceAtLeast(0)
+    val inner = if (constraints.hasBoundedHeight) {
+        constraints.copy(
+            minHeight = (constraints.minHeight - bottomPx).coerceAtLeast(0),
+            maxHeight = (constraints.maxHeight - bottomPx).coerceAtLeast(0)
+        )
+    } else {
+        constraints
+    }
+    val placeable = measurable.measure(inner)
+    layout(placeable.width, placeable.height + bottomPx) {
+        placeable.placeRelative(0, 0)
     }
 }

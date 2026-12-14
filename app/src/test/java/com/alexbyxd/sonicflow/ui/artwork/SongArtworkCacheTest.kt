@@ -26,14 +26,14 @@ class SongArtworkCacheTest {
 
     @Test
     fun `an unknown song is a miss so the row resolves it`() {
-        val cache = SongArtworkCache(maxEntries = 4)
+        val cache = SongArtworkCache<SongArtworkKey>(maxEntries = 4)
 
         assertEquals(ArtworkCacheResult.Miss, cache.get(key(1)))
     }
 
     @Test
     fun `a resolved cover is served from memory and never resolved twice`() {
-        val cache = SongArtworkCache(maxEntries = 4)
+        val cache = SongArtworkCache<SongArtworkKey>(maxEntries = 4)
         val model = ByteArray(4) { it.toByte() }
         var resolutions = 0
 
@@ -47,7 +47,7 @@ class SongArtworkCacheTest {
 
     @Test
     fun `a song with no cover is remembered so its file is not read again`() {
-        val cache = SongArtworkCache(maxEntries = 4)
+        val cache = SongArtworkCache<SongArtworkKey>(maxEntries = 4)
         var resolutions = 0
 
         repeat(3) {
@@ -61,7 +61,7 @@ class SongArtworkCacheTest {
 
     @Test
     fun `the cache is bounded and drops the least recently used song`() {
-        val cache = SongArtworkCache(maxEntries = 2)
+        val cache = SongArtworkCache<SongArtworkKey>(maxEntries = 2)
         cache.put(key(1), "one")
         cache.put(key(2), "two")
         // Reading song 1 makes song 2 the oldest entry.
@@ -77,7 +77,7 @@ class SongArtworkCacheTest {
 
     @Test
     fun `reading a hit keeps its model`() {
-        val cache = SongArtworkCache(maxEntries = 4)
+        val cache = SongArtworkCache<SongArtworkKey>(maxEntries = 4)
         cache.put(key(1), "embedded")
 
         assertEquals("embedded", (cache.get(key(1)) as ArtworkCacheResult.Hit).model)
@@ -85,7 +85,7 @@ class SongArtworkCacheTest {
 
     @Test
     fun `an online cover that lands later resolves the song again`() {
-        val cache = SongArtworkCache(maxEntries = 4)
+        val cache = SongArtworkCache<SongArtworkKey>(maxEntries = 4)
         cache.put(key(1), null)
         assertEquals(ArtworkCacheResult.NoArtwork, cache.get(key(1)))
 
@@ -98,7 +98,7 @@ class SongArtworkCacheTest {
 
     @Test
     fun `turning online artwork off stops reusing a cover resolved online`() {
-        val cache = SongArtworkCache(maxEntries = 4)
+        val cache = SongArtworkCache<SongArtworkKey>(maxEntries = 4)
         val enabled = key(1, onlineUrl = "https://art.example/1.jpg", onlineEnabled = true)
         val disabled = key(1, onlineUrl = "https://art.example/1.jpg", onlineEnabled = false)
         cache.put(enabled, "online")
@@ -108,7 +108,7 @@ class SongArtworkCacheTest {
 
     @Test
     fun `a song rescanned from another file is resolved again`() {
-        val cache = SongArtworkCache(maxEntries = 4)
+        val cache = SongArtworkCache<SongArtworkKey>(maxEntries = 4)
         cache.put(key(1), "old file")
 
         val rescanned = key(1).copy(path = "/music/other/song-1.mp3")
@@ -118,7 +118,7 @@ class SongArtworkCacheTest {
 
     @Test
     fun `clearing drops every cached song`() {
-        val cache = SongArtworkCache(maxEntries = 4)
+        val cache = SongArtworkCache<SongArtworkKey>(maxEntries = 4)
         cache.put(key(1), "one")
         cache.put(key(2), null)
 
@@ -127,5 +127,20 @@ class SongArtworkCacheTest {
         assertEquals(0, cache.size())
         assertEquals(ArtworkCacheResult.Miss, cache.get(key(1)))
         assertEquals(ArtworkCacheResult.Miss, cache.get(key(2)))
+    }
+
+    @Test
+    fun `the same cover at two thumbnail sizes is two cache entries`() {
+        val cache = SongArtworkCache<SongArtworkBitmapKey>(maxEntries = 4)
+        val row = SongArtworkBitmapKey(key(1), sizePx = 192)
+        val header = SongArtworkBitmapKey(key(1), sizePx = 288)
+
+        cache.put(row, "192px thumbnail")
+
+        assertEquals(ArtworkCacheResult.Miss, cache.get(header))
+        cache.put(header, "288px thumbnail")
+        assertTrue(cache.get(row) is ArtworkCacheResult.Hit)
+        assertTrue(cache.get(header) is ArtworkCacheResult.Hit)
+        assertEquals(2, cache.size())
     }
 }

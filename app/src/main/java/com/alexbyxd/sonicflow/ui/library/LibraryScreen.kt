@@ -468,7 +468,20 @@ fun LibraryScreen(
                                         contentPadding = PaddingValues(bottom = 160.dp),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        items(sortedAndGrouped, key = { it.key }) { row ->
+                                        // S19: headers and songs are two different
+                                        // row shapes; telling the LazyColumn which is
+                                        // which lets it keep one subcompose slot per
+                                        // kind instead of rebuilding both.
+                                        items(
+                                            items = sortedAndGrouped,
+                                            key = { it.key },
+                                            contentType = { row ->
+                                                when (row) {
+                                                    is LibraryListRow.Header -> "header"
+                                                    is LibraryListRow.Song -> "song"
+                                                }
+                                            }
+                                        ) { row ->
                                             if (row is LibraryListRow.Header) {
                                                 Text(
                                                     text = row.title,

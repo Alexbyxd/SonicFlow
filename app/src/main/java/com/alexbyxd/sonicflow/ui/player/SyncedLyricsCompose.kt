@@ -2,9 +2,9 @@ package com.alexbyxd.sonicflow.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,11 +30,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -231,23 +234,34 @@ private fun LyricLineItem(
     ) {
         val originalText: @Composable () -> Unit = {
             if (isKaraokeLine) {
-                val rawPosition = currentPositionProvider()
-                val smoothPosition by animateFloatAsState(
-                    targetValue = rawPosition.toFloat(),
-                    animationSpec = if (reducedMotion) {
-                        tween(durationMillis = 0)
-                    } else {
-                        tween(durationMillis = 180, easing = LinearEasing)
-                    },
-                    label = "KaraokeSweep"
-                )
+                // S19: the sweep chases the playback position without reading it
+                // in composition — the animated value is consumed in the draw
+                // phase only, so a playing karaoke line never recomposes (the
+                // full player stays composed while the catalogue is on screen).
+                val sweep = remember { Animatable(0f) }
+                val positionState = rememberUpdatedState(currentPositionProvider)
+                LaunchedEffect(isKaraokeLine, reducedMotion) {
+                    if (!isKaraokeLine) return@LaunchedEffect
+                    sweep.snapTo(positionState.value().toFloat())
+                    snapshotFlow { positionState.value() }.collect { raw ->
+                        val target = raw.toFloat()
+                        if (reducedMotion) {
+                            sweep.snapTo(target)
+                        } else {
+                            sweep.animateTo(
+                                targetValue = target,
+                                animationSpec = tween(durationMillis = 180, easing = LinearEasing)
+                            )
+                        }
+                    }
+                }
                 KaraokeText(
                     text = line.content,
                     style = style,
                     baseColor = baseColor,
                     fillColor = accentColor,
                     words = line.words,
-                    positionMs = smoothPosition.toLong(),
+                    positionProvider = { sweep.value.toLong() },
                     lineStartMs = line.startTimeMs,
                     nextLineStartMs = nextLineStartMs,
                     modifier = Modifier.fillMaxWidth()
@@ -301,7 +315,7 @@ private fun KaraokeText(
     baseColor: Color,
     fillColor: Color,
     words: List<LyricWord>,
-    positionMs: Long,
+    positionProvider: () -> Long,
     lineStartMs: Long,
     nextLineStartMs: Long?,
     modifier: Modifier = Modifier
@@ -332,7 +346,7 @@ private fun KaraokeText(
                         path = fillPath,
                         layout = layout,
                         words = words,
-                        positionMs = positionMs,
+                        positionMs = positionProvider(),
                         lineStartMs = lineStartMs,
                         nextLineStartMs = nextLineStartMs
                     )

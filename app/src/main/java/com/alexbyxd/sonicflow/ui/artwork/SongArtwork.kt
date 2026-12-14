@@ -5,6 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,9 +16,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
@@ -40,6 +48,13 @@ object SongArtwork {
     const val MaxCachedModels = 256
 
     /**
+     * S19: decoded, thumbnail-sized covers kept in memory. A row that scrolls
+     * back into the viewport draws straight from here instead of asking Coil to
+     * decode — and upload to a hardware bitmap — the same cover again.
+     */
+    const val MaxCachedBitmaps = 64
+
+    /**
      * S19: how many rows may be reading their artwork at the same time. A fast
      * scroll composes hundreds of songs in a second and each read opens the
      * file with MediaMetadataRetriever, so an unbounded fan-out saturates the
@@ -47,9 +62,14 @@ object SongArtwork {
      */
     const val MaxConcurrentResolutions = 4
 
-    private val cache = SongArtworkCache(maxEntries = MaxCachedModels)
+    private val cache = SongArtworkCache<SongArtworkKey>(maxEntries = MaxCachedModels)
+
+    private val thumbnails = SongArtworkCache<SongArtworkBitmapKey>(maxEntries = MaxCachedBitmaps)
 
     private val resolutionPermits = Semaphore(permits = MaxConcurrentResolutions)
+
+    /** Decoding is bounded as well: a fast scroll must not saturate every core. */
+    private val decodeDispatcher = Dispatchers.IO.limitedParallelism(MaxConcurrentResolutions)
 
     /**
      * Resolves the model to hand to an image loader (Coil/Glide): a `ByteArray`
@@ -145,6 +165,134 @@ object SongArtwork {
         }
     }
 
+    // ---------------------------------------------------------------------
+    // S19 — decoded thumbnails for the song lists
+    // ---------------------------------------------------------------------
+
+    /** The key of the decoded thumbnail of [song], at [sizePx] on its longest side. */
+    fun bitmapCacheKey(
+        context: Context,
+        song: SongItem,
+        resolvedOnlineUrl: String?,
+        sizePx: Int
+    ): SongArtworkBitmapKey =
+        SongArtworkBitmapKey(
+            model = cacheKey(context, song, resolvedOnlineUrl),
+            sizePx = sizePx.coerceAtLeast(1)
+        )
+
+    /**
+     * What a row draws for its cover without touching the disk: the remembered
+     * thumbnail, the remembered "no artwork" fallback, or a remote cover that
+     * Coil has to fetch. A local cover whose thumbnail has not been decoded yet
+     * falls back to the icon until [resolveVisual] delivers it.
+     */
+    fun cachedVisual(key: SongArtworkBitmapKey?): SongArtworkVisual {
+        if (key == null) return SongArtworkVisual.Icon
+        when (val cached = thumbnails.get(key)) {
+            is ArtworkCacheResult.Hit ->
+                (cached.model as? ImageBitmap)?.let { return SongArtworkVisual.Thumbnail(it) }
+            ArtworkCacheResult.NoArtwork -> return SongArtworkVisual.Icon
+            ArtworkCacheResult.Miss -> Unit
+        }
+        val model = cachedModel(key.model)
+        return if (model != null && isRemoteModel(model)) {
+            SongArtworkVisual.Remote(model)
+        } else {
+            SongArtworkVisual.Icon
+        }
+    }
+
+    /**
+     * Resolves [key] into something a row can draw. The model is read through
+     * the shared cache and the thumbnail is decoded off the main thread, bounded
+     * to [targetPx] so a full-size cover is never decoded for a 54 dp row.
+     */
+    suspend fun resolveVisual(
+        context: Context,
+        song: SongItem?,
+        key: SongArtworkBitmapKey?,
+        resolvedOnlineUrl: String? = null
+    ): SongArtworkVisual {
+        if (song == null || key == null) return SongArtworkVisual.Icon
+        when (val cached = thumbnails.get(key)) {
+            is ArtworkCacheResult.Hit ->
+                (cached.model as? ImageBitmap)?.let { return SongArtworkVisual.Thumbnail(it) }
+            ArtworkCacheResult.NoArtwork -> return SongArtworkVisual.Icon
+            ArtworkCacheResult.Miss -> Unit
+        }
+
+        val model = resolveModel(context, song, key.model, resolvedOnlineUrl)
+        if (model == null) {
+            thumbnails.put(key, null)
+            return SongArtworkVisual.Icon
+        }
+        if (isRemoteModel(model)) return SongArtworkVisual.Remote(model)
+
+        val bitmap = decodeThumbnail(context, model, key.sizePx)
+        if (bitmap == null) {
+            thumbnails.put(key, null)
+            return SongArtworkVisual.Icon
+        }
+        thumbnails.put(key, bitmap)
+        return SongArtworkVisual.Thumbnail(bitmap)
+    }
+
+    /** Whether [model] only exists on a server, in which case Coil fetches it. */
+    private fun isRemoteModel(model: Any): Boolean {
+        val uri = model as? Uri ?: return false
+        return uri.scheme == "http" || uri.scheme == "https"
+    }
+
+    private suspend fun decodeThumbnail(context: Context, model: Any, targetPx: Int): ImageBitmap? =
+        withContext(decodeDispatcher) {
+            runCatching {
+                when (model) {
+                    is ByteArray -> decodeBytes(model, targetPx)
+                    is Uri -> decodeUri(context, model, targetPx)
+                    else -> null
+                }
+            }.getOrNull()?.asImageBitmap()
+        }
+
+    private fun decodeBytes(bytes: ByteArray, targetPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = SongArtworkDownscale.sampleSizeFor(bounds.outWidth, bounds.outHeight, targetPx)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) }
+            .getOrNull() ?: return null
+        return scaleToTarget(decoded, targetPx)
+    }
+
+    private fun decodeUri(context: Context, uri: Uri, targetPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = SongArtworkDownscale.sampleSizeFor(bounds.outWidth, bounds.outHeight, targetPx)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: return null
+        return scaleToTarget(decoded, targetPx)
+    }
+
+    /** Scales the sampled bitmap down to the thumbnail size, keeping its aspect ratio. */
+    private fun scaleToTarget(bitmap: Bitmap, targetPx: Int): Bitmap {
+        val size = SongArtworkDownscale.scaledSizeFor(bitmap.width, bitmap.height, targetPx)
+            ?: return bitmap
+        return runCatching {
+            Bitmap.createScaledBitmap(bitmap, size.first, size.second, true)
+        }.getOrDefault(bitmap)
+    }
+
     private fun embeddedPicture(context: Context, song: SongItem): ByteArray? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         return runCatching { song.getEmbeddedPicture(context) }.getOrNull()
@@ -198,6 +346,12 @@ fun rememberSongArtworkModel(song: SongItem?, resolvedOnlineUrl: String? = null)
  * [decodeSizeDp] bounds the decoded bitmap: a list thumbnail no longer decodes
  * a full-size cover per row. [crossfade] is off in song lists (S19), where the
  * fade only delays each cover behind a blank frame during a scroll.
+ *
+ * S19: a local cover is drawn from the shared decoded-thumbnail cache with a
+ * plain `Image`, so composing a row costs a cache lookup instead of building a
+ * Coil request and enqueueing it on the main thread. Only a cover that exists
+ * solely on a server still goes through Coil, which is the one that has to
+ * fetch it.
  */
 @Composable
 fun SongArtworkImage(
@@ -210,25 +364,93 @@ fun SongArtworkImage(
     decodeSizeDp: Int = 96,
     crossfade: Boolean = true
 ) {
-    val model = rememberSongArtworkModel(song, resolvedOnlineUrl)
     val context = LocalContext.current
     val decodeSizePx = with(LocalDensity.current) {
         decodeSizeDp.dp.roundToPx().coerceAtLeast(1)
     }
-    val request = remember(context, model, fallbackRes, decodeSizePx, crossfade) {
-        ImageRequest.Builder(context)
-            .data(model ?: fallbackRes)
-            .size(decodeSizePx)
-            .crossfade(crossfade)
-            .placeholder(fallbackRes)
-            .error(fallbackRes)
-            .fallback(fallbackRes)
-            .build()
+    when (val visual = rememberSongArtworkVisual(song, resolvedOnlineUrl, decodeSizePx)) {
+        is SongArtworkVisual.Thumbnail -> {
+            val fade = remember { Animatable(1f) }
+            if (crossfade) {
+                LaunchedEffect(visual.bitmap) {
+                    fade.snapTo(0f)
+                    fade.animateTo(1f, tween(durationMillis = 300, easing = LinearEasing))
+                }
+            }
+            Image(
+                bitmap = visual.bitmap,
+                contentDescription = contentDescription,
+                modifier = if (crossfade) {
+                    modifier.graphicsLayer { alpha = fade.value }
+                } else {
+                    modifier
+                },
+                contentScale = contentScale
+            )
+        }
+
+        is SongArtworkVisual.Remote -> {
+            val request = remember(context, visual.model, fallbackRes, decodeSizePx, crossfade) {
+                ImageRequest.Builder(context)
+                    .data(visual.model)
+                    .size(decodeSizePx)
+                    .crossfade(crossfade)
+                    .placeholder(fallbackRes)
+                    .error(fallbackRes)
+                    .fallback(fallbackRes)
+                    .build()
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = contentDescription,
+                modifier = modifier,
+                contentScale = contentScale
+            )
+        }
+
+        SongArtworkVisual.Icon -> Image(
+            painter = painterResource(fallbackRes),
+            contentDescription = contentDescription,
+            modifier = modifier,
+            contentScale = contentScale
+        )
     }
-    AsyncImage(
-        model = request,
-        contentDescription = contentDescription,
-        modifier = modifier,
-        contentScale = contentScale
-    )
+}
+
+/**
+ * What a row draws for its cover (S19): the icon while there is nothing to
+ * show, a decoded thumbnail, or a model Coil still has to fetch from a server.
+ */
+sealed interface SongArtworkVisual {
+    data object Icon : SongArtworkVisual
+    data class Thumbnail(val bitmap: ImageBitmap) : SongArtworkVisual
+    data class Remote(val model: Any) : SongArtworkVisual
+}
+
+/**
+ * Remembers the drawable cover of [song] for a row of the given size.
+ *
+ * The cache probe goes straight into the initial state, so a thumbnail that was
+ * decoded before renders on the first frame with no I/O, and the decode runs in
+ * a [LaunchedEffect] so a row that scrolls away cancels it.
+ */
+@Composable
+internal fun rememberSongArtworkVisual(
+    song: SongItem?,
+    resolvedOnlineUrl: String? = null,
+    sizePx: Int = 192
+): SongArtworkVisual {
+    val context = LocalContext.current.applicationContext
+    val onlineUrl = resolvedOnlineUrl ?: song?.artworkUrl
+    val key = remember(song?.id, song?.path, song?.albumId, onlineUrl, sizePx) {
+        song?.let { SongArtwork.bitmapCacheKey(context, it, onlineUrl, sizePx) }
+    }
+    var visual by remember(key) { mutableStateOf(SongArtwork.cachedVisual(key)) }
+    LaunchedEffect(key) {
+        // A thumbnail remembered from a previous appearance needs no coroutine.
+        if (visual is SongArtworkVisual.Thumbnail) return@LaunchedEffect
+        val resolved = SongArtwork.resolveVisual(context, song, key, onlineUrl)
+        if (resolved != visual) visual = resolved
+    }
+    return visual
 }
