@@ -576,6 +576,9 @@ class PlayerSharedViewModel @Inject constructor(
         Log.d(TAG, "Artwork prefetch: ${targets.size} song(s)")
         bgScope.launch(Dispatchers.IO) {
             for (song in targets) {
+                // The preference can change while the loop runs: stop before the next
+                // lookup instead of finishing a batch the user just opted out of.
+                if (!isOnlineArtworkEnabled()) break
                 val url = when (val cached = artworkProvider.peek(song.title, song.artist)) {
                     is ArtworkLookup.Found -> cached.url
                     ArtworkLookup.NotFound -> null

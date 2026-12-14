@@ -670,9 +670,7 @@ class AudioPlaybackService : MediaSessionService() {
             } else {
                 null
             }
-            val embeddedBitmap = embedded?.let { bytes ->
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            }
+            val embeddedBitmap = embedded?.let { bytes -> decodeDownsampledBitmap(bytes) }
             if (embeddedBitmap != null) {
                 withContext(Dispatchers.Main) { setSongMetadata(title, embeddedBitmap) }
                 return@launch
@@ -687,6 +685,23 @@ class AudioPlaybackService : MediaSessionService() {
             }
         }
     }
+
+    /**
+     * Decodes embedded artwork downsampled to roughly [target] pixels a side, the
+     * size the media session publishes. Bounds are read first so a large embedded
+     * cover never allocates at native resolution, and any decode failure (including
+     * an OutOfMemoryError) degrades to the next artwork source instead of killing
+     * playback.
+     */
+    private fun decodeDownsampledBitmap(bytes: ByteArray, target: Int = 512): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target) {
+            sample *= 2
+        }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+    }.getOrNull()
 
     private suspend fun loadAlbumArtBitmap(albumId: Long): Bitmap? {
         if (albumId <= 0) return null

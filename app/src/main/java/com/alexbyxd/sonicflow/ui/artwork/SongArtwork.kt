@@ -35,11 +35,23 @@ object SongArtwork {
      * Reads the embedded picture, so call it from a worker thread or from
      * [rememberSongArtworkModel].
      */
-    fun resolve(context: Context, song: SongItem?): Any? {
+    fun resolve(context: Context, song: SongItem?, resolvedOnlineUrl: String? = null): Any? {
         if (song == null) return null
         return embeddedPicture(context, song)
             ?: mediaStoreAlbumArt(context, song)
-            ?: song.getOnlineArtworkUri()
+            ?: onlineArtworkUri(context, resolvedOnlineUrl ?: song.artworkUrl)
+    }
+
+    /**
+     * Online artwork is opt-in. Checking the preference here, not only before the
+     * lookup, means a URL resolved while the setting was on is not served after
+     * the user turns it off.
+     */
+    private fun onlineArtworkUri(context: Context, url: String?): Uri? {
+        if (url.isNullOrBlank()) return null
+        val enabled = context.getSharedPreferences("AppSettings", Context.MODE_PRIVATE)
+            .getBoolean("online_artwork_enabled", false)
+        return if (enabled) url.toUri() else null
     }
 
     /** Bitmap variant for callers that render a [Bitmap] directly. Blocking. */
@@ -51,6 +63,7 @@ object SongArtwork {
                 com.bumptech.glide.Glide.with(context.applicationContext)
                     .asBitmap()
                     .load(model)
+                    .override(256)
                     .submit()
                     .get()
             }.getOrNull()
@@ -92,7 +105,7 @@ fun rememberSongArtworkModel(song: SongItem?, resolvedOnlineUrl: String? = null)
         key2 = onlineUrl
     ) {
         value = withContext(Dispatchers.IO) {
-            if (song == null) null else SongArtwork.resolve(context, song)
+            if (song == null) null else SongArtwork.resolve(context, song, onlineUrl)
         }
     }
     return state.value
