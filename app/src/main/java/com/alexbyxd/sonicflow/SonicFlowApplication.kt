@@ -12,7 +12,6 @@ import coil.request.CachePolicy
 import com.bumptech.glide.Glide
 import com.bumptech.glide.GlideBuilder
 import com.alexbyxd.sonicflow.util.CacheManager
-import com.google.android.material.color.DynamicColors
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
@@ -71,8 +70,9 @@ class SonicFlowApplication : Application(), ImageLoaderFactory {
             else AppCompatDelegate.MODE_NIGHT_NO
         )
 
-        // Apply dynamic colors to all activities
-        DynamicColors.applyToActivitiesIfAvailable(this)
+        // Wallpaper dynamic colours are not applied any more (S2): SonicFlowTheme
+        // paints the app from the cover palette and falls back to the base theme,
+        // so nothing re-applies the system palette over the cover scheme.
 
         // Suppress expected Glide warnings for missing album arts
         Glide.init(this, GlideBuilder().setLogLevel(Log.ERROR))

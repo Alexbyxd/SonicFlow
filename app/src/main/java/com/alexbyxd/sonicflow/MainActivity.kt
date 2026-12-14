@@ -92,7 +92,6 @@ import com.alexbyxd.sonicflow.update.GitHubReleaseClient
 import com.alexbyxd.sonicflow.update.UpdateManager
 import com.alexbyxd.sonicflow.update.VersionUtils
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
-import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -150,7 +149,9 @@ class MainActivity : AppCompatActivity() {
             System.currentTimeMillis() - splashStartTime < SPLASH_DURATION
         }
 
-        DynamicColors.applyToActivityIfAvailable(this)
+        // Wallpaper dynamic colours are no longer applied here: SonicFlowTheme is
+        // fed by the cover palette (S2), so re-applying the system palette would
+        // paint the wallpaper on top of the cover scheme.
         super.onCreate(savedInstanceState)
 
         setupSystemBars()
@@ -170,11 +171,10 @@ class MainActivity : AppCompatActivity() {
                 else -> systemDark
             }
 
-            val currentSong by playerViewModel.currentSong.collectAsStateWithLifecycle()
-            val playerBackgroundColor by playerViewModel.playerBackgroundColor.collectAsStateWithLifecycle()
-            val dynamicAlbumColor = if (currentSong != null) playerBackgroundColor else null
-
-            SonicFlowTheme(darkTheme = isDarkTheme, dynamicAlbumColor = dynamicAlbumColor) {
+            // The cover palette is a single global source of truth
+            // (ArtworkPaletteStore), so the theme follows it without this
+            // activity passing a colour screen by screen.
+            SonicFlowTheme(darkTheme = isDarkTheme) {
                 val hideNavLabels by prefs.observeKey("hide_nav_labels", false)
                 val dynamicNavStyle by prefs.observeKey("dynamic_nav_style", false)
                 val hasSeenOnboarding by prefs.observeKey("has_seen_onboarding_1_8", false)

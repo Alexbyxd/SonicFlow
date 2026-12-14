@@ -3,21 +3,12 @@ package com.alexbyxd.sonicflow.viewmodel
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
-import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.AndroidViewModel
-import androidx.palette.graphics.Palette
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
-import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.artwork.ArtworkLookup
 import com.alexbyxd.sonicflow.data.artwork.ArtworkProvider
 import com.alexbyxd.sonicflow.data.db.HistoryEventEntity
@@ -26,6 +17,8 @@ import com.alexbyxd.sonicflow.data.db.PlaylistEntity
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.model.toPlaylistSongEntity
 import com.alexbyxd.sonicflow.service.AudioPlaybackService
+import com.alexbyxd.sonicflow.ui.color.CoverExtraction
+import com.alexbyxd.sonicflow.ui.color.CoverPaletteExtractor
 import com.alexbyxd.sonicflow.util.FavoritesManager
 import com.alexbyxd.sonicflow.util.PlaybackStateManager
 import com.alexbyxd.sonicflow.util.PlayerHapticManager
@@ -45,7 +38,6 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Random
 import javax.inject.Inject
-import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -617,10 +609,25 @@ class PlayerSharedViewModel @Inject constructor(
                     // Load embedded artwork bytes for legacy notification/artwork references
                     val embedded = withContext(Dispatchers.IO) { song.getEmbeddedPicture(appContext) }
                     _currentSongArtwork.value = embedded
-                    
-                    val colors = extractColorsFromArtwork(song, embedded)
-                    _miniPlayerBlendColor.value = colors.first
-                    _playerBackgroundColor.value = colors.second
+
+                    // One decode of the cover feeds the player gradients and the
+                    // app-wide artwork palette the theme reads (S1, S2).
+                    when (val cover = CoverPaletteExtractor.extractAndPublish(appContext, song)) {
+                        is CoverExtraction.Palette -> {
+                            _miniPlayerBlendColor.value = cover.colors.accent
+                            _playerBackgroundColor.value = cover.colors.background
+                        }
+
+                        CoverExtraction.NoCover -> {
+                            val fallback = CoverPaletteExtractor.legacyFallbackColors()
+                            _miniPlayerBlendColor.value = fallback.accent
+                            _playerBackgroundColor.value = fallback.background
+                        }
+
+                        // A cover that cannot be decoded leaves the palette already
+                        // on screen in place instead of flashing to the base theme.
+                        CoverExtraction.Failed -> Unit
+                    }
 
                     // Artwork state changes re-emit the same song id; only a real
                     // song change starts a new history record.
@@ -638,147 +645,6 @@ class PlayerSharedViewModel @Inject constructor(
         }
         bgScope.launch(Dispatchers.Main) {
             currentSong.collect { song -> song?.let(::resolveCurrentSongArtwork) }
-        }
-    }
-
-    private suspend fun extractColorsFromArtwork(song: SongItem, embeddedArtwork: ByteArray?): Triple<Int, Int, Int> {
-        val artworkSource = embeddedArtwork ?: song.getOnlineArtworkUri() ?: song.getAlbumArtUri() ?: R.drawable.ic_music_note
-        
-        val request = ImageRequest.Builder(appContext)
-            .data(artworkSource)
-            .allowHardware(false) // Hardware Bitmaps are not allowed for Palette extraction!
-            .build()
-            
-        return withContext(Dispatchers.IO) {
-            var bitmap: Bitmap? = null
-            try {
-                val result = appContext.imageLoader.execute(request)
-                if (result is SuccessResult) {
-                    bitmap = (result.drawable as? BitmapDrawable)?.bitmap
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Coil failed to load album art for palette: ${e.message}")
-            }
-
-            if (bitmap != null) {
-                try {
-                    val palette = Palette.from(bitmap)
-                        .maximumColorCount(24) // More swatches for richer seed selection
-                        .generate()
-                    
-                    // 1. Extract palette swatches and pick the most chromatic + relevant accent
-                    val allSwatches = palette.swatches
-                    val totalPopulation = allSwatches.sumOf { it.population }.coerceAtLeast(1)
-                    val candidateSwatches = listOfNotNull(
-                        palette.vibrantSwatch,
-                        palette.darkVibrantSwatch,
-                        palette.lightVibrantSwatch,
-                        palette.mutedSwatch,
-                        palette.darkMutedSwatch,
-                        palette.lightMutedSwatch,
-                        palette.dominantSwatch
-                    )
-                    val bestAccentSwatch = candidateSwatches.maxByOrNull { swatch ->
-                        val sat = swatch.hsl[1]
-                        val pop = swatch.population.toFloat() / totalPopulation.toFloat()
-                        sat * (0.25f + pop)
-                    }
-                    val accentColor = bestAccentSwatch?.rgb
-                        ?: palette.getVibrantColor(palette.getDominantColor(0xFF8338EC.toInt()))
-
-                    // 2. Extract the dominant color as background seed
-                    val baseBgColor = palette.getDominantColor(0xFF0F0F0F.toInt())
-                    
-                    // 3. Pick the best seed for theme generation (prefer vibrant, fall back to accent)
-                    val themeSeed = (palette.vibrantSwatch?.rgb
-                        ?: palette.lightVibrantSwatch?.rgb
-                        ?: palette.darkVibrantSwatch?.rgb
-                        ?: bestAccentSwatch?.rgb
-                        ?: palette.dominantSwatch?.rgb
-                        ?: accentColor)
-                    
-                    // Convert both to HSL for precise visual enhancements
-                    val accentHsl = FloatArray(3)
-                    val bgHsl = FloatArray(3)
-                    ColorUtils.colorToHSL(accentColor, accentHsl)
-                    ColorUtils.colorToHSL(baseBgColor, bgHsl)
-                    
-                    // Detect monochrome only when palette is truly near-grayscale.
-                    val maxChannelDelta = maxOf(
-                        abs(Color.red(baseBgColor) - Color.green(baseBgColor)),
-                        abs(Color.green(baseBgColor) - Color.blue(baseBgColor)),
-                        abs(Color.blue(baseBgColor) - Color.red(baseBgColor))
-                    ) / 255f
-                    val colorfulPopulation = allSwatches
-                        .filter { it.hsl[1] >= 0.16f }
-                        .sumOf { it.population }
-                    val colorfulRatio = colorfulPopulation.toFloat() / totalPopulation.toFloat()
-                    val isMonochromatic = (
-                        colorfulRatio < 0.08f &&
-                            bgHsl[1] < 0.14f &&
-                            accentHsl[1] < 0.18f &&
-                            maxChannelDelta < 0.09f
-                        ) || (bgHsl[1] < 0.06f && accentHsl[1] < 0.08f)
-                    
-                    val finalAccent = if (isMonochromatic) {
-                        // For grayscale/monochromatic art, apply a matching pure white accent color (saturation = 0)
-                        accentHsl[0] = 0f
-                        accentHsl[1] = 0f
-                        accentHsl[2] = 1f
-                        ColorUtils.HSLToColor(accentHsl)
-                    } else {
-                        // For colorful art, boost the saturation and lightness of the extracted accent color so it pops
-                        if (accentHsl[2] < 0.60f) {
-                            accentHsl[2] = 0.65f // Elevate brightness for crisp contrast
-                        }
-                        if (accentHsl[1] < 0.30f) {
-                            accentHsl[1] = 0.60f // Inject beautiful saturation to keep it vibrant
-                        }
-                        ColorUtils.HSLToColor(accentHsl)
-                    }
-                    
-                    val finalBg = if (isMonochromatic) {
-                        // For grayscale/monochromatic art, apply a pure neutral gray/charcoal background seed (saturation = 0)
-                        bgHsl[0] = 0f
-                        bgHsl[1] = 0f
-                        bgHsl[2] = 0.30f
-                        ColorUtils.HSLToColor(bgHsl)
-                    } else {
-                        // For colorful art, avoid muddy hue from near-gray dominant colors:
-                        // if dominant saturation is low, borrow hue from accent and keep saturation tasteful.
-                        if (bgHsl[1] < 0.16f) {
-                            bgHsl[0] = accentHsl[0]
-                            bgHsl[1] = (accentHsl[1] * 0.36f).coerceIn(0.18f, 0.40f)
-                        } else {
-                            bgHsl[1] = bgHsl[1].coerceIn(0.18f, 0.60f)
-                        }
-                        bgHsl[2] = bgHsl[2].coerceIn(0.22f, 0.48f)
-                        ColorUtils.HSLToColor(bgHsl)
-                    }
-
-                    // Boost theme seed saturation for richer M3 palette generation
-                    val seedHsl = FloatArray(3)
-                    ColorUtils.colorToHSL(themeSeed, seedHsl)
-                    if (!isMonochromatic && seedHsl[1] < 0.35f) {
-                        seedHsl[1] = 0.50f
-                    }
-                    if (!isMonochromatic && seedHsl[2] < 0.30f) {
-                        seedHsl[2] = 0.45f
-                    }
-                    val finalSeed = if (isMonochromatic) {
-                        0xFF6750A4.toInt() // Fallback to M3 purple for grayscale art
-                    } else {
-                        ColorUtils.HSLToColor(seedHsl)
-                    }
-                    
-                    return@withContext Triple(finalAccent, finalBg, finalSeed)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to generate Palette from bitmap: ${e.message}")
-                }
-            }
-
-            // Sleek fallback colors (vibrant neon violet and elegant deep charcoal)
-            Triple(0xFF8338EC.toInt(), 0xFF0A0B0E.toInt(), 0xFF6750A4.toInt())
         }
     }
 

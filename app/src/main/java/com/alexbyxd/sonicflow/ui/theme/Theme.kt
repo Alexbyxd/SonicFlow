@@ -3,21 +3,21 @@
 package com.alexbyxd.sonicflow.ui.theme
 
 import android.app.Activity
+import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
-import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +27,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowCompat.getInsetsController
+import com.alexbyxd.sonicflow.ui.color.AlbumColorMapper
+import com.alexbyxd.sonicflow.ui.color.ArtworkPalette
+import com.alexbyxd.sonicflow.ui.color.ArtworkPaletteStore
 
 @Composable
 fun <T> SharedPreferences.observeKey(key: String, defaultValue: T): State<T> {
@@ -60,11 +63,25 @@ fun <T> SharedPreferences.observeKey(key: String, defaultValue: T): State<T> {
     return state
 }
 
+/** Duration of the cover-to-cover colour transition (S3). */
+private const val PaletteTransitionMillis = 400
+
 /**
  * SonicFlow's root composable theme.
  *
- * @param darkTheme       Whether to use dark mode colors.
- * @param content         The composable content.
+ * The palette of the playing album cover paints the whole interface (S1) and
+ * replaces both the wallpaper dynamic colours and the fixed theme (S2); the
+ * cover swatches come from [ArtworkPaletteStore], the single source of truth
+ * that every screen, the media notification and the widgets share. With no
+ * cover the app base scheme is used, never an uncoloured screen. Changing songs
+ * animates the roles in [PaletteTransitionMillis] on top of the current theme
+ * object, so nothing is recreated and nothing flickers (S3).
+ *
+ * @param darkTheme         Whether to use dark mode colors.
+ * @param dynamicAlbumColor Explicit cover swatch, for previews and tests. When
+ *                          `null` (the app path) the global cover palette drives
+ *                          the theme.
+ * @param content           The composable content.
  */
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -76,171 +93,57 @@ fun SonicFlowTheme(
 ) {
     val context = LocalContext.current
     val prefs = remember(context) {
-        context.getSharedPreferences("AppSettings", android.content.Context.MODE_PRIVATE)
+        context.getSharedPreferences("AppSettings", Context.MODE_PRIVATE)
     }
     val amoledEnabled by prefs.observeKey("amoled_black", false)
-    val albumArtThemeEnabled by prefs.observeKey("dynamic_album_theme", false)
 
-    val colorScheme = remember(darkTheme, amoledEnabled, albumArtThemeEnabled, dynamicAlbumColor) {
-        val baseScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (darkTheme) dynamicDarkColorScheme(context)
-            else dynamicLightColorScheme(context)
+    val coverPalette by ArtworkPaletteStore.palette.collectAsState()
+    val targetPalette = remember(coverPalette, dynamicAlbumColor) {
+        dynamicAlbumColor?.let { ArtworkPalette(dominant = it) } ?: coverPalette
+    }
+
+    // One animation drives everything: the swatches are interpolated, the roles
+    // are re-derived from the interpolated swatch every frame, so no role can
+    // lag behind another and the contrast rule holds on every frame of the
+    // transition. The weight fades the cover scheme in and out of the base one.
+    val baseSeed = remember(darkTheme) { AlbumColorMapper.base(darkTheme).primary }
+    val animatedDominant by animateColorAsState(
+        targetValue = Color(targetPalette.dominant ?: baseSeed),
+        animationSpec = tween(PaletteTransitionMillis),
+        label = "artworkDominant"
+    )
+    val animatedVibrant by animateColorAsState(
+        targetValue = Color(targetPalette.vibrant ?: targetPalette.dominant ?: baseSeed),
+        animationSpec = tween(PaletteTransitionMillis),
+        label = "artworkVibrant"
+    )
+    val coverWeight by animateFloatAsState(
+        targetValue = if (targetPalette.hasCover) 1f else 0f,
+        animationSpec = tween(PaletteTransitionMillis),
+        label = "artworkCoverWeight"
+    )
+
+    val roles = remember(animatedDominant, animatedVibrant, coverWeight, darkTheme) {
+        val baseRoles = AlbumColorMapper.base(darkTheme)
+        if (coverWeight <= 0f) {
+            baseRoles
         } else {
-            if (darkTheme) darkColorScheme(
-                primary = Primary,
-                onPrimary = OnPrimary,
-                primaryContainer = PrimaryContainer,
-                onPrimaryContainer = OnPrimaryContainer,
-                background = Surface,
-                onBackground = OnSurface,
-                surface = Surface,
-                onSurface = OnSurface,
-                surfaceVariant = SurfaceVariant,
-                onSurfaceVariant = OnSurfaceVariant
+            baseRoles.blend(
+                AlbumColorMapper.fromCover(
+                    ArtworkPalette(
+                        dominant = animatedDominant.toArgb(),
+                        vibrant = animatedVibrant.toArgb()
+                    ),
+                    darkTheme
+                ),
+                coverWeight
             )
-            else lightColorScheme()
         }
+    }
 
-        val finalScheme = if (darkTheme && amoledEnabled && !(albumArtThemeEnabled && dynamicAlbumColor != null)) {
-            baseScheme.copy(
-                background = Color.Black,
-                surface = Color.Black,
-                surfaceContainer = Color.Black,
-                surfaceContainerHigh = Color(0xFF0D0D0D),
-                surfaceContainerHighest = Color(0xFF141414),
-                surfaceContainerLow = Color.Black,
-                surfaceContainerLowest = Color.Black
-            )
-        } else {
-            baseScheme
-        }
-
-        if (albumArtThemeEnabled && dynamicAlbumColor != null) {
-            val seedColor = Color(dynamicAlbumColor)
-            val hsl = FloatArray(3)
-            androidx.core.graphics.ColorUtils.colorToHSL(seedColor.toArgb(), hsl)
-            
-            val isMonochrome = hsl[1] < 0.06f
-            val baseHue = hsl[0]
-            val baseSat = if (isMonochrome) 0f else hsl[1]
-            
-            // Saturation calculations that respect monochrome
-            val primarySat = if (isMonochrome) 0f else baseSat.coerceAtLeast(0.5f)
-            val primaryContainerSat = if (isMonochrome) 0f else baseSat.coerceAtLeast(0.4f)
-            val secondarySat = if (isMonochrome) 0f else (baseSat * 0.5f).coerceIn(0.2f, 0.35f)
-            val secondaryContainerSat = if (isMonochrome) 0f else (baseSat * 0.5f).coerceIn(0.15f, 0.30f)
-            val tertiarySat = if (isMonochrome) 0f else (baseSat * 0.6f).coerceIn(0.3f, 0.5f)
-            val tertiaryContainerSat = if (isMonochrome) 0f else (baseSat * 0.6f).coerceIn(0.25f, 0.45f)
-            
-            fun colorAt(h: Float, s: Float, l: Float): Color {
-                return Color(
-                    androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, s, l))
-                )
-            }
-
-            val finalDynamicScheme = if (darkTheme) {
-                // Dark Theme Tones
-                val bgSat = (baseSat * 0.15f).coerceAtMost(0.1f)
-                
-                finalScheme.copy(
-                    background = colorAt(baseHue, bgSat, 0.04f),
-                    onBackground = colorAt(baseHue, bgSat, 0.90f),
-                    
-                    surface = colorAt(baseHue, bgSat, 0.06f),
-                    onSurface = colorAt(baseHue, bgSat, 0.90f),
-                    
-                    surfaceContainerLowest = colorAt(baseHue, bgSat, 0.02f),
-                    surfaceContainerLow = colorAt(baseHue, bgSat, 0.08f),
-                    surfaceContainer = colorAt(baseHue, bgSat, 0.12f),
-                    surfaceContainerHigh = colorAt(baseHue, bgSat, 0.16f),
-                    surfaceContainerHighest = colorAt(baseHue, bgSat, 0.22f),
-                    
-                    surfaceVariant = colorAt(baseHue, bgSat, 0.28f),
-                    onSurfaceVariant = colorAt(baseHue, bgSat, 0.80f),
-                    
-                    primary = colorAt(baseHue, primarySat, 0.75f),
-                    onPrimary = colorAt(baseHue, primarySat, 0.20f),
-                    primaryContainer = colorAt(baseHue, primaryContainerSat, 0.25f),
-                    onPrimaryContainer = colorAt(baseHue, primaryContainerSat, 0.90f),
-                    
-                    secondary = colorAt(baseHue, secondarySat, 0.70f),
-                    onSecondary = colorAt(baseHue, secondarySat, 0.20f),
-                    secondaryContainer = colorAt(baseHue, secondaryContainerSat, 0.20f),
-                    onSecondaryContainer = colorAt(baseHue, secondaryContainerSat, 0.85f),
-                    
-                    tertiary = colorAt((baseHue + 60f) % 360f, tertiarySat, 0.70f),
-                    onTertiary = colorAt((baseHue + 60f) % 360f, tertiarySat, 0.20f),
-                    tertiaryContainer = colorAt((baseHue + 60f) % 360f, tertiaryContainerSat, 0.20f),
-                    onTertiaryContainer = colorAt((baseHue + 60f) % 360f, tertiaryContainerSat, 0.85f),
-                    
-                    outline = colorAt(baseHue, bgSat, 0.60f),
-                    outlineVariant = colorAt(baseHue, bgSat, 0.30f),
-                    
-                    error = colorAt(0f, 0.60f, 0.65f),
-                    onError = colorAt(0f, 0.60f, 0.20f),
-                    errorContainer = colorAt(0f, 0.60f, 0.25f),
-                    onErrorContainer = colorAt(0f, 0.60f, 0.90f)
-                )
-            } else {
-                // Light Theme Tones
-                val bgSat = (baseSat * 0.15f).coerceAtMost(0.15f)
-                
-                finalScheme.copy(
-                    background = colorAt(baseHue, bgSat, 0.98f),
-                    onBackground = colorAt(baseHue, bgSat, 0.10f),
-                    
-                    surface = colorAt(baseHue, bgSat, 0.98f),
-                    onSurface = colorAt(baseHue, bgSat, 0.10f),
-                    
-                    surfaceContainerLowest = colorAt(baseHue, bgSat, 1.0f),
-                    surfaceContainerLow = colorAt(baseHue, bgSat, 0.96f),
-                    surfaceContainer = colorAt(baseHue, bgSat, 0.94f),
-                    surfaceContainerHigh = colorAt(baseHue, bgSat, 0.90f),
-                    surfaceContainerHighest = colorAt(baseHue, bgSat, 0.86f),
-                    
-                    surfaceVariant = colorAt(baseHue, bgSat, 0.80f),
-                    onSurfaceVariant = colorAt(baseHue, bgSat, 0.30f),
-                    
-                    primary = colorAt(baseHue, primarySat, 0.40f),
-                    onPrimary = colorAt(baseHue, primarySat, 0.95f),
-                    primaryContainer = colorAt(baseHue, primaryContainerSat, 0.85f),
-                    onPrimaryContainer = colorAt(baseHue, primaryContainerSat, 0.10f),
-                    
-                    secondary = colorAt(baseHue, secondarySat, 0.45f),
-                    onSecondary = colorAt(baseHue, secondarySat, 0.95f),
-                    secondaryContainer = colorAt(baseHue, secondaryContainerSat, 0.85f),
-                    onSecondaryContainer = colorAt(baseHue, secondaryContainerSat, 0.10f),
-                    
-                    tertiary = colorAt((baseHue + 60f) % 360f, tertiarySat, 0.45f),
-                    onTertiary = colorAt((baseHue + 60f) % 360f, tertiarySat, 0.95f),
-                    tertiaryContainer = colorAt((baseHue + 60f) % 360f, tertiaryContainerSat, 0.85f),
-                    onTertiaryContainer = colorAt((baseHue + 60f) % 360f, tertiaryContainerSat, 0.10f),
-                    
-                    outline = colorAt(baseHue, bgSat, 0.50f),
-                    outlineVariant = colorAt(baseHue, bgSat, 0.80f),
-                    
-                    error = colorAt(0f, 0.60f, 0.45f),
-                    onError = colorAt(0f, 0.60f, 0.95f),
-                    errorContainer = colorAt(0f, 0.60f, 0.85f),
-                    onErrorContainer = colorAt(0f, 0.60f, 0.10f)
-                )
-            }
-            
-            // AMOLED black override for dynamic theme
-            if (darkTheme && amoledEnabled) {
-                finalDynamicScheme.copy(
-                    background = Color.Black,
-                    surface = Color.Black,
-                    surfaceContainerLowest = Color.Black,
-                    surfaceContainerLow = Color.Black,
-                    surfaceContainer = Color.Black
-                )
-            } else {
-                finalDynamicScheme
-            }
-        } else {
-            finalScheme
-        }
+    val colorScheme = remember(roles, darkTheme, amoledEnabled) {
+        val scheme = roles.toColorScheme(darkTheme)
+        if (darkTheme && amoledEnabled) scheme.withAmoledSurfaces() else scheme
     }
 
     val view = LocalView.current
@@ -262,9 +165,7 @@ fun SonicFlowTheme(
     )
 }
 
-
-
-internal tailrec fun android.content.Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

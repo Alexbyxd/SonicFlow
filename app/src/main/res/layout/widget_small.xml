@@ -33,18 +33,32 @@
             android:scaleType="centerCrop"
             android:src="@drawable/default_album_art" />
 
-        <!-- Play/Pause Button -->
-        <ImageButton
-            android:id="@+id/widget_play_pause"
+        <!-- Play/Pause Button with the cover accent glow behind it -->
+        <FrameLayout
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
-            android:layout_marginEnd="12dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="Play or Pause"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_play" />
+            android:layout_marginEnd="12dp">
+
+            <ImageView
+                android:id="@+id/widget_accent_highlight"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_accent_highlight" />
+
+            <ImageButton
+                android:id="@+id/widget_play_pause"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:background="@android:color/transparent"
+                android:contentDescription="Play or Pause"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_play" />
+        </FrameLayout>
 
     </RelativeLayout>
 </FrameLayout>
