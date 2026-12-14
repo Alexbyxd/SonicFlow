@@ -97,3 +97,23 @@ Restricción conocida: los modelos de ML Kit se descargan vía Google Play Servi
 En el emulador sólo se va a poder verificar el camino de respaldo; el camino offline se prueba en un teléfono real.
 
 Rama nueva: `feature/bilingual-lyrics` desde `feature/player-lyrics` `ff2a74d`.
+
+L13 — S10 (commit `cfb8bec`): `com.google.mlkit:translate 17.0.3` + `language-id 17.0.6` (la identificación de idioma no
+viene dentro del artefacto de translate). `MlKitTranslationSource` implementa el contrato: mapea `es-419` a `es`,
+identifica el idioma antes de traducir, verifica si los modelos están bajados y los pide con condición de Wi-Fi, y
+devuelve fallo tipado cuando no puede, para que el provider caiga a MyMemory. Los detalles de ML Kit viven detrás de
+un seam para testear en JVM con un motor falso: 9 tests de fuente + 2 de provider. **Costo**: el APK de debug pasa de
+131 a 189 MB porque el artefacto trae `libtranslate_jni.so` para 4 ABIs (sin modelos adentro; se bajan en runtime).
+El humano decidió probar ML Kit en su teléfono y no tocar el empaquetado por ahora.
+
+L14 — S9 (commit `cfcdb50`): letras bilingües interlineales. Cuando hay traducción, cada línea es un ítem con la
+original grande y en negrita y su traducción debajo, más chica, scrolleando juntas. Sin traducción, la lista queda
+igual. Se mantiene el karaoke: par activo destacado, resto atenuado, auto-scroll, y relleno por palabra sólo si el
+original trae tiempos. Header con portada chica, título, artista y cerrar; barra inferior con progreso y tiempos,
+play/pausa grande, botón circular de traducir a la izquierda y compartir a la derecha. El toggle "Letras" a modo
+portada sigue accesible. Copy de Ajustes corregido: ML Kit primario, MyMemory respaldo, endpoint último recurso.
+Verificado en Waydroid por el camino MyMemory (la imagen no tiene Play Services): alemán → español en pares reales,
+segundo tap vuelve al original.
+
+L15 — `assess` sobre `df8ebfd..HEAD` (15 archivos, 1.339 líneas): riesgo medium, `reviewDue: false` (`under_budget`).
+Suite: 107 tests, 0 fallos.
