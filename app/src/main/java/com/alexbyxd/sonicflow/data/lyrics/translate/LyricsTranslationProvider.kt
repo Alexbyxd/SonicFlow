@@ -18,21 +18,21 @@ sealed interface LyricsTranslationResult {
 }
 
 /**
- * Fetches an on-demand lyric translation through the keyless translation
- * service and caches every non-failure outcome per song + target language.
+ * Fetches an on-demand lyric translation and caches every non-failure outcome
+ * per song + target language.
  *
  * The flow mirrors the artwork provider: blocking lookups, a seam ([TranslationHttp])
- * that is unit-testable without a network, and typed failures instead of exceptions.
- * Before any translation request is spent, the lyric language is detected; if it
- * already equals [targetLanguage] the call returns [LyricsTranslationResult.AlreadyInLanguage]
- * without hitting `/translate`.
+ * behind typed [LyricsTranslationSource]s, and typed failures instead of
+ * exceptions. Sources are asked in order — MyMemory first, then the user's
+ * configured LibreTranslate-compatible instance when there is one — and the
+ * first usable answer wins. Each source owns its own language gate, so the
+ * lyrics being already in the target language is detected without an extra
+ * request when the source can report it.
  */
 class LyricsTranslationProvider(
-    http: TranslationHttp,
-    private val endpointProvider: () -> String = { TranslationEndpoint.DEFAULT_BASE_URL },
+    private val sourcesProvider: () -> List<LyricsTranslationSource>,
     private val cache: LyricsTranslationCache = LyricsTranslationCache()
 ) {
-    private val client = LibreTranslateClient(http)
 
     fun translate(
         songKey: String,
@@ -58,45 +58,56 @@ class LyricsTranslationProvider(
         if (sourceText.isBlank()) {
             return LyricsTranslationResult.Failure(TranslationFailureReason.EMPTY_LYRICS)
         }
-        val endpoint = endpointProvider()
 
-        val detectedLanguage = when (val detection = client.detect(endpoint, sourceText)) {
-            is DetectionOutcome.Detected -> TranslationLanguages.base(detection.language)
-            is DetectionOutcome.Failure ->
-                return LyricsTranslationResult.Failure(detection.reason, detection.detail)
-        }
-
-        if (detectedLanguage.isNotBlank() && detectedLanguage == target) {
-            val entry = CachedTranslation.AlreadyInLanguage(detectedLanguage)
-            cache.put(cleanSongKey, target, entry)
-            return LyricsTranslationResult.AlreadyInLanguage(detectedLanguage)
-        }
-
-        val translatedText = when (
-            val translation = client.translate(
-                endpoint = endpoint,
-                text = sourceText,
-                source = detectedLanguage.ifBlank { "auto" },
-                target = target
+        val sources = sourcesProvider()
+        if (sources.isEmpty()) {
+            return LyricsTranslationResult.Failure(
+                TranslationFailureReason.SERVICE_ERROR,
+                "No translation source available"
             )
-        ) {
-            is TranslationOutcome.Success -> translation.text
-            is TranslationOutcome.Failure ->
-                return LyricsTranslationResult.Failure(translation.reason, translation.detail)
         }
 
-        val translatedLyrics = LyricTranslationMapper.apply(lyrics, translatedText)
-            ?: return LyricsTranslationResult.Failure(
-                TranslationFailureReason.MALFORMED_RESPONSE,
-                "Translated line count did not match the source lyrics"
-            )
+        var lastFailure: LyricsTranslationResult.Failure? = null
+        for (source in sources) {
+            val outcome = try {
+                source.translate(sourceText, target)
+            } catch (e: Exception) {
+                SourceTranslationOutcome.Failure(TranslationFailureReason.NETWORK, e.message)
+            }
+            when (outcome) {
+                is SourceTranslationOutcome.AlreadyInLanguage -> {
+                    val language = TranslationLanguages.base(outcome.language).ifBlank { target }
+                    val entry = CachedTranslation.AlreadyInLanguage(language)
+                    cache.put(cleanSongKey, target, entry)
+                    return LyricsTranslationResult.AlreadyInLanguage(language)
+                }
+                is SourceTranslationOutcome.Failure -> {
+                    lastFailure = LyricsTranslationResult.Failure(outcome.reason, outcome.detail)
+                }
+                is SourceTranslationOutcome.Translated -> {
+                    val translatedLyrics = LyricTranslationMapper.apply(lyrics, outcome.text)
+                    if (translatedLyrics == null) {
+                        lastFailure = LyricsTranslationResult.Failure(
+                            TranslationFailureReason.MALFORMED_RESPONSE,
+                            "Translated line count did not match the source lyrics"
+                        )
+                    } else {
+                        val sourceLanguage = outcome.sourceLanguage.ifBlank { "auto" }
+                        val entry = CachedTranslation.Translated(
+                            lyrics = translatedLyrics,
+                            sourceLanguage = sourceLanguage
+                        )
+                        cache.put(cleanSongKey, target, entry)
+                        return LyricsTranslationResult.Translated(translatedLyrics, sourceLanguage)
+                    }
+                }
+            }
+        }
 
-        val entry = CachedTranslation.Translated(
-            lyrics = translatedLyrics,
-            sourceLanguage = detectedLanguage.ifBlank { "auto" }
+        return lastFailure ?: LyricsTranslationResult.Failure(
+            TranslationFailureReason.SERVICE_ERROR,
+            "No translation source produced a result"
         )
-        cache.put(cleanSongKey, target, entry)
-        return LyricsTranslationResult.Translated(translatedLyrics, entry.sourceLanguage)
     }
 
     fun clearCache() {

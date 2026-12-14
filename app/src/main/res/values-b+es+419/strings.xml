@@ -324,10 +324,11 @@
     <string name="settings_online_artwork_title">Portadas en línea</string>
     <string name="settings_online_artwork_subtitle">Busca portadas faltantes enviando el título y el artista a Deezer e iTunes</string>
     <string name="settings_translation_header">Traducción de letras</string>
-    <string name="settings_translation_endpoint_title">Servicio de traducción</string>
-    <string name="settings_translation_endpoint_subtitle">URL base compatible con LibreTranslate</string>
-    <string name="settings_translation_endpoint_dialog_title">Endpoint de traducción</string>
-    <string name="settings_translation_endpoint_hint">https://translate.argosopentech.com</string>
+    <string name="settings_translation_endpoint_title">Endpoint de traducción de respaldo</string>
+    <string name="settings_translation_endpoint_default">MyMemory (predeterminado)</string>
+    <string name="settings_translation_endpoint_subtitle">URL base opcional compatible con LibreTranslate, se intenta solo si falla el servicio MyMemory predeterminado</string>
+    <string name="settings_translation_endpoint_dialog_title">Endpoint de traducción de respaldo</string>
+    <string name="settings_translation_endpoint_hint">https://libretranslate.example.com</string>
     <string name="settings_translation_endpoint_save">Guardar</string>
     <string name="settings_translation_clear_title">Borrar caché de traducción</string>
     <string name="settings_translation_clear_subtitle">Olvidar las traducciones de letras guardadas</string>

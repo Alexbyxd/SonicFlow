@@ -320,12 +320,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     // ── Lyrics translation ───────────────────────────────────────────────────
-    private val _translationEndpoint = MutableStateFlow(TranslationSettings.endpoint(context))
-    val translationEndpoint: StateFlow<String> = _translationEndpoint.asStateFlow()
+    private val _translationEndpoint = MutableStateFlow(TranslationSettings.configuredEndpoint(context))
+    val translationEndpoint: StateFlow<String?> = _translationEndpoint.asStateFlow()
 
     fun setTranslationEndpoint(endpoint: String) {
         TranslationSettings.setEndpoint(context, endpoint)
-        _translationEndpoint.value = TranslationSettings.endpoint(context)
+        _translationEndpoint.value = TranslationSettings.configuredEndpoint(context)
     }
 
     fun setPauseHistory(pause: Boolean) {
@@ -526,7 +526,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     _pauseHistory.value = prefs.getBoolean("pause_history", false)
                     _songCacheMaxSize.value = prefs.getInt("song_cache_max_size", 1024)
                     _imageCacheMaxSize.value = prefs.getInt("image_cache_max_size", 512)
-                    _translationEndpoint.value = TranslationSettings.endpoint(context)
+                    _translationEndpoint.value = TranslationSettings.configuredEndpoint(context)
                     _hapticPlayPause.value = prefs.getBoolean(KEY_HAPTIC_PLAY_PAUSE, true)
                     _hapticQueue.value = prefs.getBoolean(KEY_HAPTIC_QUEUE, true)
                     _hapticFavorite.value = prefs.getBoolean(KEY_HAPTIC_FAVORITE, true)
@@ -1172,7 +1172,7 @@ private fun MusicManagementScreen(
     onPauseHistoryChange: (Boolean) -> Unit,
     onlineArtwork: Boolean,
     onOnlineArtworkChange: (Boolean) -> Unit,
-    translationEndpoint: String,
+    translationEndpoint: String?,
     onTranslationEndpointChange: (String) -> Unit,
     onClearTranslationCache: () -> Unit,
     hiddenFolders: List<String>,
@@ -1505,11 +1505,11 @@ private fun OnlineArtworkRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
 
 @Composable
 private fun TranslationEndpointRow(
-    endpoint: String,
+    endpoint: String?,
     onEndpointChange: (String) -> Unit
 ) {
     var showDialog by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf(endpoint) }
+    var draft by remember { mutableStateOf(endpoint.orEmpty()) }
 
     if (showDialog) {
         AlertDialog(
@@ -1554,7 +1554,7 @@ private fun TranslationEndpointRow(
 
     ListItem(
         onClick = {
-            draft = endpoint
+            draft = endpoint.orEmpty()
             showDialog = true
         },
         content = {
@@ -1564,7 +1564,7 @@ private fun TranslationEndpointRow(
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = endpoint,
+                    text = endpoint ?: stringResource(R.string.settings_translation_endpoint_default),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

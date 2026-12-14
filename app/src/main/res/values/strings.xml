@@ -324,10 +324,11 @@
     <string name="settings_online_artwork_title">Online cover art</string>
     <string name="settings_online_artwork_subtitle">Look up missing album covers by sending the song title and artist to Deezer and iTunes</string>
     <string name="settings_translation_header">Lyrics translation</string>
-    <string name="settings_translation_endpoint_title">Translation service endpoint</string>
-    <string name="settings_translation_endpoint_subtitle">LibreTranslate-compatible base URL</string>
-    <string name="settings_translation_endpoint_dialog_title">Translation endpoint</string>
-    <string name="settings_translation_endpoint_hint">https://translate.argosopentech.com</string>
+    <string name="settings_translation_endpoint_title">Backup translation endpoint</string>
+    <string name="settings_translation_endpoint_default">MyMemory (default)</string>
+    <string name="settings_translation_endpoint_subtitle">Optional LibreTranslate-compatible base URL, tried only if the default MyMemory service fails</string>
+    <string name="settings_translation_endpoint_dialog_title">Backup translation endpoint</string>
+    <string name="settings_translation_endpoint_hint">https://libretranslate.example.com</string>
     <string name="settings_translation_endpoint_save">Save</string>
     <string name="settings_translation_clear_title">Clear translation cache</string>
     <string name="settings_translation_clear_subtitle">Forget cached lyric translations</string>

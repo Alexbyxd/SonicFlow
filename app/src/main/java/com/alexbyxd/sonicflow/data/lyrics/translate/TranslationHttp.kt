@@ -7,7 +7,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 /**
- * Blocking HTTP POST used by the lyrics translation client.
+ * Blocking HTTP used by the lyrics translation sources: [post] for the
+ * LibreTranslate-compatible client and [get] for the keyless MyMemory API.
  *
  * Implementations answer with the raw JSON body for a successful (2xx) call,
  * or `null` for anything unusable: a non-2xx status, a timeout, or a broken
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit
  */
 interface TranslationHttp {
     fun post(url: String, body: String): String?
+    fun get(url: String): String?
 }
 
 /**
@@ -31,6 +33,22 @@ class OkHttpTranslationHttp(
                 .url(url)
                 .header("Accept", "application/json")
                 .post(body.toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                response.body.string()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override fun get(url: String): String? {
+        return try {
+            val request = Request.Builder()
+                .url(url)
+                .header("Accept", "application/json")
+                .get()
                 .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
