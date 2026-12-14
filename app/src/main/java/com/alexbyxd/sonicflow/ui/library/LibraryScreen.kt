@@ -105,6 +105,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,6 +137,12 @@ enum class SortOrder {
     DURATION
 }
 
+private enum class LibraryTab(val labelRes: Int) {
+    PLAYLISTS(R.string.library_tab_playlists),
+    RECAP(R.string.library_tab_recap),
+    DEVICE_FILES(R.string.library_tab_device_files)
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
@@ -149,7 +157,7 @@ fun LibraryScreen(
     val isPlayerExpanded by viewModel.isPlayerExpanded.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
-    var activeTab by remember { mutableStateOf("Device Files") }
+    var activeTab by remember { mutableStateOf(LibraryTab.DEVICE_FILES) }
     var searchQuery by remember { mutableStateOf("") }
     var sortOrder by remember { mutableStateOf(SortOrder.A_Z) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -201,7 +209,7 @@ fun LibraryScreen(
             ) {
                 // Header Row (Hides in Device Files)
                 AnimatedVisibility(
-                    visible = activeTab != "Device Files",
+                    visible = activeTab != LibraryTab.DEVICE_FILES,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
@@ -213,7 +221,7 @@ fun LibraryScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Library",
+                            text = stringResource(R.string.tab_library),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -222,12 +230,6 @@ fun LibraryScreen(
                 }
 
                 // Horizontal scroll chips row
-            val tabs = listOf(
-                "Playlists",
-                "Recap",
-                "Device Files"
-            )
-
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -236,14 +238,15 @@ fun LibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                tabs.forEach { tabName ->
-                    val isSelected = activeTab == tabName
+                LibraryTab.entries.forEach { tab ->
+                    val isSelected = activeTab == tab
+                    val tabLabel = stringResource(tab.labelRes)
                     FilterChip(
                         selected = isSelected,
                         onClick = {
-                            activeTab = tabName
+                            activeTab = tab
                         },
-                        label = { Text(tabName, fontWeight = FontWeight.SemiBold) },
+                        label = { Text(tabLabel, fontWeight = FontWeight.SemiBold) },
                         shape = RoundedCornerShape(8.dp),
                         border = null,
                         colors = FilterChipDefaults.filterChipColors(
@@ -262,9 +265,9 @@ fun LibraryScreen(
                     .nestedScroll(nestedScrollConnection)
             ) {
                 when (activeTab) {
-                    "Playlists" -> PlaylistsTabContent(viewModel)
-                    "Recap" -> RecapTabContent(nestedScrollConnection, viewModel)
-                    "Device Files" -> {
+                    LibraryTab.PLAYLISTS -> PlaylistsTabContent(viewModel)
+                    LibraryTab.RECAP -> RecapTabContent(nestedScrollConnection, viewModel)
+                    LibraryTab.DEVICE_FILES -> {
                         // Scan Local Files helper
                         val onRefreshAction = {
                             scope.launch {
@@ -287,7 +290,7 @@ fun LibraryScreen(
                                 OutlinedTextField(
                                     value = searchQuery,
                                     onValueChange = { searchQuery = it },
-                                    placeholder = { Text("Search local songs...") },
+                                    placeholder = { Text(stringResource(R.string.library_search_placeholder)) },
                                     leadingIcon = { Icon(Icons.Default.Search, null) },
                                     trailingIcon = {
                                         if (searchQuery.isNotEmpty()) {
@@ -317,12 +320,20 @@ fun LibraryScreen(
                                 ) {
                                     SortOrder.entries.forEach { order ->
                                         val isSel = sortOrder == order
+                                        val orderLabel = stringResource(
+                                            when (order) {
+                                                SortOrder.A_Z -> R.string.sort_a_z
+                                                SortOrder.DATE_ADDED -> R.string.sort_date_added
+                                                SortOrder.ARTIST -> R.string.sort_artist
+                                                SortOrder.DURATION -> R.string.sort_duration
+                                            }
+                                        )
                                         FilterChip(
                                             selected = isSel,
                                             onClick = { sortOrder = order },
                                             label = {
                                                 Text(
-                                                    text = order.name.replace("_", " "),
+                                                    text = orderLabel,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                             },
@@ -347,7 +358,7 @@ fun LibraryScreen(
                                     }
                                 }
 
-                                val sortedAndGrouped = remember(filteredSongs, sortOrder) {
+                                val sortedAndGrouped = remember(filteredSongs, sortOrder, context) {
                                     if (filteredSongs.isEmpty()) return@remember emptyList()
 
                                     val sorted = when (sortOrder) {
@@ -373,19 +384,19 @@ fun LibraryScreen(
                                                 val diff = (System.currentTimeMillis() / 1000) - song.dateAdded
                                                 val days = diff / (60 * 60 * 24)
                                                 val header = when {
-                                                    days < 1 -> "Today"
-                                                    days < 2 -> "Yesterday"
-                                                    days < 7 -> "This Week"
-                                                    days < 30 -> "This Month"
-                                                    days < 365 -> "This Year"
-                                                    else -> "Older"
+                                                    days < 1 -> context.getString(R.string.library_group_today)
+                                                    days < 2 -> context.getString(R.string.library_group_yesterday)
+                                                    days < 7 -> context.getString(R.string.library_group_this_week)
+                                                    days < 30 -> context.getString(R.string.library_group_this_month)
+                                                    days < 365 -> context.getString(R.string.library_group_this_year)
+                                                    else -> context.getString(R.string.library_group_older)
                                                 }
                                                 groups.getOrPut(header) { mutableListOf() }.add(song)
                                             }
                                         }
                                         SortOrder.ARTIST -> {
                                             for (song in sorted) {
-                                                val header = song.artist.ifBlank { "Unknown Artist" }
+                                                val header = song.artist.ifBlank { context.getString(R.string.artist_unknown) }
                                                 groups.getOrPut(header) { mutableListOf() }.add(song)
                                             }
                                         }
@@ -393,11 +404,11 @@ fun LibraryScreen(
                                             for (song in sorted) {
                                                 val min = song.duration / 60000
                                                 val header = when {
-                                                    min < 2 -> "Under 2 min"
-                                                    min < 4 -> "2-4 min"
-                                                    min < 6 -> "4-6 min"
-                                                    min < 10 -> "6-10 min"
-                                                    else -> "Over 10 min"
+                                                    min < 2 -> context.getString(R.string.library_duration_under_2)
+                                                    min < 4 -> context.getString(R.string.library_duration_2_4)
+                                                    min < 6 -> context.getString(R.string.library_duration_4_6)
+                                                    min < 10 -> context.getString(R.string.library_duration_6_10)
+                                                    else -> context.getString(R.string.library_duration_over_10)
                                                 }
                                                 groups.getOrPut(header) { mutableListOf() }.add(song)
                                             }
@@ -420,7 +431,10 @@ fun LibraryScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            if (searchQuery.isNotEmpty()) "No matching songs found" else "Scan device files to load songs",
+                                            stringResource(
+                                                if (searchQuery.isNotEmpty()) R.string.library_no_matches
+                                                else R.string.library_scan_empty
+                                            ),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -472,14 +486,18 @@ fun LibraryScreen(
                                                             SwipeToDismissBoxValue.StartToEnd -> {
                                                                 viewModel.addToQueueNext(item)
                                                                 scope.launch {
-                                                                    com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Playing next: ${item.title}")
+                                                                    com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(
+                                                                        context.getString(R.string.snackbar_playing_next, item.title)
+                                                                    )
                                                                 }
                                                                 false
                                                             }
                                                             SwipeToDismissBoxValue.EndToStart -> {
                                                                 viewModel.addToQueue(item)
                                                                 scope.launch {
-                                                                    com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Added to queue: ${item.title}")
+                                                                    com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(
+                                                                        context.getString(R.string.snackbar_added_to_queue, item.title)
+                                                                    )
                                                                 }
                                                                 false
                                                             }
@@ -563,13 +581,17 @@ fun LibraryScreen(
                                                                     override fun onPlayNext(song: SongItem) {
                                                                         viewModel.addToQueueNext(song)
                                                                         scope.launch {
-                                                                            com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Playing next: ${song.title}")
+                                                                            com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(
+                                                                                context.getString(R.string.snackbar_playing_next, song.title)
+                                                                            )
                                                                         }
                                                                     }
                                                                     override fun onAddToQueue(song: SongItem) {
                                                                         viewModel.addToQueue(song)
                                                                         scope.launch {
-                                                                            com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Added to queue: ${song.title}")
+                                                                            com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(
+                                                                                context.getString(R.string.snackbar_added_to_queue, song.title)
+                                                                            )
                                                                         }
                                                                     }
                                                                     override fun onDelete(song: SongItem) {
@@ -593,9 +615,17 @@ fun LibraryScreen(
                                                                             val intent = Intent(Intent.ACTION_SEND).apply {
                                                                                 type = "audio/*"
                                                                                 putExtra(Intent.EXTRA_STREAM, song.contentUri)
-                                                                                putExtra(Intent.EXTRA_TEXT, "Listen to ${song.title}")
+                                                                                putExtra(
+                                                                                    Intent.EXTRA_TEXT,
+                                                                                    context.getString(R.string.share_listen_to, song.title)
+                                                                                )
                                                                             }
-                                                                            context.startActivity(Intent.createChooser(intent, "Share Song"))
+                                                                            context.startActivity(
+                                                                                Intent.createChooser(
+                                                                                    intent,
+                                                                                    context.getString(R.string.library_share_song)
+                                                                                )
+                                                                            )
                                                                         } catch (_: Exception) {}
                                                                     }
                                                                 })
@@ -655,7 +685,7 @@ fun SongListItem(
             SongArtworkImage(
                 song = song,
                 resolvedOnlineUrl = artworkUrl,
-                contentDescription = "Album Art",
+                contentDescription = stringResource(R.string.album_art),
                 modifier = Modifier
                     .size(54.dp)
                     .clip(MaterialTheme.shapes.medium),
@@ -670,7 +700,7 @@ fun SongListItem(
                 if (isFavorite) {
                     Icon(
                         imageVector = Icons.Default.Favorite,
-                        contentDescription = "Favorite",
+                        contentDescription = stringResource(R.string.favorite),
                         tint = accentColor,
                         modifier = Modifier.size(18.dp)
                     )
@@ -678,7 +708,7 @@ fun SongListItem(
                 if (isPlaying) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
-                        contentDescription = "Now Playing",
+                        contentDescription = stringResource(R.string.now_playing),
                         tint = accentColor,
                         modifier = Modifier.size(22.dp)
                     )
@@ -719,12 +749,12 @@ private fun PlaylistsTabContent(viewModel: PlayerSharedViewModel) {
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreatePlaylistDialog = false },
-            title = { Text("Create New Playlist", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.playlist_create_title), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Playlist Name") },
+                    label = { Text(stringResource(R.string.playlist_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -739,12 +769,12 @@ private fun PlaylistsTabContent(viewModel: PlayerSharedViewModel) {
                     },
                     enabled = name.isNotBlank()
                 ) {
-                    Text("Create")
+                    Text(stringResource(R.string.common_create))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCreatePlaylistDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -770,7 +800,7 @@ private fun PlaylistsTabContent(viewModel: PlayerSharedViewModel) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "My Playlists",
+                stringResource(R.string.playlist_my_title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -778,7 +808,7 @@ private fun PlaylistsTabContent(viewModel: PlayerSharedViewModel) {
             IconButton(onClick = { showCreatePlaylistDialog = true }) {
                 Icon(
                     Icons.Default.Add,
-                    contentDescription = "Create Playlist",
+                    contentDescription = stringResource(R.string.playlist_create_cd),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -796,7 +826,7 @@ private fun PlaylistsTabContent(viewModel: PlayerSharedViewModel) {
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        "+ Create a playlist to get started",
+                        stringResource(R.string.playlists_empty_prompt),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -882,7 +912,7 @@ private fun LocalPlaylistDetailsBottomSheet(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        "${songs.size} songs",
+                        pluralStringResource(R.plurals.playlist_song_count, songs.size, songs.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -897,7 +927,7 @@ private fun LocalPlaylistDetailsBottomSheet(
                 ) {
                     Icon(
                         Icons.Default.Delete,
-                        contentDescription = "Delete Playlist",
+                        contentDescription = stringResource(R.string.playlist_delete),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -927,7 +957,7 @@ private fun LocalPlaylistDetailsBottomSheet(
                     ) {
                         Icon(Icons.Default.PlayArrow, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Play All")
+                        Text(stringResource(R.string.playlist_play_all))
                     }
 
                     OutlinedButton(
@@ -943,7 +973,7 @@ private fun LocalPlaylistDetailsBottomSheet(
                     ) {
                         Icon(Icons.Default.Shuffle, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Shuffle")
+                        Text(stringResource(R.string.player_shuffle))
                     }
                 }
 
@@ -959,7 +989,7 @@ private fun LocalPlaylistDetailsBottomSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "This playlist is empty",
+                        stringResource(R.string.playlist_empty),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1033,7 +1063,7 @@ private fun LocalPlaylistDetailsBottomSheet(
                                 ) {
                                     Icon(
                                         Icons.Default.Close,
-                                        contentDescription = "Remove song",
+                                        contentDescription = stringResource(R.string.playlist_remove_song),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -1067,18 +1097,18 @@ private fun RecapTabContent(
             ) {
                 Icon(
                     imageVector = Icons.Default.BarChart,
-                    contentDescription = "No Stats",
+                    contentDescription = stringResource(R.string.recap_no_stats_cd),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.size(64.dp)
                 )
                 Text(
-                    text = "Your Flow is warming up",
+                    text = stringResource(R.string.recap_empty_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Start playing your favorite tracks, and your listening flow highlights will appear here!",
+                    text = stringResource(R.string.recap_empty_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -1156,20 +1186,20 @@ private fun RecapTabContent(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "YOUR FLOW HIGHLIGHTS",
+                            text = stringResource(R.string.recap_header_eyebrow),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                             letterSpacing = 2.sp
                         )
                         Text(
-                            text = "Your Personal Listening Recap",
+                            text = stringResource(R.string.recap_header_title),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "A dynamic reflection of your musical journey on SonicFlow.",
+                            text = stringResource(R.string.recap_header_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1202,17 +1232,17 @@ private fun RecapTabContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Headset,
-                                contentDescription = "Minutes Played",
+                                contentDescription = stringResource(R.string.recap_minutes_cd),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                             Text(
-                                text = "${data.totalMinutes} min",
+                                text = stringResource(R.string.recap_minutes_value, data.totalMinutes),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Black,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                             Text(
-                                text = "Total listen time",
+                                text = stringResource(R.string.recap_total_time),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                             )
@@ -1239,20 +1269,34 @@ private fun RecapTabContent(
                             modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            val moodTitle = when (data.peakMood) {
+                                "Morning Spark" -> stringResource(R.string.recap_mood_morning)
+                                "Afternoon Groove" -> stringResource(R.string.recap_mood_afternoon)
+                                "Evening Harmony" -> stringResource(R.string.recap_mood_evening)
+                                "Midnight Mystique" -> stringResource(R.string.recap_mood_midnight)
+                                else -> data.peakMood
+                            }
+                            val moodDescription = when (data.peakMood) {
+                                "Morning Spark" -> stringResource(R.string.recap_mood_morning_desc)
+                                "Afternoon Groove" -> stringResource(R.string.recap_mood_afternoon_desc)
+                                "Evening Harmony" -> stringResource(R.string.recap_mood_evening_desc)
+                                "Midnight Mystique" -> stringResource(R.string.recap_mood_midnight_desc)
+                                else -> data.peakMoodDescription
+                            }
                             Icon(
                                 painter = painterResource(id = moodIconRes),
-                                contentDescription = "Peak Vibe",
+                                contentDescription = stringResource(R.string.recap_peak_vibe_cd),
                                 tint = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.size(24.dp)
                             )
                             Text(
-                                text = data.peakMood,
+                                text = moodTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer
                             )
                             Text(
-                                text = data.peakMoodDescription,
+                                text = moodDescription,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
                             )
@@ -1264,7 +1308,7 @@ private fun RecapTabContent(
             // Top Songs Ranked Shelf
             item {
                 Text(
-                    text = "Top Played Songs",
+                    text = stringResource(R.string.recap_top_songs),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -1344,7 +1388,7 @@ private fun RecapTabContent(
                                 SongArtworkImage(
                                     song = remember(heroSong) { toHistorySongItem(heroSong) },
                                     modifier = Modifier.fillMaxSize(),
-                                    contentDescription = "Cover Art"
+                                    contentDescription = stringResource(R.string.recap_cover_art)
                                 )
                             }
 
@@ -1360,7 +1404,7 @@ private fun RecapTabContent(
                                     modifier = Modifier.wrapContentSize()
                                 ) {
                                     Text(
-                                        text = "YOUR #1 TRACK",
+                                        text = stringResource(R.string.recap_top_track_badge),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = badgeTextColor,
@@ -1381,7 +1425,7 @@ private fun RecapTabContent(
                                     color = artistColor
                                 )
                                 Text(
-                                    text = "Played ${heroSong.count} times",
+                                    text = pluralStringResource(R.plurals.recap_played_times, heroSong.count, heroSong.count),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = playedCountColor
@@ -1409,13 +1453,13 @@ private fun RecapTabContent(
                                 SongArtworkImage(
                                     song = remember(song) { toHistorySongItem(song) },
                                     modifier = Modifier.fillMaxSize(),
-                                    contentDescription = "Cover"
+                                    contentDescription = stringResource(R.string.recap_cover)
                                 )
                             }
                         },
                         trailingContent = {
                             Text(
-                                text = "${song.count} plays",
+                                text = pluralStringResource(R.plurals.recap_play_count, song.count, song.count),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
@@ -1436,7 +1480,7 @@ private fun RecapTabContent(
             if (data.topArtists.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Your Top Artists",
+                        text = stringResource(R.string.recap_top_artists),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -1473,7 +1517,7 @@ private fun RecapTabContent(
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
-                                    text = "${item.count} songs played",
+                                    text = pluralStringResource(R.plurals.recap_artist_songs_played, item.count, item.count),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center

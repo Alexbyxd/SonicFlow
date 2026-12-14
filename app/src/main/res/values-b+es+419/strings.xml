@@ -1,0 +1,446 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App name -->
+    <string name="app_name">SonicFlow</string>
+
+    <!-- Bottom tabs -->
+    <string name="tab_home">Inicio</string>
+    <string name="tab_library">Biblioteca</string>
+    <string name="tab_effects">Efectos</string>
+    <string name="tab_settings">Ajustes</string>
+
+    <!-- Common actions -->
+    <string name="common_back">Atrás</string>
+    <string name="common_cancel">Cancelar</string>
+    <string name="common_set">Establecer</string>
+    <string name="common_create">Crear</string>
+    <string name="common_remove">Quitar</string>
+    <string name="common_delete">Eliminar</string>
+    <string name="common_unknown">Desconocido</string>
+    <string name="common_off">Desactivado</string>
+    <string name="common_normal">Normal</string>
+
+    <!-- Home -->
+    <string name="home_recently_played">Reproducidas recientemente</string>
+    <string name="home_favourites">Favoritos</string>
+    <string name="home_empty_title_played">Aún no has reproducido nada</string>
+    <string name="home_empty_title_no_music">Todavía no hay música en este dispositivo</string>
+    <string name="home_empty_body_played">Reproduce una canción o toca el corazón en una pista y aparecerá aquí.</string>
+    <string name="home_empty_body_no_music">Abre la pestaña Biblioteca para buscar archivos de audio locales en este dispositivo.</string>
+    <string name="home_open_library">Abrir biblioteca</string>
+
+    <!-- Search -->
+    <string name="search_songs_hint">Buscar canciones…</string>
+
+    <!-- Player -->
+    <string name="player_collapse">Cerrar reproductor</string>
+    <string name="player_now_playing_header">REPRODUCIENDO</string>
+    <string name="player_lyrics_sources">Fuentes de letras</string>
+    <string name="player_unknown_title">Sin título</string>
+    <string name="player_unknown_artist">Artista desconocido</string>
+    <string name="player_shuffle">Aleatorio</string>
+    <string name="player_previous">Anterior</string>
+    <string name="player_next">Siguiente</string>
+    <string name="player_repeat">Repetir</string>
+    <string name="player_chip_lyrics">Letras</string>
+    <string name="player_chip_like">Me gusta</string>
+    <string name="player_chip_haptics">Vibración musical</string>
+    <string name="player_chip_queue">Cola</string>
+    <string name="player_chip_share">Compartir</string>
+    <string name="player_hide_lyrics">Ocultar letras y ver portada</string>
+    <string name="player_show_lyrics">Mostrar letras</string>
+    <string name="player_share_text">Escuchando %1$s de %2$s en SonicFlow</string>
+    <string name="player_share_track">Compartir canción</string>
+    <string name="player_pause">Pausar</string>
+    <string name="player_play">Reproducir</string>
+    <string name="player_play_pause">Reproducir/Pausar</string>
+
+    <!-- Lyrics -->
+    <string name="lyrics_status_untimed">sin sincronizar</string>
+    <string name="lyrics_status_synced">sincronizadas</string>
+    <string name="lyrics_status_loading">cargando…</string>
+    <string name="lyrics_status_static">Sin sincronizar · scroll manual</string>
+    <string name="lyrics_retry">Reintentar</string>
+    <string name="lyrics_not_found">No se encontraron letras</string>
+    <string name="lyrics_not_loaded">Las letras aún no están cargadas</string>
+    <string name="lyrics_sources_title">FUENTES DE LETRAS</string>
+    <string name="lyrics_provider_embedded">ID3 integrado</string>
+    <string name="lyrics_provider_searching">Buscando…</string>
+    <string name="lyrics_provider_no_lyrics">Sin letras</string>
+    <string name="lyrics_provider_karaoke">Karaoke (palabra por palabra)</string>
+    <string name="lyrics_provider_synced">Sincronizada (LRC)</string>
+    <string name="lyrics_provider_plain">Texto plano</string>
+    <string name="lyrics_provider_selected">Seleccionado</string>
+    <string name="lyrics_provider_search_again">Buscar de nuevo</string>
+    <string name="lyrics_by_provider">Letras de %1$s</string>
+
+    <!-- Sleep timer -->
+    <string name="sleep_timer_title">Temporizador de sueño</string>
+    <string name="sleep_timer_active_end_of_song">Activo: terminará al final de la canción actual</string>
+    <string name="sleep_timer_active_end_of_queue">Activo: terminará al final de la cola</string>
+    <string name="sleep_timer_countdown">Cuenta regresiva: quedan %1$s</string>
+    <plurals name="sleep_timer_set_hours">
+        <item quantity="one">Ajustar hora (%1$d h)</item>
+        <item quantity="other">Ajustar horas (%1$d h)</item>
+    </plurals>
+    <string name="sleep_timer_hours_short">%1$d h</string>
+    <string name="sleep_timer_stop_at_end_of_track">Detener al final de la pista</string>
+    <string name="sleep_timer_cancel_cd">Cancelar temporizador</string>
+    <string name="sleep_timer_custom_cd">Temporizador personalizado</string>
+    <string name="sleep_timer_custom">Personalizado</string>
+    <string name="sleep_timer_select_duration">Seleccionar duración</string>
+
+    <!-- Queue -->
+    <string name="queue_collapse">Contraer cola</string>
+    <string name="queue_playing_from">Reproduciendo desde</string>
+    <string name="queue_title">COLA</string>
+    <plurals name="queue_track_count">
+        <item quantity="one">%1$d pista</item>
+        <item quantity="other">%1$d pistas</item>
+    </plurals>
+    <string name="queue_repeat_mode">Modo de repetición</string>
+    <string name="queue_up_next">A continuación</string>
+    <string name="queue_empty_title">Tu cola está vacía</string>
+    <string name="queue_audio_queue">Cola de audio</string>
+    <plurals name="queue_tracks_loaded">
+        <item quantity="one">%1$d pista cargada</item>
+        <item quantity="other">%1$d pistas cargadas</item>
+    </plurals>
+    <string name="queue_view_source">VER ORIGEN</string>
+    <string name="queue_empty_short">La cola está vacía</string>
+    <string name="queue_item_playing">Reproduciendo</string>
+    <string name="queue_item_options">Opciones</string>
+    <string name="queue_move_up">Subir</string>
+    <string name="queue_move_down">Bajar</string>
+    <string name="queue_drag_to_reorder">Arrastra para reordenar</string>
+
+    <!-- Library -->
+    <string name="library_tab_playlists">Listas</string>
+    <string name="library_tab_recap">Resumen</string>
+    <string name="library_tab_device_files">Archivos del dispositivo</string>
+    <string name="sort_a_z">A a Z</string>
+    <string name="sort_date_added">Fecha de agregado</string>
+    <string name="sort_artist">Artista</string>
+    <string name="sort_duration">Duración</string>
+    <string name="library_search_placeholder">Buscar canciones locales…</string>
+    <string name="library_group_today">Hoy</string>
+    <string name="library_group_yesterday">Ayer</string>
+    <string name="library_group_this_week">Esta semana</string>
+    <string name="library_group_this_month">Este mes</string>
+    <string name="library_group_this_year">Este año</string>
+    <string name="library_group_older">Anteriores</string>
+    <string name="artist_unknown">Artista desconocido</string>
+    <string name="library_duration_under_2">Menos de 2 min</string>
+    <string name="library_duration_2_4">2-4 min</string>
+    <string name="library_duration_4_6">4-6 min</string>
+    <string name="library_duration_6_10">6-10 min</string>
+    <string name="library_duration_over_10">Más de 10 min</string>
+    <string name="library_no_matches">No se encontraron canciones</string>
+    <string name="library_scan_empty">Escanea los archivos del dispositivo para cargar canciones</string>
+    <string name="snackbar_playing_next">A continuación: %1$s</string>
+    <string name="snackbar_added_to_queue">Agregado a la cola: %1$s</string>
+    <string name="share_listen_to">Escucha %1$s</string>
+    <string name="library_share_song">Compartir canción</string>
+    <string name="album_art">Portada del álbum</string>
+    <string name="favorite">Favorito</string>
+    <string name="now_playing">Reproduciendo</string>
+    <string name="playlist_create_title">Crear nueva lista</string>
+    <string name="playlist_new_title">Nueva lista</string>
+    <string name="playlist_add">Agregar a lista</string>
+    <string name="playlist_none_yet">Aún no hay listas</string>
+    <string name="playlist_name">Nombre de la lista</string>
+    <string name="playlist_my_title">Mis listas</string>
+    <string name="playlist_create_cd">Crear lista</string>
+    <string name="playlists_empty_prompt">+ Crea una lista para empezar</string>
+    <plurals name="playlist_song_count">
+        <item quantity="one">%1$d canción</item>
+        <item quantity="other">%1$d canciones</item>
+    </plurals>
+    <string name="playlist_delete">Eliminar lista</string>
+    <string name="playlist_play_all">Reproducir todo</string>
+    <string name="playlist_empty">Esta lista está vacía</string>
+    <string name="playlist_remove_song">Quitar canción</string>
+    <string name="song_actions_tab_options">OPCIONES</string>
+    <string name="song_actions_tab_info">INFO</string>
+    <string name="song_info_duration">Duración</string>
+    <string name="song_info_album">Álbum</string>
+    <string name="song_info_artist">Artista</string>
+    <string name="song_info_path">Ruta</string>
+    <string name="recap_no_stats_cd">Sin estadísticas</string>
+    <string name="recap_empty_title">Tu Flow está arrancando</string>
+    <string name="recap_empty_body">Empieza a reproducir tus canciones favoritas y aquí aparecerán los destacados de tu Flow.</string>
+    <string name="recap_header_eyebrow">LO MEJOR DE TU FLOW</string>
+    <string name="recap_header_title">Tu resumen personal de escucha</string>
+    <string name="recap_header_subtitle">Un reflejo dinámico de tu recorrido musical en SonicFlow.</string>
+    <string name="recap_minutes_cd">Minutos escuchados</string>
+    <string name="recap_minutes_value">%1$d min</string>
+    <string name="recap_total_time">Tiempo total de escucha</string>
+    <string name="recap_mood_morning">Chispa matutina</string>
+    <string name="recap_mood_morning_desc">Encuentras tu energía en las melodías de la mañana.</string>
+    <string name="recap_mood_afternoon">Ritmo de la tarde</string>
+    <string name="recap_mood_afternoon_desc">Los ritmos del mediodía te mantienen concentrado y en movimiento.</string>
+    <string name="recap_mood_evening">Armonía nocturna</string>
+    <string name="recap_mood_evening_desc">Bajas el ritmo con bandas sonoras perfectas para el atardecer.</string>
+    <string name="recap_mood_midnight">Misterio de medianoche</string>
+    <string name="recap_mood_midnight_desc">De madrugada es cuando despierta tu verdadero flow musical.</string>
+    <string name="recap_peak_vibe_cd">Mejor momento</string>
+    <string name="recap_top_songs">Canciones más reproducidas</string>
+    <string name="recap_cover_art">Portada</string>
+    <string name="recap_top_track_badge">TU CANCIÓN #1</string>
+    <plurals name="recap_played_times">
+        <item quantity="one">Reproducida %1$d vez</item>
+        <item quantity="other">Reproducida %1$d veces</item>
+    </plurals>
+    <string name="recap_cover">Portada</string>
+    <plurals name="recap_play_count">
+        <item quantity="one">%1$d reproducción</item>
+        <item quantity="other">%1$d reproducciones</item>
+    </plurals>
+    <string name="recap_top_artists">Tus artistas más escuchados</string>
+    <plurals name="recap_artist_songs_played">
+        <item quantity="one">%1$d canción reproducida</item>
+        <item quantity="other">%1$d canciones reproducidas</item>
+    </plurals>
+
+    <!-- Effects -->
+    <string name="effects_title">Efectos de audio</string>
+    <string name="effects_8d_title">Audio 8D</string>
+    <string name="effects_8d_desc">Efecto de audio giratorio espacial de 360° para una experiencia inmersiva.</string>
+    <string name="effects_8d_info">El audio 8D solo funciona con canciones locales</string>
+    <string name="effects_bass_title">Refuerzo de graves</string>
+    <string name="effects_bass_level">Nivel de graves</string>
+    <string name="effects_reverb_title">Reverberación</string>
+    <string name="effects_reverb_preset_none">Ninguna</string>
+    <string name="effects_reverb_preset_small_room">Sala pequeña</string>
+    <string name="effects_reverb_preset_medium_room">Sala mediana</string>
+    <string name="effects_reverb_preset_large_room">Sala grande</string>
+    <string name="effects_reverb_preset_medium_hall">Auditorio mediano</string>
+    <string name="effects_reverb_preset_large_hall">Auditorio grande</string>
+    <string name="effects_reverb_preset_plate">Placa</string>
+    <string name="effects_reverb_preset">Preajuste</string>
+    <string name="effects_loudness_title">Mejora de volumen</string>
+    <string name="effects_gain">Ganancia</string>
+    <string name="effects_processing">Procesando audio 8D: %1$d%%</string>
+    <string name="effects_info_cd">Información</string>
+    <string name="effects_info_title">Información</string>
+    <string name="effects_info_confirm">Entendido</string>
+    <string name="effects_equalizer_title">Ecualizador de 5 bandas</string>
+    <string name="effects_balance_title">Balance estéreo</string>
+    <string name="effects_position">Posición</string>
+    <string name="effects_balance_center">Centro</string>
+    <string name="effects_balance_left_num">I%1$d</string>
+    <string name="effects_balance_right_num">D%1$d</string>
+    <string name="effects_balance_left">Izquierda</string>
+    <string name="effects_balance_right">Derecha</string>
+    <string name="effects_speed_title">Velocidad de reproducción</string>
+    <string name="effects_speed_pitch_matched">La velocidad cambia y el tono original se mantiene.</string>
+    <string name="effects_speed_pitch_unmatched">El tono cambia según la velocidad de reproducción (modo vinilo).</string>
+    <string name="effects_match_pitch">Igualar tono</string>
+    <string name="effects_speed">Velocidad</string>
+
+    <!-- External file popup player -->
+    <string name="external_track">Pista externa</string>
+    <string name="external_loading">Cargando…</string>
+    <string name="external_source">Origen externo</string>
+    <string name="external_file_audio">Archivo de audio</string>
+    <string name="album_unknown">Álbum desconocido</string>
+    <string name="external_album_art_fallback">Portada alternativa</string>
+    <string name="external_open_full_player">Abrir reproductor completo</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome_title">Te damos la bienvenida\na SonicFlow.</string>
+    <string name="onboarding_welcome_subtitle">Configuremos tu biblioteca de música local.</string>
+    <string name="onboarding_permissions_title">Dos permisos\nrápidos.</string>
+    <string name="onboarding_music_library">Biblioteca de música</string>
+    <string name="onboarding_music_library_desc">Leer los archivos de audio que ya están en este dispositivo.</string>
+    <string name="onboarding_notifications">Notificaciones de reproducción</string>
+    <string name="onboarding_notifications_desc">Controla la reproducción desde la pantalla de bloqueo. Recomendado.</string>
+    <string name="onboarding_permission_explainer">SonicFlow solo necesita acceso a tu biblioteca de música para empezar. Si el diálogo del sistema no aparece, permite música y audio para SonicFlow en los ajustes del sistema.</string>
+    <string name="onboarding_grant_permission">Conceder permiso de %1$s</string>
+    <string name="onboarding_lets_go">¡Vamos!</string>
+    <string name="onboarding_step">Paso %1$d de %2$d</string>
+    <string name="onboarding_start_listening">Empezar a escuchar</string>
+    <string name="onboarding_continue">Continuar</string>
+
+    <!-- Settings -->
+    <string name="settings_header_general">General</string>
+    <string name="settings_header_about">Acerca de</string>
+    <string name="setting_dark_mode">Modo oscuro</string>
+    <string name="setting_audio_focus">Controlar el enfoque de audio</string>
+    <string name="settings_haptics_title">Vibración</string>
+    <string name="settings_haptics_not_supported">La vibración no es compatible con este dispositivo</string>
+    <string name="setting_vibration_strength">Intensidad de vibración</string>
+    <string name="settings_header_playback">Reproducción</string>
+    <string name="setting_crossfade">Fundido cruzado</string>
+    <string name="setting_sleep_timer">Temporizador de sueño</string>
+    <string name="setting_sleep_timer_off">Desactivado</string>
+    <string name="settings_header_library">Biblioteca</string>
+    <string name="setting_music_source">Origen de música</string>
+    <string name="setting_music_source_default">Todos los archivos de audio del dispositivo</string>
+    <string name="setting_add_more_path">Agregar carpeta</string>
+    <string name="settings_header_storage">Almacenamiento</string>
+    <string name="setting_clear_cache">Borrar caché</string>
+    <string name="settings_playback_subtitle">Comportamiento del audio, fundido cruzado, enfoque de audio</string>
+    <string name="settings_effects_subtitle">Ecualizador, refuerzo de graves, reverberación, audio 8D</string>
+    <string name="settings_music_management_title">Administración de música</string>
+    <string name="settings_music_management_subtitle">Administra carpetas, actualiza la biblioteca y el almacenamiento</string>
+    <string name="settings_appearance_title">Apariencia</string>
+    <string name="settings_appearance_subtitle">Temas, diseño, estilos visuales</string>
+    <string name="settings_haptics_category_title">Vibración</string>
+    <string name="settings_haptics_subtitle">Intensidad de vibración, respuesta háptica</string>
+    <string name="settings_backup_restore_title">Copia de seguridad y restauración</string>
+    <string name="settings_backup_restore_subtitle">Exporta e importa tu biblioteca y tus ajustes</string>
+    <string name="settings_feedback_title">Comentarios y reportes de errores</string>
+    <string name="settings_feedback_subtitle">Reporta problemas, pide funciones, exporta registros</string>
+    <string name="settings_about_subtitle">Versión de la app, créditos, actualizaciones</string>
+    <string name="settings_language_title">Idioma</string>
+    <string name="settings_language_subtitle">Idioma de la aplicación</string>
+    <string name="settings_audio_filtering">Filtrado de audio</string>
+    <string name="settings_hidden_folders">Carpetas ocultas</string>
+    <string name="settings_no_hidden_folders">No hay carpetas bloqueadas</string>
+    <string name="settings_artwork_header">Portadas</string>
+    <string name="settings_listening_history_header">Historial de escucha</string>
+    <string name="settings_export_title">Exportar ajustes y biblioteca</string>
+    <string name="settings_export_subtitle">Exportar listas, favoritos y preferencias a JSON</string>
+    <string name="settings_import_title">Importar ajustes y biblioteca</string>
+    <string name="settings_import_subtitle">Restaurar listas, favoritos y preferencias desde JSON</string>
+    <string name="settings_ignore_short_audio_title">Ignorar audios cortos (notas de voz)</string>
+    <string name="settings_ignore_short_audio_subtitle">Ocultar notas de voz y grabaciones cortas de la biblioteca</string>
+    <string name="settings_min_duration_title">Umbral de duración mínima</string>
+    <plurals name="settings_min_duration_subtitle">
+        <item quantity="one">Ignorar pistas de menos de %1$d segundo</item>
+        <item quantity="other">Ignorar pistas de menos de %1$d segundos</item>
+    </plurals>
+    <string name="settings_add_hidden_folder">Agregar carpeta oculta</string>
+    <string name="settings_online_artwork_title">Portadas en línea</string>
+    <string name="settings_online_artwork_subtitle">Busca portadas faltantes enviando el título y el artista a Deezer e iTunes</string>
+    <string name="settings_pause_history_title">Pausar historial de escucha</string>
+    <string name="settings_pause_history_subtitle">Dejar de registrar las canciones reproducidas en tu historial de escucha</string>
+    <string name="settings_navbar_header">Barra de navegación</string>
+    <string name="settings_dynamic_nav_title">Estilo dinámico de la barra</string>
+    <string name="settings_dynamic_nav_subtitle">Altura compacta con íconos grandes y elevados</string>
+    <string name="settings_hide_nav_labels_title">Ocultar etiquetas de navegación</string>
+    <string name="settings_hide_nav_labels_subtitle">Quitar las etiquetas de texto de la barra de navegación inferior</string>
+    <string name="settings_amoled_title">Negro AMOLED puro</string>
+    <string name="settings_amoled_subtitle">Fondo completamente negro en modo oscuro para ahorrar batería</string>
+    <string name="settings_audio_focus_header">Enfoque de audio</string>
+    <string name="settings_volume_header">Controles de volumen</string>
+    <string name="settings_loudness_quiet">Bajo</string>
+    <string name="settings_loudness_loud">Alto</string>
+    <string name="settings_volume_norm_title">Normalización de volumen</string>
+    <string name="settings_volume_norm_subtitle">Ajusta automáticamente el volumen de reproducción para que todas las canciones suenen igual de fuerte.</string>
+    <string name="settings_target_loudness">Sonoridad objetivo</string>
+    <string name="settings_haptics_granular_header">Interacciones detalladas</string>
+    <string name="settings_haptic_play_pause_title">Vibración al reproducir o pausar</string>
+    <string name="settings_haptic_play_pause_subtitle">Vibrar al reproducir o pausar audio</string>
+    <string name="settings_haptic_queue_title">Vibración al reordenar la cola</string>
+    <string name="settings_haptic_queue_subtitle">Vibrar al arrastrar elementos de la cola</string>
+    <string name="settings_haptic_favorite_title">Vibración al marcar favorito</string>
+    <string name="settings_haptic_favorite_subtitle">Vibrar al dar me gusta a una canción</string>
+    <string name="settings_sleep_end_of_song">Detener al final de la canción actual</string>
+    <string name="settings_sleep_end_of_queue">Detener al final de la cola</string>
+    <plurals name="settings_sleep_minutes_remaining">
+        <item quantity="one">%1$d minuto restante</item>
+        <item quantity="other">%1$d minutos restantes</item>
+    </plurals>
+    <string name="settings_song_cache_cleared">Caché de canciones borrada</string>
+    <string name="settings_image_cache_cleared">Caché de imágenes borrada</string>
+    <string name="settings_backup_exported">Copia de seguridad exportada correctamente</string>
+    <string name="settings_backup_export_failed">Error al exportar: %1$s</string>
+    <string name="settings_backup_read_error">No se pudo leer el archivo de copia de seguridad</string>
+    <string name="settings_backup_imported">Copia de seguridad importada correctamente</string>
+    <string name="settings_backup_import_failed">Error al importar: %1$s</string>
+    <string name="settings_song_cache_title">Caché de canciones</string>
+    <string name="settings_image_cache_title">Caché de imágenes</string>
+    <string name="settings_calculating">Calculando…</string>
+    <string name="settings_cache_max_dialog_title">Tamaño máximo de %1$s</string>
+    <string name="settings_unlimited">Sin límite</string>
+    <string name="settings_cache_max_label">Máx.: %1$s</string>
+    <string name="language_system_default">Predeterminado del sistema</string>
+    <string name="language_system_default_desc">Usar el idioma del dispositivo</string>
+    <string name="language_spanish">Español (Latinoamérica)</string>
+    <string name="language_english">English</string>
+
+    <!-- What's New / About -->
+    <string name="whats_new_title">Novedades de la versión %1$s</string>
+    <string name="whats_new_positive_button">Entendido</string>
+    <string name="whats_new_content_template"><![CDATA[
+        <big><b>Novedades de la 1.8</b></big><br><br>
+
+        <b>Letras karaoke</b><br>
+        <b>Compatibilidad global de letras</b><br>
+        <b>Biblioteca personal</b><br>
+        <b>Resumen de escucha</b><br>
+        <b>Vibración musical</b><br>
+        <b>Interfaz Material 3 Expressive</b><br>
+        <b>Efectos de audio mejorados</b><br><br>
+
+        + Muchas mejoras y correcciones<br><br>
+
+        <a href="https://github.com/Alexbyxd/SonicFlow/releases"><b>Ver registro de cambios completo</b></a>
+        ]]></string>
+    <string name="whats_new_label">Novedades</string>
+    <string name="whats_new_no_releases">No se encontraron versiones.</string>
+    <string name="whats_new_version_series">Serie de la versión %1$s</string>
+    <string name="about_updates_button">Actualizaciones</string>
+    <string name="about_tagline">Reproductor de música de código abierto</string>
+    <string name="about_credits_based_on">Basado en SpatialFlow de Shubham Karande</string>
+    <string name="about_copyright">© 2025 Shubham Karande</string>
+
+    <!-- Feedback & bug reports -->
+    <string name="feedback_header_report">Reportes y solicitudes</string>
+    <string name="feedback_report_bug">Reportar un error</string>
+    <string name="feedback_report_bug_subtitle">Abrir GitHub con la información del dispositivo ya completada</string>
+    <string name="feedback_request_feature">Solicitar función</string>
+    <string name="feedback_request_feature_subtitle">Sugiere una función nueva para SonicFlow</string>
+    <string name="feedback_header_debug">Información de depuración</string>
+    <string name="feedback_copy_debug">Copiar información de depuración</string>
+    <string name="feedback_copy_debug_subtitle">Copiar el dispositivo y la versión de la app al portapapeles</string>
+    <string name="feedback_export_logs">Exportar registros</string>
+    <string name="feedback_export_logs_subtitle">Compartir registros de depuración sin procesar para adjuntarlos a un reporte</string>
+    <string name="feedback_debug_info">Dispositivo: %1$s %2$s\nAndroid: %3$s\nSDK: %4$d\nVersión de la app: %5$s</string>
+    <string name="feedback_bug_title">[Error] </string>
+    <string name="feedback_bug_body">## Descripción\n\n\n## Información del dispositivo\n%1$s\n\n## Pasos para reproducir\n1.\n2.\n3.\n</string>
+    <string name="feedback_feature_title">[Función] </string>
+    <string name="feedback_feature_body">## Descripción de la función\n\n\n## ¿Por qué es necesaria?\n\n</string>
+
+    <!-- Update dialog -->
+    <string name="update_dialog_title">Actualización disponible</string>
+    <string name="update_dialog_intro">¡La versión %1$s ya está disponible!\n\n</string>
+    <string name="update_dialog_whats_new">Novedades:\n</string>
+    <string name="update_dialog_update_now">Actualizar ahora</string>
+    <string name="update_dialog_later">Después</string>
+    <string name="update_dialog_dont_show_again">No volver a mostrar</string>
+
+    <!-- Tag editor -->
+    <string name="tag_image_selected">Imagen seleccionada</string>
+    <string name="tag_save_retry_permission">Intenta guardar de nuevo para conceder el permiso</string>
+    <string name="tag_storage_permission">Se necesita permiso de almacenamiento para editar los metadatos</string>
+    <string name="tag_updated">Etiquetas actualizadas correctamente</string>
+    <string name="tag_update_failed">No se pudo actualizar: %1$s</string>
+    <string name="tag_saved_art">¡Portada guardada en la carpeta Imágenes!</string>
+    <string name="tag_save_failed">No se pudo guardar: %1$s</string>
+    <string name="tag_cover_art">Portada</string>
+    <string name="tag_cover_art_desc">Selecciona una imagen cuadrada y ajústala para que tu portada se vea bien en toda la app.</string>
+    <string name="tag_change">Cambiar</string>
+    <string name="tag_save_to_phone">Guardar en el teléfono</string>
+    <string name="tag_saving">Guardando…</string>
+    <string name="tag_save">Guardar</string>
+    <string name="tag_edit_details">Editar detalles</string>
+    <string name="tag_edit_song">Editar canción</string>
+    <string name="tag_title">Título</string>
+    <string name="tag_artist">Artista</string>
+    <string name="tag_album">Álbum</string>
+
+    <!-- Widgets -->
+    <string name="widget_small_label">SonicFlow Aura (2x2)</string>
+    <string name="widget_medium_label">SonicFlow Puente (4x2)</string>
+    <string name="widget_large_label">SonicFlow Panel (4x4)</string>
+    <string name="widget_small_desc">Aura expresiva: reproductor compacto 2x2 con un fondo artístico que late.</string>
+    <string name="widget_medium_desc">Puente de onda: reproductor interactivo 4x2 con detalles de la pista y navegación.</string>
+    <string name="widget_large_desc">Panel de música: panel inmersivo 4x4 con cuadrícula de descubrimiento y controles completos.</string>
+    <string name="widget_placeholder_title">Título de la canción</string>
+    <string name="widget_placeholder_artist">Artista</string>
+    <string name="widget_select_song">Selecciona una canción</string>
+    <string name="widget_logo_cd">Logotipo de SonicFlow</string>
+</resources>

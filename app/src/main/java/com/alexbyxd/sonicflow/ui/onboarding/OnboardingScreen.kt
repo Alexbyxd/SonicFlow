@@ -68,6 +68,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -241,7 +242,7 @@ fun WelcomePage(pageOffsetProvider: () -> Float) {
         drawableRes = R.drawable.ic_applogo
     ) {
         Text(
-            text = "Welcome\nto SonicFlow.",
+            text = stringResource(R.string.onboarding_welcome_title),
             style = MaterialTheme.typography.displayMedium,
             fontWeight = FontWeight.Black,
             fontSize = 42.sp,
@@ -256,7 +257,7 @@ fun WelcomePage(pageOffsetProvider: () -> Float) {
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Let's set up your local music library.",
+            text = stringResource(R.string.onboarding_welcome_subtitle),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Normal,
             fontSize = 18.sp,
@@ -288,7 +289,7 @@ fun PermissionsPage(
         drawableRes = R.drawable.ic_folder_open
     ) {
         Text(
-            text = "Two quick\npermissions.",
+            text = stringResource(R.string.onboarding_permissions_title),
             style = MaterialTheme.typography.displayMedium,
             fontWeight = FontWeight.Black,
             fontSize = 42.sp,
@@ -305,8 +306,8 @@ fun PermissionsPage(
         Spacer(modifier = Modifier.height(24.dp))
 
         PermissionCard(
-            title = "Music library",
-            description = "Read the audio files already stored on this device.",
+            title = stringResource(R.string.onboarding_music_library),
+            description = stringResource(R.string.onboarding_music_library_desc),
             icon = Icons.Default.LibraryMusic,
             isGranted = audioGranted,
             pageOffsetProvider = pageOffsetProvider,
@@ -318,8 +319,8 @@ fun PermissionsPage(
 
         if (hasNotificationPermission) {
             PermissionCard(
-                title = "Playback notifications",
-                description = "Control playback from the lock screen. Recommended.",
+                title = stringResource(R.string.onboarding_notifications),
+                description = stringResource(R.string.onboarding_notifications_desc),
                 icon = Icons.Default.Notifications,
                 isGranted = notifGranted,
                 pageOffsetProvider = pageOffsetProvider,
@@ -331,8 +332,7 @@ fun PermissionsPage(
 
         if (!audioGranted) {
             Text(
-                text = "SonicFlow only needs access to your music library to start. " +
-                    "If the system dialog does not appear, allow music and audio for SonicFlow in the system settings.",
+                text = stringResource(R.string.onboarding_permission_explainer),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -416,7 +416,7 @@ fun PermissionCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Icon(
                     imageVector = Icons.Default.ArrowForward,
-                    contentDescription = "Grant $title permission",
+                    contentDescription = stringResource(R.string.onboarding_grant_permission, title),
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -481,14 +481,18 @@ fun SetupBottomBar(
                             IconButton(onClick = onBackClicked, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     imageVector = Icons.Default.ArrowBack,
-                                    contentDescription = "Back",
+                                    contentDescription = stringResource(R.string.common_back),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Spacer(modifier = Modifier.width(4.dp))
                         }
                         Text(
-                            text = if (page == 0) "Let's Go!" else "Step ${page + 1} of $pageCount",
+                            text = if (page == 0) {
+                                stringResource(R.string.onboarding_lets_go)
+                            } else {
+                                stringResource(R.string.onboarding_step, page + 1, pageCount)
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -509,7 +513,7 @@ fun SetupBottomBar(
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Start listening")
+                        Text(stringResource(R.string.onboarding_start_listening))
                     }
                 } else {
                     Button(
@@ -520,7 +524,7 @@ fun SetupBottomBar(
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     ) {
-                        Text("Continue")
+                        Text(stringResource(R.string.onboarding_continue))
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(Icons.Default.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                     }

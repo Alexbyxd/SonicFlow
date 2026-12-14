@@ -497,22 +497,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showUpdateDialog(release: GitHubReleaseClient.ReleaseInfo) {
-        val message = StringBuilder("Version ${release.tagName} is now available!\n\n")
+        val message = StringBuilder(getString(R.string.update_dialog_intro, release.tagName))
         release.changelog?.takeIf { it.isNotEmpty() }?.let { changelog ->
             val displayLog = if (changelog.length > 350) "${changelog.substring(0, 350)}..." else changelog
-            message.append("What's New:\n").append(displayLog)
+            message.append(getString(R.string.update_dialog_whats_new)).append(displayLog)
         }
 
         MaterialAlertDialogBuilder(this)
-            .setTitle("Update Available")
+            .setTitle(R.string.update_dialog_title)
             .setMessage(message.toString())
             .setCancelable(true)
-            .setPositiveButton("Update Now") { _, _ ->
+            .setPositiveButton(R.string.update_dialog_update_now) { _, _ ->
                 val rootView = findViewById<View>(android.R.id.content)
                 updateManager.checkForUpdate(rootView, BuildConfig.VERSION_NAME)
             }
-            .setNegativeButton("Later") { dialog, _ -> dialog.dismiss() }
-            .setNeutralButton("Don't Show Again") { dialog, _ ->
+            .setNegativeButton(R.string.update_dialog_later) { dialog, _ -> dialog.dismiss() }
+            .setNeutralButton(R.string.update_dialog_dont_show_again) { dialog, _ ->
                 disableUpdateCheck()
                 dialog.dismiss()
             }
@@ -672,7 +672,7 @@ class MainActivity : AppCompatActivity() {
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun playExternalUri(uri: Uri) {
-        var displayName = "External Track"
+        var displayName = getString(R.string.external_track)
         if ("content" == uri.scheme) {
             try {
                 contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
@@ -701,7 +701,7 @@ class MainActivity : AppCompatActivity() {
         val externalSong = SongItem(
             externalId,
             displayName,
-            "External Source",
+            getString(R.string.external_source),
             -1L,
             uri.toString(),
             0L,

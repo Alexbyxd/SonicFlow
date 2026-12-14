@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -285,14 +286,14 @@ fun FullPlayer(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_keyboard_arrow_down),
-                        contentDescription = "Cerrar reproductor",
+                        contentDescription = stringResource(R.string.player_collapse),
                         tint = contentColor,
                         modifier = Modifier.size(26.dp)
                     )
                 }
 
                 Text(
-                    text = "REPRODUCIENDO",
+                    text = stringResource(R.string.player_now_playing_header),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = contentSecondary,
@@ -307,7 +308,7 @@ fun FullPlayer(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Fuentes de letras",
+                        contentDescription = stringResource(R.string.player_lyrics_sources),
                         tint = contentColor,
                         modifier = Modifier.size(22.dp)
                     )
@@ -368,7 +369,7 @@ fun FullPlayer(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = uiState.currentSong?.title ?: "Sin título",
+                    text = uiState.currentSong?.title ?: stringResource(R.string.player_unknown_title),
                     style = titleStyle,
                     color = contentColor,
                     maxLines = 1,
@@ -378,7 +379,7 @@ fun FullPlayer(
                 )
                 Spacer(modifier = Modifier.height(if (compact) 0.dp else 2.dp))
                 Text(
-                    text = uiState.currentSong?.artist ?: "Artista desconocido",
+                    text = uiState.currentSong?.artist ?: stringResource(R.string.player_unknown_artist),
                     style = artistStyle,
                     color = contentSecondary,
                     maxLines = 1,
@@ -415,7 +416,7 @@ fun FullPlayer(
             ) {
                 ControlIconButton(
                     iconRes = R.drawable.ic_shuffle,
-                    contentDescription = "Aleatorio",
+                    contentDescription = stringResource(R.string.player_shuffle),
                     onClick = { viewModel.toggleShuffle() },
                     tint = if (isShuffleEnabled) accentColorRole else contentSecondary,
                     containerColor = Color.Transparent,
@@ -423,7 +424,7 @@ fun FullPlayer(
                 )
                 ControlIconButton(
                     iconRes = R.drawable.ic_skip_previous,
-                    contentDescription = "Anterior",
+                    contentDescription = stringResource(R.string.player_previous),
                     onClick = onPreviousClick,
                     tint = contentColor,
                     containerColor = colorScheme.surfaceContainerHigh,
@@ -438,7 +439,7 @@ fun FullPlayer(
                 )
                 ControlIconButton(
                     iconRes = R.drawable.ic_skip_next,
-                    contentDescription = "Siguiente",
+                    contentDescription = stringResource(R.string.player_next),
                     onClick = onNextClick,
                     tint = contentColor,
                     containerColor = colorScheme.surfaceContainerHigh,
@@ -450,7 +451,7 @@ fun FullPlayer(
                     } else {
                         R.drawable.ic_repeat
                     },
-                    contentDescription = "Repetir",
+                    contentDescription = stringResource(R.string.player_repeat),
                     onClick = { viewModel.toggleLoopMode() },
                     tint = if (repeatMode != PlayerSharedViewModel.REPEAT_OFF) {
                         accentColorRole
@@ -473,14 +474,17 @@ fun FullPlayer(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val lyricsStatus = when {
-                    parsedLyrics?.isUntimed == true -> "sin sincronizar"
-                    parsedLyrics?.isSynced == true || !syncedLyrics.isNullOrEmpty() -> "sincronizadas"
-                    isLyricsLoading -> "cargando…"
+                    parsedLyrics?.isUntimed == true -> stringResource(R.string.lyrics_status_untimed)
+                    parsedLyrics?.isSynced == true || !syncedLyrics.isNullOrEmpty() -> stringResource(R.string.lyrics_status_synced)
+                    isLyricsLoading -> stringResource(R.string.lyrics_status_loading)
                     else -> null
                 }
+                val lyricsToggleDescription = stringResource(
+                    if (isLyricsModeEnabled) R.string.player_hide_lyrics else R.string.player_show_lyrics
+                )
                 PillChip(
                     icon = painterResource(id = R.drawable.ic_lyrics),
-                    label = "Letras",
+                    label = stringResource(R.string.player_chip_lyrics),
                     supportingLabel = lyricsStatus,
                     isSelected = isLyricsModeEnabled,
                     onClick = {
@@ -496,18 +500,14 @@ fun FullPlayer(
                     accentColor = accentColorRole,
                     isDark = isDark,
                     modifier = Modifier.semantics {
-                        contentDescription = if (isLyricsModeEnabled) {
-                            "Ocultar letras y ver portada"
-                        } else {
-                            "Mostrar letras"
-                        }
+                        contentDescription = lyricsToggleDescription
                     }
                 )
                 PillChip(
                     icon = painterResource(
                         id = if (uiState.isCurrentSongFavorite) R.drawable.ic_thumbup else R.drawable.ic_outline_thumbup
                     ),
-                    label = "Like",
+                    label = stringResource(R.string.player_chip_like),
                     isSelected = uiState.isCurrentSongFavorite,
                     onClick = onFavoriteClick,
                     contentColor = contentColor,
@@ -516,7 +516,7 @@ fun FullPlayer(
                 )
                 PillChip(
                     icon = painterResource(id = R.drawable.ic_haptic),
-                    label = "Music Haptics",
+                    label = stringResource(R.string.player_chip_haptics),
                     isSelected = uiState.isHapticsEnabled,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -528,7 +528,7 @@ fun FullPlayer(
                 )
                 PillChip(
                     icon = painterResource(id = R.drawable.ic_queue_music),
-                    label = "Cola",
+                    label = stringResource(R.string.player_chip_queue),
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         viewModel.setQueueExpanded(true)
@@ -539,17 +539,23 @@ fun FullPlayer(
                 )
                 PillChip(
                     icon = painterResource(id = R.drawable.ic_share),
-                    label = "Share",
+                    label = stringResource(R.string.player_chip_share),
                     onClick = {
                         val shareIntent = Intent().apply {
                             action = Intent.ACTION_SEND
                             putExtra(
                                 Intent.EXTRA_TEXT,
-                                "Listening to ${uiState.currentSong?.title} by ${uiState.currentSong?.artist} on SonicFlow"
+                                context.getString(
+                                    R.string.player_share_text,
+                                    uiState.currentSong?.title.orEmpty(),
+                                    uiState.currentSong?.artist.orEmpty()
+                                )
                             )
                             type = "text/plain"
                         }
-                        context.startActivity(Intent.createChooser(shareIntent, "Share Track"))
+                        context.startActivity(
+                            Intent.createChooser(shareIntent, context.getString(R.string.player_share_track))
+                        )
                     },
                     contentColor = contentColor,
                     accentColor = accentColorRole,
@@ -653,7 +659,11 @@ private fun PlayPauseButton(
             painter = painterResource(
                 id = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
             ),
-            contentDescription = if (isPlaying) "Pausar" else "Reproducir",
+            contentDescription = if (isPlaying) {
+                stringResource(R.string.player_pause)
+            } else {
+                stringResource(R.string.player_play)
+            },
             tint = contentColor,
             modifier = Modifier.size(buttonSize * 0.52f)
         )

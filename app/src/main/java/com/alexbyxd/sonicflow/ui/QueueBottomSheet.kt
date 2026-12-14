@@ -70,6 +70,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -186,14 +188,14 @@ fun QueueBottomSheetContent(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Up Next",
+                        text = stringResource(R.string.queue_up_next),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
                     Text(
-                        text = "${displayedSongs.size} tracks",
+                        text = pluralStringResource(R.plurals.queue_track_count, displayedSongs.size, displayedSongs.size),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold
@@ -227,7 +229,7 @@ fun QueueBottomSheetContent(
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                "Your queue is empty",
+                                stringResource(R.string.queue_empty_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -307,7 +309,7 @@ fun QueueBottomSheetContent(
                     ) {
                         Column {
                             Text(
-                                text = "Audio Queue",
+                                text = stringResource(R.string.queue_audio_queue),
                                 style = MaterialTheme.typography.headlineSmall.copy(
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = (-0.5).sp
@@ -315,7 +317,7 @@ fun QueueBottomSheetContent(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${displayedSongs.size} tracks loaded",
+                                text = pluralStringResource(R.plurals.queue_tracks_loaded, displayedSongs.size, displayedSongs.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold
@@ -325,14 +327,14 @@ fun QueueBottomSheetContent(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
                         Text(
-                            text = "VIEW SOURCE",
+                            text = stringResource(R.string.queue_view_source),
                             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
 
                         QueueSidebarItem(
-                            label = "Up Next",
+                            label = stringResource(R.string.queue_up_next),
                             isSelected = true,
                             icon = { 
                                 Icon(
@@ -365,7 +367,7 @@ fun QueueBottomSheetContent(
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
-                                    "Queue is empty",
+                                    stringResource(R.string.queue_empty_short),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -477,7 +479,7 @@ fun QueueListItem(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = "Playing",
+                            contentDescription = stringResource(R.string.queue_item_playing),
                             tint = Color.White,
                             modifier = Modifier.size(24.dp)
                         )
@@ -510,7 +512,7 @@ fun QueueListItem(
                     IconButton(onClick = { showMenu = true }) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "Options",
+                            contentDescription = stringResource(R.string.queue_item_options),
                             tint = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -520,14 +522,14 @@ fun QueueListItem(
                         onDismissRequest = { showMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Move Up") },
+                            text = { Text(stringResource(R.string.queue_move_up)) },
                             onClick = {
                                 showMenu = false
                                 onMoveUp()
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Move Down") },
+                            text = { Text(stringResource(R.string.queue_move_down)) },
                             onClick = {
                                 showMenu = false
                                 onMoveDown()
@@ -539,7 +541,7 @@ fun QueueListItem(
                     
                     Icon(
                         imageVector = Icons.Default.Menu,
-                        contentDescription = "Drag to reorder",
+                        contentDescription = stringResource(R.string.queue_drag_to_reorder),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier
                             .size(32.dp)

@@ -67,6 +67,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
@@ -116,6 +117,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -163,6 +165,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val context: Context = application.applicationContext
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    // ── Language ─────────────────────────────────────────────────────────────
+    private val _languageMode = MutableStateFlow(LanguageSettings.currentMode(context))
+    val languageMode: StateFlow<String> = _languageMode.asStateFlow()
+
+    fun setLanguageMode(mode: String) {
+        _languageMode.value = mode
+        LanguageSettings.setMode(context, mode)
+    }
 
     // ── Dark Mode ────────────────────────────────────────────────────────────
     private val _darkMode = MutableStateFlow(
@@ -446,12 +457,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 withContext(Dispatchers.Main) {
-                    onResult(true, "Backup exported successfully")
+                    onResult(true, context.getString(R.string.settings_backup_exported))
                 }
             } catch (e: Exception) {
                 android.util.Log.e("SettingsViewModel", "Failed to export backup", e)
                 withContext(Dispatchers.Main) {
-                    onResult(false, "Failed to export: ${e.localizedMessage}")
+                    onResult(
+                        false,
+                        context.getString(R.string.settings_backup_export_failed, e.localizedMessage.orEmpty())
+                    )
                 }
             }
         }
@@ -462,7 +476,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             try {
                 val jsonString = context.contentResolver.openInputStream(uri)?.use { inputStream ->
                     inputStream.bufferedReader().use { it.readText() }
-                } ?: throw Exception("Could not read backup file")
+                } ?: throw Exception(context.getString(R.string.settings_backup_read_error))
 
                 val gson = com.google.gson.Gson()
                 val backupObject = gson.fromJson(jsonString, com.google.gson.JsonObject::class.java)
@@ -543,22 +557,25 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 withContext(Dispatchers.Main) {
-                    onResult(true, "Backup imported successfully")
+                    onResult(true, context.getString(R.string.settings_backup_imported))
                 }
             } catch (e: Exception) {
                 android.util.Log.e("SettingsViewModel", "Failed to import backup", e)
                 withContext(Dispatchers.Main) {
-                    onResult(false, "Import failed: ${e.localizedMessage}")
+                    onResult(
+                        false,
+                        context.getString(R.string.settings_backup_import_failed, e.localizedMessage.orEmpty())
+                    )
                 }
             }
         }
     }
 
     // ── Cache ────────────────────────────────────────────────────────────────
-    private val _songCacheSize = MutableStateFlow("Calculating...")
+    private val _songCacheSize = MutableStateFlow(context.getString(R.string.settings_calculating))
     val songCacheSize: StateFlow<String> = _songCacheSize.asStateFlow()
 
-    private val _imageCacheSize = MutableStateFlow("Calculating...")
+    private val _imageCacheSize = MutableStateFlow(context.getString(R.string.settings_calculating))
     val imageCacheSize: StateFlow<String> = _imageCacheSize.asStateFlow()
 
     fun calculateCacheSize() {
@@ -687,6 +704,7 @@ fun SettingsScreenContent(
     playerSharedViewModel: PlayerSharedViewModel = androidx.lifecycle.viewmodel.compose.viewModel(LocalContext.current.findActivity() as androidx.activity.ComponentActivity)
 ) {
     val darkMode by viewModel.darkMode.collectAsStateWithLifecycle()
+    val languageMode by viewModel.languageMode.collectAsStateWithLifecycle()
     val isPlayerExpanded by playerSharedViewModel.isPlayerExpanded.collectAsStateWithLifecycle()
     val amoledBlack by viewModel.amoledBlack.collectAsStateWithLifecycle()
     val hideNavLabels by viewModel.hideNavLabels.collectAsStateWithLifecycle()
@@ -794,12 +812,16 @@ fun SettingsScreenContent(
                 imageCacheSize = imageCacheSize,
                 onClearSongCache = {
                     viewModel.clearSongCache {
-                        (context as? MainActivity)?.showSnackbar("Song cache cleared", 0)
+                        (context as? MainActivity)?.showSnackbar(
+                            context.getString(R.string.settings_song_cache_cleared), 0
+                        )
                     }
                 },
                 onClearImageCache = {
                     viewModel.clearImageCache {
-                        (context as? MainActivity)?.showSnackbar("Image cache cleared", 0)
+                        (context as? MainActivity)?.showSnackbar(
+                            context.getString(R.string.settings_image_cache_cleared), 0
+                        )
                     }
                 },
                 songCacheMaxSize = songCacheMaxSize,
@@ -837,6 +859,13 @@ fun SettingsScreenContent(
                 onHideNavLabelsChange = { viewModel.setHideNavLabels(it) },
                 dynamicNavStyle = dynamicNavStyle,
                 onDynamicNavStyleChange = { viewModel.setDynamicNavStyle(it) }
+            )
+        }
+        composable(SettingsRoute.Language.route) {
+            LanguageScreen(
+                navController = navController,
+                languageMode = languageMode,
+                onLanguageChange = { viewModel.setLanguageMode(it) }
             )
         }
         composable(SettingsRoute.Playback.route) {
@@ -917,7 +946,7 @@ private fun SettingsDetailTopBar(title: String, onBack: () -> Unit) {
         title = { Text(title) },
         navigationIcon = {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -932,6 +961,7 @@ sealed class SettingsRoute(val route: String) {
     object Main : SettingsRoute("main")
     object MusicManagement : SettingsRoute("music_management")
     object Appearance : SettingsRoute("appearance")
+    object Language : SettingsRoute("language")
     object Playback : SettingsRoute("playback")
     object Haptics : SettingsRoute("haptics")
     object About : SettingsRoute("about")
@@ -975,7 +1005,7 @@ private fun SettingsMainScreen(navController: androidx.navigation.NavController,
             .padding(bottom = 120.dp)
     ) {
         Text(
-            text = "Settings",
+            text = stringResource(R.string.tab_settings),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
@@ -987,64 +1017,72 @@ private fun SettingsMainScreen(navController: androidx.navigation.NavController,
             items = listOf(
                 {
                     SettingsCategoryItem(
-                        title = "Playback",
-                        subtitle = "Audio behavior, crossfade, audio focus",
+                        title = stringResource(R.string.settings_language_title),
+                        subtitle = stringResource(R.string.settings_language_subtitle),
+                        icon = Icons.Rounded.Language,
+                        onClick = { navController.navigate(SettingsRoute.Language.route) }
+                    )
+                },
+                {
+                    SettingsCategoryItem(
+                        title = stringResource(R.string.settings_header_playback),
+                        subtitle = stringResource(R.string.settings_playback_subtitle),
                         icon = Icons.Rounded.PlayCircle,
                         onClick = { navController.navigate(SettingsRoute.Playback.route) }
                     )
                 },
                 {
                     SettingsCategoryItem(
-                        title = "Effects",
-                        subtitle = "Equalizer, bass boost, reverb, 8D audio",
+                        title = stringResource(R.string.tab_effects),
+                        subtitle = stringResource(R.string.settings_effects_subtitle),
                         icon = Icons.Rounded.Equalizer,
                         onClick = onOpenEffects
                     )
                 },
                 {
                     SettingsCategoryItem(
-                        title = "Music Management",
-                        subtitle = "Manage folders, refresh library, storage",
+                        title = stringResource(R.string.settings_music_management_title),
+                        subtitle = stringResource(R.string.settings_music_management_subtitle),
                         icon = Icons.Rounded.LibraryMusic,
                         onClick = { navController.navigate(SettingsRoute.MusicManagement.route) }
                     )
                 },
                 {
                     SettingsCategoryItem(
-                        title = "Appearance",
-                        subtitle = "Themes, layout, visual styles",
+                        title = stringResource(R.string.settings_appearance_title),
+                        subtitle = stringResource(R.string.settings_appearance_subtitle),
                         icon = Icons.Rounded.Palette,
                         onClick = { navController.navigate(SettingsRoute.Appearance.route) }
                     )
                 },
                 {
                     SettingsCategoryItem(
-                        title = "Haptics",
-                        subtitle = "Vibration strength, haptic feedback",
+                        title = stringResource(R.string.settings_haptics_category_title),
+                        subtitle = stringResource(R.string.settings_haptics_subtitle),
                         icon = Icons.Rounded.Vibration,
                         onClick = { navController.navigate(SettingsRoute.Haptics.route) }
                     )
                 },
                 {
                     SettingsCategoryItem(
-                        title = "Backup & Restore",
-                        subtitle = "Export and import your library and settings",
+                        title = stringResource(R.string.settings_backup_restore_title),
+                        subtitle = stringResource(R.string.settings_backup_restore_subtitle),
                         icon = Icons.Rounded.SettingsBackupRestore,
                         onClick = { navController.navigate(SettingsRoute.BackupRestore.route) }
                     )
                 },
                 {
                     SettingsCategoryItem(
-                        title = "Feedback & Bug Reports",
-                        subtitle = "Report issues, request features, export logs",
+                        title = stringResource(R.string.settings_feedback_title),
+                        subtitle = stringResource(R.string.settings_feedback_subtitle),
                         icon = Icons.Rounded.BugReport,
                         onClick = { navController.navigate(SettingsRoute.Feedback.route) }
                     )
                 },
                 {
                     SettingsCategoryItem(
-                        title = "About",
-                        subtitle = "App version, credits, updates",
+                        title = stringResource(R.string.settings_header_about),
+                        subtitle = stringResource(R.string.settings_about_subtitle),
                         icon = Icons.Rounded.Info,
                         onClick = { navController.navigate(SettingsRoute.About.route) }
                     )
@@ -1118,7 +1156,11 @@ private fun MusicManagementScreen(
     onRemoveHiddenFolder: (String) -> Unit
 ) {
     Scaffold(
-        topBar = { SettingsDetailTopBar("Music Management") { navController.popBackStack() } }
+        topBar = {
+            SettingsDetailTopBar(stringResource(R.string.settings_music_management_title)) {
+                navController.popBackStack()
+            }
+        }
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -1140,7 +1182,7 @@ private fun MusicManagementScreen(
                 add { AddMorePathRow(onAddPathClick) }
             })
 
-            SettingsHeader("Audio Filtering")
+            SettingsHeader(stringResource(R.string.settings_audio_filtering))
             SettingsGroupCard(buildList {
                 add {
                     IgnoreShortAudioRow(ignoreShortAudio, onIgnoreShortAudioChange)
@@ -1152,7 +1194,7 @@ private fun MusicManagementScreen(
                 }
             })
 
-            SettingsHeader("Hidden Folders")
+            SettingsHeader(stringResource(R.string.settings_hidden_folders))
             SettingsGroupCard(buildList {
                 hiddenFolders.forEach { folder ->
                     add { HiddenFolderRow(folder, onRemoveHiddenFolder) }
@@ -1160,7 +1202,12 @@ private fun MusicManagementScreen(
                 if (hiddenFolders.isEmpty()) {
                     add {
                         ListItem(
-                            headlineContent = { Text("No folders blacklisted", style = MaterialTheme.typography.bodyLarge) },
+                            headlineContent = {
+                                Text(
+                                    stringResource(R.string.settings_no_hidden_folders),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         )
                     }
@@ -1170,12 +1217,12 @@ private fun MusicManagementScreen(
                 }
             })
 
-            SettingsHeader("Artwork")
+            SettingsHeader(stringResource(R.string.settings_artwork_header))
             SettingsGroupCard(listOf(
                 { OnlineArtworkRow(onlineArtwork, onOnlineArtworkChange) }
             ))
 
-            SettingsHeader("Listening History")
+            SettingsHeader(stringResource(R.string.settings_listening_history_header))
             SettingsGroupCard(listOf(
                 { PauseHistoryRow(pauseHistory, onPauseHistoryChange) }
             ))
@@ -1196,7 +1243,11 @@ private fun BackupRestoreScreen(
     onRestoreClick: () -> Unit
 ) {
     Scaffold(
-        topBar = { SettingsDetailTopBar("Backup & Restore") { navController.popBackStack() } }
+        topBar = {
+            SettingsDetailTopBar(stringResource(R.string.settings_backup_restore_title)) {
+                navController.popBackStack()
+            }
+        }
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -1206,15 +1257,22 @@ private fun BackupRestoreScreen(
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 120.dp)
         ) {
-            SettingsHeader("Backup & Restore")
+            SettingsHeader(stringResource(R.string.settings_backup_restore_title))
             SettingsGroupCard(buildList {
                 add {
                     ListItem(
                         onClick = onBackupClick,
                         content = {
                             Column {
-                                Text("Export Settings & Library", style = MaterialTheme.typography.bodyLarge)
-                                Text("Export playlists, favorites, and preferences to JSON", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    stringResource(R.string.settings_export_title),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Text(
+                                    stringResource(R.string.settings_export_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         },
                         leadingContent = {
@@ -1233,8 +1291,15 @@ private fun BackupRestoreScreen(
                         onClick = onRestoreClick,
                         content = {
                             Column {
-                                Text("Import Settings & Library", style = MaterialTheme.typography.bodyLarge)
-                                Text("Restore playlists, favorites, and preferences from JSON", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    stringResource(R.string.settings_import_title),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Text(
+                                    stringResource(R.string.settings_import_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         },
                         leadingContent = {
@@ -1260,11 +1325,11 @@ private fun IgnoreShortAudioRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
         content = {
             Column {
                 Text(
-                    text = "Ignore Short Audio (Voice Notes)",
+                    text = stringResource(R.string.settings_ignore_short_audio_title),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = "Hide voice notes and short recordings from library",
+                    text = stringResource(R.string.settings_ignore_short_audio_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1289,11 +1354,12 @@ private fun IgnoreShortAudioDurationRow(
         content = {
             Column {
                 Text(
-                    text = "Minimum Duration Threshold",
+                    text = stringResource(R.string.settings_min_duration_title),
                     style = MaterialTheme.typography.bodyLarge
                 )
+                val seconds = value.toInt()
                 Text(
-                    text = "Ignore tracks under ${value.toInt()} seconds",
+                    text = pluralStringResource(R.plurals.settings_min_duration_subtitle, seconds, seconds),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1343,7 +1409,7 @@ private fun HiddenFolderRow(path: String, onRemove: (String) -> Unit) {
         },
         trailingContent = {
             Text(
-                text = "Remove",
+                text = stringResource(R.string.common_remove),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.error,
@@ -1363,7 +1429,7 @@ private fun AddHiddenFolderRow(onClick: () -> Unit) {
         onClick = onClick,
         content = {
             Text(
-                text = "Add Hidden Folder",
+                text = stringResource(R.string.settings_add_hidden_folder),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -1387,11 +1453,11 @@ private fun OnlineArtworkRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
         content = {
             Column {
                 Text(
-                    text = "Online cover art",
+                    text = stringResource(R.string.settings_online_artwork_title),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = "Look up missing album covers by sending the song title and artist to Deezer and iTunes",
+                    text = stringResource(R.string.settings_online_artwork_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1414,11 +1480,11 @@ private fun PauseHistoryRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
         content = {
             Column {
                 Text(
-                    text = "Pause Listening History",
+                    text = stringResource(R.string.settings_pause_history_title),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = "Stop recording played songs in your listening history",
+                    text = stringResource(R.string.settings_pause_history_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1447,7 +1513,11 @@ private fun AppearanceScreen(
     onDynamicNavStyleChange: (Boolean) -> Unit
 ) {
     Scaffold(
-        topBar = { SettingsDetailTopBar("Appearance") { navController.popBackStack() } }
+        topBar = {
+            SettingsDetailTopBar(stringResource(R.string.settings_appearance_title)) {
+                navController.popBackStack()
+            }
+        }
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -1465,7 +1535,7 @@ private fun AppearanceScreen(
                 }
             })
 
-            SettingsHeader("Navigation Bar")
+            SettingsHeader(stringResource(R.string.settings_navbar_header))
             SettingsGroupCard(buildList {
                 add { HideNavLabelsRow(hideNavLabels, onHideNavLabelsChange) }
                 add { DynamicNavStyleRow(dynamicNavStyle, onDynamicNavStyleChange) }
@@ -1475,17 +1545,97 @@ private fun AppearanceScreen(
 }
 
 @Composable
+private fun LanguageScreen(
+    navController: androidx.navigation.NavController,
+    languageMode: String,
+    onLanguageChange: (String) -> Unit
+) {
+    Scaffold(
+        topBar = {
+            SettingsDetailTopBar(stringResource(R.string.settings_language_title)) {
+                navController.popBackStack()
+            }
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 120.dp)
+        ) {
+            SettingsHeader(stringResource(R.string.settings_language_title))
+            SettingsGroupCard(buildList {
+                add {
+                    LanguageOptionRow(
+                        title = stringResource(R.string.language_system_default),
+                        subtitle = stringResource(R.string.language_system_default_desc),
+                        selected = languageMode == LanguageSettings.MODE_SYSTEM,
+                        onClick = { onLanguageChange(LanguageSettings.MODE_SYSTEM) }
+                    )
+                }
+                add {
+                    LanguageOptionRow(
+                        title = stringResource(R.string.language_spanish),
+                        subtitle = null,
+                        selected = languageMode == LanguageSettings.MODE_SPANISH,
+                        onClick = { onLanguageChange(LanguageSettings.MODE_SPANISH) }
+                    )
+                }
+                add {
+                    LanguageOptionRow(
+                        title = stringResource(R.string.language_english),
+                        subtitle = null,
+                        selected = languageMode == LanguageSettings.MODE_ENGLISH,
+                        onClick = { onLanguageChange(LanguageSettings.MODE_ENGLISH) }
+                    )
+                }
+            })
+        }
+    }
+}
+
+@Composable
+private fun LanguageOptionRow(
+    title: String,
+    subtitle: String?,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    ListItem(
+        onClick = onClick,
+        content = {
+            Column {
+                Text(text = title, style = MaterialTheme.typography.bodyLarge)
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        trailingContent = {
+            RadioButton(selected = selected, onClick = onClick)
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    )
+}
+
+@Composable
 private fun DynamicNavStyleRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
     ListItem(
         onClick = { onToggle(!checked) },
         content = {
             Column {
                 Text(
-                    text = "Dynamic Navbar Style",
+                    text = stringResource(R.string.settings_dynamic_nav_title),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = "Compact height with bold, elevated icons",
+                    text = stringResource(R.string.settings_dynamic_nav_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1508,11 +1658,11 @@ private fun HideNavLabelsRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
         content = {
             Column {
                 Text(
-                    text = "Hide Navigation Labels",
+                    text = stringResource(R.string.settings_hide_nav_labels_title),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = "Remove text labels from the bottom navigation bar",
+                    text = stringResource(R.string.settings_hide_nav_labels_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1535,11 +1685,11 @@ private fun AmoledBlackRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
         content = {
             Column {
                 Text(
-                    text = "Pure AMOLED Black",
+                    text = stringResource(R.string.settings_amoled_title),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = "Pitch black background in dark mode to save battery",
+                    text = stringResource(R.string.settings_amoled_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1575,7 +1725,11 @@ private fun PlaybackScreen(
     onTargetLufsChange: (Float) -> Unit
 ) {
     Scaffold(
-        topBar = { SettingsDetailTopBar("Playback") { navController.popBackStack() } }
+        topBar = {
+            SettingsDetailTopBar(stringResource(R.string.settings_header_playback)) {
+                navController.popBackStack()
+            }
+        }
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -1585,22 +1739,22 @@ private fun PlaybackScreen(
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 120.dp)
         ) {
-            SettingsHeader("Crossfade")
+            SettingsHeader(stringResource(R.string.setting_crossfade))
             SettingsGroupCard(listOf(
                 { CrossfadeRow(crossfadeEnabled, onCrossfadeToggle, crossfadeDuration, onCrossfadeDurationChange) }
             ))
 
-            SettingsHeader("Audio Focus")
+            SettingsHeader(stringResource(R.string.settings_audio_focus_header))
             SettingsGroupCard(listOf(
                 { AudioFocusRow(audioFocus, onAudioFocusToggle) }
             ))
 
-            SettingsHeader("Volume Controls")
+            SettingsHeader(stringResource(R.string.settings_volume_header))
             SettingsGroupCard(listOf(
                 { VolumeNormalizationRow(volumeNormalizationEnabled, onVolumeNormalizationChange, targetLufs, onTargetLufsChange) }
             ))
 
-            SettingsHeader("Sleep Timer")
+            SettingsHeader(stringResource(R.string.setting_sleep_timer))
             SettingsGroupCard(listOf(
                 { SleepTimerSection(sleepTimerEndTime, sleepTimerMode, onStartSleepTimer, onCancelSleepTimer, onSetEndOfSong) }
             ))
@@ -1617,19 +1771,19 @@ private fun VolumeNormalizationRow(
     onTargetLufsChange: (Float) -> Unit
 ) {
     val options = listOf(
-        Pair("Quiet", -19f),
-        Pair("Normal", -14f),
-        Pair("Loud", -11f)
+        Pair(stringResource(R.string.settings_loudness_quiet), -19f),
+        Pair(stringResource(R.string.common_normal), -14f),
+        Pair(stringResource(R.string.settings_loudness_loud), -11f)
     )
 
     Column {
         ListItem(
             headlineContent = {
-                Text("Volume Normalization", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.settings_volume_norm_title), style = MaterialTheme.typography.bodyLarge)
             },
             supportingContent = {
                 Text(
-                    "Automatically adjust playback volume so all songs sound equally loud.",
+                    stringResource(R.string.settings_volume_norm_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1648,7 +1802,7 @@ private fun VolumeNormalizationRow(
                 headlineContent = {
                     Column {
                         Text(
-                            text = "Target Loudness",
+                            text = stringResource(R.string.settings_target_loudness),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1695,7 +1849,11 @@ private fun HapticsScreen(
     onHapticFavoriteChange: (Boolean) -> Unit
 ) {
     Scaffold(
-        topBar = { SettingsDetailTopBar("Haptics") { navController.popBackStack() } }
+        topBar = {
+            SettingsDetailTopBar(stringResource(R.string.settings_haptics_category_title)) {
+                navController.popBackStack()
+            }
+        }
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -1713,11 +1871,29 @@ private fun HapticsScreen(
                 add { VibrationStrengthRow(vibrationStrength, onVibrationStrengthChange, hasHaptics) }
             })
 
-            SettingsHeader("Granular Interactions")
+            SettingsHeader(stringResource(R.string.settings_haptics_granular_header))
             SettingsGroupCard(buildList {
-                add { HapticToggleRow("Haptics on Play/Pause", "Vibrate when playing or pausing audio", hapticPlayPause, onHapticPlayPauseChange, hasHaptics) }
-                add { HapticToggleRow("Haptics on Queue Reordering", "Vibrate when dragging items in the queue", hapticQueue, onHapticQueueChange, hasHaptics) }
-                add { HapticToggleRow("Haptics on Heart/Favorite", "Vibrate when liking a song", hapticFavorite, onHapticFavoriteChange, hasHaptics) }
+                add {
+                    HapticToggleRow(
+                        stringResource(R.string.settings_haptic_play_pause_title),
+                        stringResource(R.string.settings_haptic_play_pause_subtitle),
+                        hapticPlayPause, onHapticPlayPauseChange, hasHaptics
+                    )
+                }
+                add {
+                    HapticToggleRow(
+                        stringResource(R.string.settings_haptic_queue_title),
+                        stringResource(R.string.settings_haptic_queue_subtitle),
+                        hapticQueue, onHapticQueueChange, hasHaptics
+                    )
+                }
+                add {
+                    HapticToggleRow(
+                        stringResource(R.string.settings_haptic_favorite_title),
+                        stringResource(R.string.settings_haptic_favorite_subtitle),
+                        hapticFavorite, onHapticFavoriteChange, hasHaptics
+                    )
+                }
             })
         }
     }
@@ -1781,10 +1957,10 @@ private fun WhatsNewScreen(navController: androidx.navigation.NavController) {
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             androidx.compose.material3.LargeTopAppBar(
-                title = { Text("What's New") },
+                title = { Text(stringResource(R.string.whats_new_label)) },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -1802,7 +1978,7 @@ private fun WhatsNewScreen(navController: androidx.navigation.NavController) {
             }
         } else if (releases!!.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
-                Text("No releases found.", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.whats_new_no_releases), style = MaterialTheme.typography.bodyLarge)
             }
         } else {
             androidx.compose.foundation.lazy.LazyColumn(
@@ -1820,7 +1996,7 @@ private fun WhatsNewScreen(navController: androidx.navigation.NavController) {
                 groupedReleases.forEach { (majorVersion, majorReleases) ->
                     item(key = "header_$majorVersion") {
                         Text(
-                            text = "Version $majorVersion Series",
+                            text = stringResource(R.string.whats_new_version_series, majorVersion),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
@@ -1891,7 +2067,11 @@ private fun AboutScreen(
     onOpenUrl: (String) -> Unit
 ) {
     Scaffold(
-        topBar = { SettingsDetailTopBar("About") { navController.popBackStack() } }
+        topBar = {
+            SettingsDetailTopBar(stringResource(R.string.settings_header_about)) {
+                navController.popBackStack()
+            }
+        }
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -1960,7 +2140,7 @@ private fun AboutScreen(
                 ) {
                     Icon(Icons.Rounded.Update, null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Updates", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.about_updates_button), style = MaterialTheme.typography.labelLarge)
                 }
                 Button(
                     onClick = onWhatsNew,
@@ -1968,7 +2148,7 @@ private fun AboutScreen(
                 ) {
                     Icon(Icons.Rounded.Info, null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("What's New", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.whats_new_label), style = MaterialTheme.typography.labelLarge)
                 }
             }
             
@@ -2153,7 +2333,7 @@ private fun CrossfadeRow(
         supportingContent = {
             Column {
                 AnimatedContent(
-                    targetState = if (enabled) "${duration.toInt()}s" else "Off",
+                    targetState = if (enabled) "${duration.toInt()}s" else stringResource(R.string.common_off),
                     transitionSpec = {
                         fadeIn(spring(stiffness = Spring.StiffnessMedium)) togetherWith
                             fadeOut(spring(stiffness = Spring.StiffnessMedium))
@@ -2239,11 +2419,13 @@ private fun SleepTimerSection(
             supportingContent = {
                 val supportingText = when (mode) {
                     PlayerSharedViewModel.SleepTimerMode.OFF -> stringResource(R.string.setting_sleep_timer_off)
-                    PlayerSharedViewModel.SleepTimerMode.END_OF_SONG -> "Stop at end of current song"
-                    PlayerSharedViewModel.SleepTimerMode.END_OF_QUEUE -> "Stop at end of queue"
+                    PlayerSharedViewModel.SleepTimerMode.END_OF_SONG -> stringResource(R.string.settings_sleep_end_of_song)
+                    PlayerSharedViewModel.SleepTimerMode.END_OF_QUEUE -> stringResource(R.string.settings_sleep_end_of_queue)
                     PlayerSharedViewModel.SleepTimerMode.CUSTOM -> {
-                        if (remaining > 0) "${remaining / 60000} min remaining"
-                        else stringResource(R.string.setting_sleep_timer_off)
+                        if (remaining > 0) {
+                            val minutes = (remaining / 60000).toInt()
+                            pluralStringResource(R.plurals.settings_sleep_minutes_remaining, minutes, minutes)
+                        } else stringResource(R.string.setting_sleep_timer_off)
                     }
                 }
                 Text(
@@ -2338,7 +2520,7 @@ private fun LibraryPathRow(path: String, onRemove: ((String) -> Unit)?) {
         trailingContent = if (onRemove != null) {
             {
                 Text(
-                    text = "Remove",
+                    text = stringResource(R.string.common_remove),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.error,
@@ -2392,11 +2574,17 @@ private fun CacheSizeRow(
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("Max $title Size") },
+            title = { Text(stringResource(R.string.settings_cache_max_dialog_title, title)) },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     listOf(100, 500, 1024, 2048, 0).forEach { sizeOption ->
-                        val text = if (sizeOption == 0) "Unlimited" else if (sizeOption >= 1024) "${sizeOption / 1024} GB" else "$sizeOption MB"
+                        val text = if (sizeOption == 0) {
+                            stringResource(R.string.settings_unlimited)
+                        } else if (sizeOption >= 1024) {
+                            "${sizeOption / 1024} GB"
+                        } else {
+                            "$sizeOption MB"
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2421,7 +2609,7 @@ private fun CacheSizeRow(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDialog = false }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
     }
@@ -2460,9 +2648,15 @@ private fun CacheSizeRow(
                         )
                     }
                     
-                    val maxText = if (maxSize == 0) "Unlimited" else if (maxSize >= 1024) "${maxSize / 1024} GB" else "$maxSize MB"
+                    val maxText = if (maxSize == 0) {
+                        stringResource(R.string.settings_unlimited)
+                    } else if (maxSize >= 1024) {
+                        "${maxSize / 1024} GB"
+                    } else {
+                        "$maxSize MB"
+                    }
                     Text(
-                        text = "Max: $maxText",
+                        text = stringResource(R.string.settings_cache_max_label, maxText),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2485,7 +2679,7 @@ private fun CacheSizeRow(
             IconButton(onClick = onClear) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "Clear Cache",
+                    contentDescription = stringResource(R.string.setting_clear_cache),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -2521,7 +2715,7 @@ private fun SongCacheSizeRow(
     onClear: () -> Unit
 ) {
     CacheSizeRow(
-        title = "Song Cache",
+        title = stringResource(R.string.settings_song_cache_title),
         currentSize = cacheSize,
         maxSize = maxSize,
         onMaxSizeChange = onMaxSizeChange,
@@ -2537,7 +2731,7 @@ private fun ImageCacheSizeRow(
     onClear: () -> Unit
 ) {
     CacheSizeRow(
-        title = "Image Cache",
+        title = stringResource(R.string.settings_image_cache_title),
         currentSize = cacheSize,
         maxSize = maxSize,
         onMaxSizeChange = onMaxSizeChange,
@@ -2566,7 +2760,7 @@ private fun CreditsCard(onOpenUrl: (String) -> Unit) {
             ) {
                 coil.compose.AsyncImage(
                     model = "https://github.com/Alexbyxd.png",
-                    contentDescription = "SonicFlow",
+                    contentDescription = stringResource(R.string.app_name),
                     modifier = Modifier
                         .size(80.dp)
                         .clip(CircleShape),
@@ -2574,21 +2768,21 @@ private fun CreditsCard(onOpenUrl: (String) -> Unit) {
                 )
                 
                 Text(
-                    text = "SonicFlow",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 16.dp)
                 )
                 Text(
-                    text = "Open source music player",
+                    text = stringResource(R.string.about_tagline),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 
                 Text(
-                    text = "Based on SpatialFlow by Shubham Karande",
+                    text = stringResource(R.string.about_credits_based_on),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -2663,7 +2857,7 @@ private fun AppLogoSection(isLandscape: Boolean) {
             letterSpacing = 0.sp
         )
         Text(
-            text = "© 2025 Shubham Karande",
+            text = stringResource(R.string.about_copyright),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp)
@@ -2676,17 +2870,21 @@ private fun AppLogoSection(isLandscape: Boolean) {
 @Composable
 private fun FeedbackScreen(navController: androidx.navigation.NavController) {
     val context = LocalContext.current
-    val debugInfo = remember {
-        """
-        Device: ${Build.MANUFACTURER} ${Build.MODEL}
-        Android: ${Build.VERSION.RELEASE}
-        SDK: ${Build.VERSION.SDK_INT}
-        App Version: ${BuildConfig.VERSION_NAME}
-        """.trimIndent()
-    }
+    val debugInfo = context.getString(
+        R.string.feedback_debug_info,
+        Build.MANUFACTURER,
+        Build.MODEL,
+        Build.VERSION.RELEASE,
+        Build.VERSION.SDK_INT,
+        BuildConfig.VERSION_NAME
+    )
 
     Scaffold(
-        topBar = { SettingsDetailTopBar("Feedback & Bug Reports") { navController.popBackStack() } }
+        topBar = {
+            SettingsDetailTopBar(stringResource(R.string.settings_feedback_title)) {
+                navController.popBackStack()
+            }
+        }
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -2696,18 +2894,31 @@ private fun FeedbackScreen(navController: androidx.navigation.NavController) {
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 120.dp)
         ) {
-            SettingsHeader("Report & Request")
+            SettingsHeader(stringResource(R.string.feedback_header_report))
             SettingsGroupCard(
                 items = listOf(
                     {
                         ListItem(
-                            headlineContent = { Text("Report a Bug", style = MaterialTheme.typography.bodyLarge) },
-                            supportingContent = { Text("Open GitHub with pre-filled device information", style = MaterialTheme.typography.bodyMedium) },
+                            headlineContent = {
+                                Text(
+                                    stringResource(R.string.feedback_report_bug),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    stringResource(R.string.feedback_report_bug_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            },
                             leadingContent = { Icon(Icons.Rounded.BugReport, null, tint = MaterialTheme.colorScheme.error) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable {
-                                val title = URLEncoder.encode("[Bug] ", "UTF-8")
-                                val body = URLEncoder.encode("## Description\n\n\n## Device Information\n$debugInfo\n\n## Steps to Reproduce\n1.\n2.\n3.\n", "UTF-8")
+                                val title = URLEncoder.encode(context.getString(R.string.feedback_bug_title), "UTF-8")
+                                val body = URLEncoder.encode(
+                                    context.getString(R.string.feedback_bug_body, debugInfo),
+                                    "UTF-8"
+                                )
                                 val url = "https://github.com/Alexbyxd/SonicFlow/issues/new?title=$title&body=$body"
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                             }
@@ -2715,13 +2926,26 @@ private fun FeedbackScreen(navController: androidx.navigation.NavController) {
                     },
                     {
                         ListItem(
-                            headlineContent = { Text("Request Feature", style = MaterialTheme.typography.bodyLarge) },
-                            supportingContent = { Text("Suggest a new feature for SonicFlow", style = MaterialTheme.typography.bodyMedium) },
+                            headlineContent = {
+                                Text(
+                                    stringResource(R.string.feedback_request_feature),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    stringResource(R.string.feedback_request_feature_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            },
                             leadingContent = { Icon(Icons.Rounded.OpenInNew, null, tint = MaterialTheme.colorScheme.primary) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable {
-                                val title = URLEncoder.encode("[Feature] ", "UTF-8")
-                                val body = URLEncoder.encode("## Feature Description\n\n\n## Why is this needed?\n\n", "UTF-8")
+                                val title = URLEncoder.encode(context.getString(R.string.feedback_feature_title), "UTF-8")
+                                val body = URLEncoder.encode(
+                                    context.getString(R.string.feedback_feature_body),
+                                    "UTF-8"
+                                )
                                 val url = "https://github.com/Alexbyxd/SonicFlow/issues/new?title=$title&body=$body"
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                             }
@@ -2730,26 +2954,49 @@ private fun FeedbackScreen(navController: androidx.navigation.NavController) {
                 )
             )
 
-            SettingsHeader("Debug Information")
+            SettingsHeader(stringResource(R.string.feedback_header_debug))
             SettingsGroupCard(
                 items = listOf(
                     {
                         ListItem(
-                            headlineContent = { Text("Copy Debug Information", style = MaterialTheme.typography.bodyLarge) },
-                            supportingContent = { Text("Copy device & app version to clipboard", style = MaterialTheme.typography.bodyMedium) },
+                            headlineContent = {
+                                Text(
+                                    stringResource(R.string.feedback_copy_debug),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    stringResource(R.string.feedback_copy_debug_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            },
                             leadingContent = { Icon(Icons.Rounded.ContentCopy, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable {
                                 val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText("Debug Info", debugInfo)
+                                val clip = ClipData.newPlainText(
+                                    context.getString(R.string.feedback_header_debug),
+                                    debugInfo
+                                )
                                 clipboardManager.setPrimaryClip(clip)
                             }
                         )
                     },
                     {
                         ListItem(
-                            headlineContent = { Text("Export Logs", style = MaterialTheme.typography.bodyLarge) },
-                            supportingContent = { Text("Share raw debug logs to attach to an issue", style = MaterialTheme.typography.bodyMedium) },
+                            headlineContent = {
+                                Text(
+                                    stringResource(R.string.feedback_export_logs),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    stringResource(R.string.feedback_export_logs_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            },
                             leadingContent = { Icon(Icons.Rounded.Description, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable {
@@ -2758,7 +3005,12 @@ private fun FeedbackScreen(navController: androidx.navigation.NavController) {
                                     putExtra(Intent.EXTRA_TEXT, debugInfo)
                                     type = "text/plain"
                                 }
-                                context.startActivity(Intent.createChooser(sendIntent, "Export Logs"))
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        sendIntent,
+                                        context.getString(R.string.feedback_export_logs)
+                                    )
+                                )
                             }
                         )
                     }

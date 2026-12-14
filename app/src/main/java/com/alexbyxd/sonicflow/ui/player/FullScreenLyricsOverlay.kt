@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -121,14 +122,14 @@ internal fun FullScreenLyricsOverlay(
 
             lyricsError != null -> {
                 LyricsErrorState(
-                    message = lyricsError.message ?: "Lyrics not found",
+                    message = lyricsError.message ?: stringResource(R.string.lyrics_not_found),
                     onRetry = onRetryLyrics
                 )
             }
 
             else -> {
                 LyricsErrorState(
-                    message = "Lyrics are not loaded yet",
+                    message = stringResource(R.string.lyrics_not_loaded),
                     onRetry = onFetchLyrics
                 )
             }
@@ -210,7 +211,7 @@ private fun ProvidersSelector(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            text = "FUENTES DE LETRAS",
+            text = stringResource(R.string.lyrics_sources_title),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = onSurfaceVariant,
@@ -237,16 +238,16 @@ private fun ProvidersSelector(
                     )
 
                 val displayName = when (provider) {
-                    "EmbeddedID3" -> "Embedded ID3"
+                    "EmbeddedID3" -> stringResource(R.string.lyrics_provider_embedded)
                     else -> provider
                 }
 
                 val supportingText = when {
-                    result == null -> "Buscando…"
-                    !result.hasLyrics() -> "Sin letras"
-                    result.isWordByWord -> "Karaoke (palabra por palabra)"
-                    result.isSynced -> "Sincronizada (LRC)"
-                    else -> "Texto plano"
+                    result == null -> stringResource(R.string.lyrics_provider_searching)
+                    !result.hasLyrics() -> stringResource(R.string.lyrics_provider_no_lyrics)
+                    result.isWordByWord -> stringResource(R.string.lyrics_provider_karaoke)
+                    result.isSynced -> stringResource(R.string.lyrics_provider_synced)
+                    else -> stringResource(R.string.lyrics_provider_plain)
                 }
 
                 val shape = getSegmentedShape(index = index, count = visibleProviders.size)
@@ -273,7 +274,7 @@ private fun ProvidersSelector(
                         if (isSelected) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_check),
-                                contentDescription = "Seleccionado",
+                                contentDescription = stringResource(R.string.lyrics_provider_selected),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -331,7 +332,7 @@ private fun ProvidersSelector(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Buscar de nuevo",
+                    text = stringResource(R.string.lyrics_provider_search_again),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = onPrimary

@@ -37,10 +37,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.db.HistoryEventEntity
 import com.alexbyxd.sonicflow.data.db.MusicDatabase
 import com.alexbyxd.sonicflow.model.SongItem
@@ -111,7 +113,7 @@ fun HomeScreen(
             ) {
                 item {
                     Text(
-                        text = "Home",
+                        text = stringResource(R.string.tab_home),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -131,7 +133,7 @@ fun HomeScreen(
                 }
 
                 if (recentSongs.isNotEmpty()) {
-                    item { HomeSectionHeader("Recently played", Icons.Rounded.History) }
+                    item { HomeSectionHeader(stringResource(R.string.home_recently_played), Icons.Rounded.History) }
                     itemsIndexed(recentSongs, key = { _, song -> "recent_${song.id}" }) { index, song ->
                         SongListItem(
                             song = song,
@@ -147,7 +149,7 @@ fun HomeScreen(
                 }
 
                 if (favoriteSongs.isNotEmpty()) {
-                    item { HomeSectionHeader("Favourites", Icons.Rounded.Favorite) }
+                    item { HomeSectionHeader(stringResource(R.string.home_favourites), Icons.Rounded.Favorite) }
                     itemsIndexed(favoriteSongs, key = { _, song -> "fav_${song.id}" }) { index, song ->
                         SongListItem(
                             song = song,
@@ -223,7 +225,9 @@ private fun HomeEmptyState(hasMusic: Boolean, onOpenLibrary: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = if (hasMusic) "Nothing played yet" else "No music on this device yet",
+                text = stringResource(
+                    if (hasMusic) R.string.home_empty_title_played else R.string.home_empty_title_no_music
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -231,11 +235,9 @@ private fun HomeEmptyState(hasMusic: Boolean, onOpenLibrary: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = if (hasMusic) {
-                    "Play a song, or tap the heart on a track, and it will show up here."
-                } else {
-                    "Open the Library tab to scan this device for local audio files."
-                },
+                text = stringResource(
+                    if (hasMusic) R.string.home_empty_body_played else R.string.home_empty_body_no_music
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -248,7 +250,7 @@ private fun HomeEmptyState(hasMusic: Boolean, onOpenLibrary: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
-                Text("Open Library")
+                Text(stringResource(R.string.home_open_library))
             }
         }
     }

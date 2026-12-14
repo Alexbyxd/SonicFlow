@@ -28,10 +28,12 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
 import com.alexbyxd.sonicflow.model.SongItem
 
@@ -321,7 +323,7 @@ internal fun LyricsMetadataFooter(
         // Lyrics provider
         if (!selectedProvider.isNullOrBlank()) {
             Text(
-                text = "Lyrics by $selectedProvider",
+                text = stringResource(R.string.lyrics_by_provider, selectedProvider),
                 style = metaStyle,
                 maxLines = 1
             )

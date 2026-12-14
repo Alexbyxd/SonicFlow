@@ -82,6 +82,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -1372,7 +1373,7 @@ private fun MiniPlayerContentInternal(
             IconButton(onClick = { viewModel.playPreviousSong() }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_skip_previous),
-                    contentDescription = "Previous",
+                    contentDescription = stringResource(R.string.player_previous),
                     tint = contentColor,
                     modifier = Modifier.size(24.dp)
                 )
@@ -1388,7 +1389,7 @@ private fun MiniPlayerContentInternal(
             ) {
                 Icon(
                     painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                    contentDescription = "Play/Pause",
+                    contentDescription = stringResource(R.string.player_play_pause),
                     tint = contentColor,
                     modifier = Modifier.size(20.dp)
                 )
@@ -1397,7 +1398,7 @@ private fun MiniPlayerContentInternal(
             IconButton(onClick = { viewModel.playNextSong() }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_skip_next),
-                    contentDescription = "Next",
+                    contentDescription = stringResource(R.string.player_next),
                     tint = contentColor,
                     modifier = Modifier.size(24.dp)
                 )

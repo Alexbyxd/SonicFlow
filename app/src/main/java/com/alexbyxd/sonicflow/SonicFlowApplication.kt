@@ -11,6 +11,7 @@ import coil.memory.MemoryCache
 import coil.request.CachePolicy
 import com.bumptech.glide.Glide
 import com.bumptech.glide.GlideBuilder
+import com.alexbyxd.sonicflow.ui.LanguageSettings
 import com.alexbyxd.sonicflow.util.CacheManager
 import dagger.hilt.android.HiltAndroidApp
 
@@ -52,6 +53,10 @@ class SonicFlowApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         instance = this
+
+        // Per-app language (S6): Latin American Spanish on a fresh install,
+        // then whatever the user picked in Settings / system per-app settings.
+        LanguageSettings.initialize(this)
 
         // Warm up native FFmpeg binaries in background thread so playback can bind instantly later
         Thread {

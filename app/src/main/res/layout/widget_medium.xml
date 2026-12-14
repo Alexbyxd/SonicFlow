@@ -51,7 +51,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Song Title"
+                android:text="@string/widget_placeholder_title"
                 android:textColor="@color/white"
                 android:textSize="19sp"
                 android:textStyle="bold"
@@ -64,7 +64,7 @@
                 android:alpha="0.8"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Artist Name"
+                android:text="@string/widget_placeholder_artist"
                 android:textColor="@color/white"
                 android:textSize="15sp"
                 android:gravity="center" />
@@ -175,7 +175,7 @@
         android:layout_marginStart="12dp"
         android:src="@drawable/ic_launcher_foreground"
         android:alpha="0.9"
-        android:contentDescription="SonicFlow Logo" />
+        android:contentDescription="@string/widget_logo_cd" />
 
     <!-- Lyrics Toggle Top Right - Moved to TOP Z-order to prevent clicks being intercepted -->
     <ImageButton

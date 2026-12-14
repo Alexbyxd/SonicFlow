@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.lyrics.LyricLine
 import com.alexbyxd.sonicflow.data.lyrics.LyricWord
 import com.alexbyxd.sonicflow.data.lyrics.ParsedLyrics
@@ -367,7 +369,7 @@ internal fun StaticLyricsCompose(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Sin sincronizar · scroll manual",
+                text = stringResource(R.string.lyrics_status_static),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = contentSecondary,
                 modifier = Modifier
@@ -416,7 +418,7 @@ internal fun LyricsErrorState(
             textAlign = TextAlign.Center
         )
         Button(onClick = onRetry) {
-            Text("Retry", color = MaterialTheme.colorScheme.onPrimary)
+            Text(stringResource(R.string.lyrics_retry), color = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }

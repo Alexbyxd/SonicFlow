@@ -214,8 +214,8 @@ public class SonicFlowWidgetProvider extends AppWidgetProvider {
                 }
             } else {
                 if (layoutId == R.layout.widget_medium || layoutId == R.layout.widget_large) {
-                    views.setTextViewText(R.id.widget_song_title, "SonicFlow");
-                    views.setTextViewText(R.id.widget_artist_name, "Select a song");
+                    views.setTextViewText(R.id.widget_song_title, context.getString(R.string.app_name));
+                    views.setTextViewText(R.id.widget_artist_name, context.getString(R.string.widget_select_song));
                     applyProgress(views, 0, 0);
                 }
                 setupPendingIntents(context, views, false, layoutId, providerClass);
