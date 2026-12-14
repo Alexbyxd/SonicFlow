@@ -43,3 +43,39 @@ L3 — Decisiones del humano (cuestionario): letras visibles por defecto; sin si
 L4 — Mockups: `design/player-lyrics/` con tres direcciones (A karaoke a pantalla completa, B panel de letras, C editoriales) y `design.json`. A quedó elegida y marcada como `Chosen` en el canvas.
 
 L5 — Contexto técnico heredado: `data/lyrics` ya tiene proveedores (LRCLIB, SyncLRC, Paxsenix, embebidas) y `LrcParser`; el reproductor es `ui/player/FullPlayer.kt`, con `Spacer`s de altura fija y sin scroll (causa del S8). El tema de portada vive en `ui/color` (`ArtworkPaletteStore`, `AlbumColorMapper`).
+
+L6 — T1 (commit `9f0ad24`): `ParsedLyrics` con `isSynced`, `isWordByWord`, `isUntimed` e `isEmpty`; `LyricLine`
+gana `endTimeMs` (con default, compatible) y `LyricWord` expone su fin. LRC y texto plano pasan a un camino
+Kotlin puro testeable en JVM; TTML/SRT siguen por `LrcUtils` para Paxsenix. 7 tests.
+
+L7 — T2/T3 (commit `f977671`): reproductor con columna ponderada; la letra (o la portada en modo portada) toma
+el alto restante y metadatos, progreso, controles y chips quedan fijos. Bajo 640dp compacta más, así que la
+ventana de 528x571dp que se cortaba ahora entra sin scroll. Letras visibles por defecto con chip "Letras" que
+alterna a modo portada; portada atenuada de fondo reusando `ArtworkPager`; línea activa grande, relleno por
+palabra cuando hay tiempos por palabra, auto-scroll suave; sin sincronizar: lista estática con el aviso
+"Sin sincronizar · scroll manual"; `endTimeMs == Long.MAX_VALUE` se trata como abierto; con escala de
+animación 0 no hay relleno ni auto-scroll. El run en el emulador encontró un crash por overshoot de un spring
+en la esquina redondeada: arreglado clampeando el radio.
+
+L8 — T4 (commit `aa1afcc`): 336 entradas nuevas (327 strings + 9 plurales), 356 por idioma. `values/` inglés,
+`values-b+es+419/` español latinoamericano. Instalación nueva fija `es-419` una vez y lo persiste; Ajustes
+tiene Idioma con sistema / Español (Latinoamérica) / English. En API 33+ se llama
+`LocaleManager.setApplicationLocales` con `android:localeConfig` (probado: `cmd locale get-app-locales` da
+`[es-419]`); abajo de 33, `AppCompatDelegate` con `autoStoreLocales`. `minSdk 25` intacto.
+
+L9 — T5 (commit `5e6774c`): cliente LibreTranslate tras un seam HTTP, gate `/detect` para no gastar un request
+traduciendo al mismo idioma, caché acotada con hits y "ya está en tu idioma", mapper que conserva tiempos de
+línea e interludios y descarta tiempos por palabra (la UI avisa "solo por línea"), chip con estados de
+traduciendo/éxito/volver al original/fallo, endpoint y borrado de caché en Ajustes, y las tres cadenas que
+quedaban en inglés. 21 tests.
+
+L10 — T5b (commit `57d12fd`): los hosts públicos de LibreTranslate no sirven (`argosopentech` no resuelve,
+`libretranslate.com` 400, `.de` 405). Se agrega `LyricsTranslationSource` y una fuente MyMemory sin clave:
+chunks de ≤480 caracteres (la API rechaza >500), ≤8 requests por canción, autodetect en el primer chunk y
+reuso del idioma detectado, fallos tipados, y el rechazo "two distinct languages" de la API mapeado a
+"ya está en tu idioma". El provider prueba fuentes en orden como el de portadas; LibreTranslate queda como
+fallback configurable. Verificado en Waydroid: una letra en alemán pasó a español real ("Los pájaros cantan
+por todas partes") con el aviso "Traducida · solo por línea".
+
+L11 — Suite final: **96 tests, 0 fallos**. `assess` sobre `273b69c..HEAD` (58 archivos, 7.242 líneas): riesgo
+medium, `reviewDue: false` (`under_budget`), sin verificador independiente.
