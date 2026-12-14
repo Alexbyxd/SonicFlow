@@ -136,3 +136,12 @@ S15 — La portada se ve **desenfocada detrás de la letra**; hoy no se ve.
 S16 — Rendimiento del catálogo: la lista de canciones no puede laguear con muchas canciones con portada.
 
 S17 — El cambio de paleta por portada se aplica de forma fluida en toda la app sin requerir un toque para refrescar.
+
+L17 — Dos puntos nuevos del humano, con capturas de Spotify como referencia:
+
+S18 — Las letras distinguen tres estados: **ya cantada** (más apagada), **activa** (blanco brillante, la más fuerte), y
+**próxima** (intermedia). Debe verse de un vistazo qué pasó y qué viene, como en la referencia.
+
+S19 — El catálogo (lista de todas las canciones) debe scrollear fluido: hoy el scroll rápido se traba y las portadas
+tardan. Causa identificada: cada fila resuelve su arte con `SongArtwork.resolve`, que hace `MediaMetadataRetriever` +
+`openAssetFileDescriptor` de MediaStore por ítem en cada recomposición, o sea I/O de disco dentro del scroll.
