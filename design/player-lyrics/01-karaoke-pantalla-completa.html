@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es-419">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SonicFlow · Player karaoke a pantalla completa</title>
+<style>
+  :root{
+    --accent:#E03828;          /* color que hoy sale de la portada */
+    --accent-soft:color-mix(in srgb, var(--accent) 70%, white);
+    --bg:#1A1312;
+    --surface:#241817;
+    --on:#F5E9E7;
+    --on-dim:#C7AFA9;
+    --focus:#8CD9FF;
+    --radius:28px;
+    --motion:420ms;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    display:grid;place-items:center;min-height:100vh;
+    background:#0C0A0A;color:var(--on);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  }
+  .phone{
+    position:relative;width:390px;height:844px;border-radius:var(--radius);
+    overflow:hidden;background:var(--bg);isolation:isolate;
+    box-shadow:0 30px 80px rgba(0,0,0,.6);
+  }
+  /* portada desenfocada de fondo */
+  .backdrop{
+    position:absolute;inset:-40px;z-index:-1;
+    background:
+      radial-gradient(120% 80% at 30% 20%, var(--accent) 0%, transparent 60%),
+      radial-gradient(90% 70% at 80% 70%, #2B1F6B 0%, transparent 65%),
+      linear-gradient(160deg,#F0B429 0%, transparent 45%);
+    filter:blur(38px) saturate(1.15);
+    transform:scale(1.1);
+  }
+  .scrim{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(12,10,10,.45) 0%,rgba(12,10,10,.72) 45%,rgba(12,10,10,.92) 100%)}
+
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 0}
+  .icon-btn{
+    width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;
+    background:rgba(255,255,255,.10);color:var(--on);cursor:pointer;
+  }
+  .icon-btn:hover{background:rgba(255,255,255,.18)}
+  .icon-btn:focus-visible,button:focus-visible,.chip:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+  .context{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--on-dim)}
+
+  .stage{position:absolute;inset:78px 0 268px;display:grid;grid-template-rows:1fr auto 1fr;align-items:center;padding:0 26px;text-align:center}
+  .line{font-size:20px;line-height:1.35;color:var(--on-dim);margin:0;transition:color var(--motion),transform var(--motion),opacity var(--motion);opacity:.55}
+  .line.past{opacity:.4}
+  .line.active{
+    font-size:30px;font-weight:700;color:var(--on);opacity:1;letter-spacing:-.01em;
+    text-wrap:balance;
+  }
+  /* karaoke palabra por palabra: relleno del acento */
+  .line.active .w{position:relative;color:var(--on)}
+  .line.active .w::after{
+    content:attr(data-w);position:absolute;inset:0;color:var(--accent-soft);
+    clip-path:inset(0 100% 0 0);animation:fill var(--motion) linear forwards;
+  }
+  .line.active.playing .w::after{animation-duration:1.15s}
+  @keyframes fill{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+  .line.active.paused .w::after{animation-play-state:paused}
+
+  .meta{text-align:center;padding:0 24px}
+  .song{font-size:17px;font-weight:600;margin:0}
+  .artist{font-size:13px;color:var(--on-dim);margin:3px 0 0}
+
+  .progress{display:flex;align-items:center;gap:10px;padding:14px 24px 0;font-variant-numeric:tabular-nums;font-size:11px;color:var(--on-dim)}
+  .track{position:relative;flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.18)}
+  .track .fill{position:absolute;inset:0 62% 0 0;border-radius:99px;background:var(--accent)}
+  .track .knob{position:absolute;left:38%;top:50%;width:10px;height:10px;border-radius:50%;background:var(--on);transform:translate(-50%,-50%)}
+
+  .controls{display:flex;align-items:center;justify-content:space-between;padding:18px 30px 0}
+  .play{width:64px;height:64px;border-radius:50%;background:var(--on);color:#1A1312;border:0;display:grid;place-items:center;cursor:pointer}
+  .play:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+  .controls .icon-btn{background:transparent;color:var(--on)}
+  .controls .icon-btn:hover{background:rgba(255,255,255,.10)}
+
+  .chips{display:flex;gap:10px;justify-content:center;padding:20px 20px 26px;flex-wrap:wrap}
+  .chip{
+    display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 16px;border-radius:99px;
+    border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);
+    color:var(--on);font:inherit;font-size:13px;cursor:pointer;
+  }
+  .chip[aria-pressed="true"]{border-color:transparent;background:var(--accent);color:#fff}
+  .chip .dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.85}
+  .chip .sub{font-size:11px;color:var(--on-dim)}
+  .chip[aria-pressed="true"] .sub{color:rgba(255,255,255,.85)}
+
+  /* modo portada: letras ocultas, arte grande */
+  .cover{position:absolute;inset:78px 26px 300px;border-radius:24px;display:none;place-items:center;
+    background:linear-gradient(150deg,#F0B429 0%,var(--accent) 52%,#2B1F6B 100%);
+    box-shadow:0 24px 60px rgba(0,0,0,.5);transition:opacity var(--motion)}
+  .cover::after{content:"";width:34%;aspect-ratio:1;border-radius:6px;background:rgba(12,10,10,.55)}
+  .phone[data-mode="cover"] .stage{display:none}
+  .phone[data-mode="cover"] .cover{display:grid}
+  .hint{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-size:10px;color:#6B5C58;letter-spacing:.06em}
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none!important;transition:none!important}
+    .line.active .w::after{clip-path:inset(0 0 0 0)}
+  }
+</style>
+</head>
+<body>
+<main class="phone" data-mode="lyrics" id="phone">
+  <div class="backdrop"></div><div class="scrim"></div>
+
+  <header>
+    <button class="icon-btn" aria-label="Cerrar el reproductor">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <p class="context">Reproduciendo</p>
+    <button class="icon-btn" aria-label="Más opciones">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+    </button>
+  </header>
+
+  <div class="cover" aria-hidden="true"></div>
+
+  <section class="stage" aria-label="Letra sincronizada">
+    <p class="line past">I keep the window open</p>
+    <p class="line active playing" aria-live="polite">
+      <span class="w" data-w="Midnight">Midnight</span>
+      <span class="w" data-w="static">static</span>
+      <span class="w" data-w="on">on</span>
+      <span class="w" data-w="the">the</span>
+      <span class="w" data-w="radio">radio</span>
+    </p>
+    <p class="line">and the city hums along</p>
+  </section>
+
+  <p class="meta"><span class="song">Paper Harbour</span><br><span class="artist">Neon Tide</span></p>
+
+  <div class="progress" role="group" aria-label="Progreso">
+    <span>1:12</span>
+    <div class="track" role="progressbar" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100" aria-label="Avance de la canción">
+      <div class="fill"></div><div class="knob"></div>
+    </div>
+    <span>-2:04</span>
+  </div>
+
+  <div class="controls">
+    <button class="icon-btn" aria-label="Aleatorio">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+    </button>
+    <button class="icon-btn" aria-label="Anterior">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14l-11-7z"/></svg>
+    </button>
+    <button class="play" id="play" aria-label="Pausar" aria-pressed="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="4" height="14" rx="1"/><rect x="13" y="5" width="4" height="14" rx="1"/></svg>
+    </button>
+    <button class="icon-btn" aria-label="Siguiente">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+    </button>
+    <button class="icon-btn" aria-label="Repetir">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+    </button>
+  </div>
+
+  <div class="chips">
+    <button class="chip" id="toggle" aria-pressed="true" aria-controls="phone">
+      <span class="dot"></span> Letras <span class="sub">sincronizadas</span>
+    </button>
+    <button class="chip" id="translate" aria-pressed="false">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8h9M9 5v3c0 5-4 8-4 8"/><path d="M13 12c1 4 5 7 5 7"/><path d="M9 12c1 4 5 7 5 7"/><path d="M20 5l-5 13-5-13"/></svg>
+      <span id="translateLabel">Traducir al español</span>
+    </button>
+  </div>
+  <p class="hint">Dirección A · letras a pantalla completa sobre la portada</p>
+</main>
+
+<script>
+  const phone = document.getElementById('phone');
+  const toggle = document.getElementById('toggle');
+  const play = document.getElementById('play');
+  const translate = document.getElementById('translate');
+  const label = document.getElementById('translateLabel');
+  const active = document.querySelector('.line.active');
+
+  toggle.addEventListener('click', () => {
+    const showingLyrics = phone.dataset.mode === 'lyrics';
+    phone.dataset.mode = showingLyrics ? 'cover' : 'lyrics';
+    toggle.setAttribute('aria-pressed', String(!showingLyrics));
+  });
+
+  play.addEventListener('click', () => {
+    const paused = active.classList.toggle('paused');
+    active.classList.toggle('playing', !paused);
+    play.setAttribute('aria-pressed', String(!paused));
+    play.setAttribute('aria-label', paused ? 'Reproducir' : 'Pausar');
+  });
+
+  translate.addEventListener('click', () => {
+    const on = translate.getAttribute('aria-pressed') === 'true';
+    translate.setAttribute('aria-pressed', String(!on));
+    label.textContent = on ? 'Traducir al español' : 'Viendo traducción · Original';
+    active.innerHTML = on
+      ? '<span class="w" data-w="Midnight">Midnight</span> <span class="w" data-w="static">static</span> <span class="w" data-w="on">on</span> <span class="w" data-w="the">the</span> <span class="w" data-w="radio">radio</span>'
+      : '<span class="w" data-w="Estática">Estática</span> <span class="w" data-w="de">de</span> <span class="w" data-w="medianoche">medianoche</span> <span class="w" data-w="en">en</span> <span class="w" data-w="la">la</span> <span class="w" data-w="radio">radio</span>';
+  });
+</script>
+</body>
+</html>

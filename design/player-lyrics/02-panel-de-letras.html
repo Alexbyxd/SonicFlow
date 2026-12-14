@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es-419">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SonicFlow · Player con panel de letras</title>
+<style>
+  :root{
+    --accent:#E03828;
+    --accent-dim:color-mix(in srgb, var(--accent) 45%, #1A1312);
+    --bg:#16110F;
+    --sheet:#221917;
+    --sheet-2:#2C201D;
+    --on:#F6EBE8;
+    --on-dim:#B99F98;
+    --focus:#8CD9FF;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{display:grid;place-items:center;min-height:100vh;background:#0B0908;color:var(--on);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+  .phone{position:relative;width:390px;height:844px;border-radius:28px;overflow:hidden;background:var(--bg);
+    box-shadow:0 30px 80px rgba(0,0,0,.6);display:flex;flex-direction:column}
+
+  .top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
+  .context{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--on-dim);margin:0}
+  .icon-btn{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--on);display:grid;place-items:center;cursor:pointer}
+  .icon-btn:hover{background:rgba(255,255,255,.08)}
+  .icon-btn:focus-visible,button:focus-visible,.seg button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+
+  /* portada en tarjeta */
+  .art{position:relative;margin:6px 60px 0;aspect-ratio:1;border-radius:22px;overflow:hidden;
+    background:linear-gradient(150deg,#F0B429 0%,var(--accent) 55%,#2B1F6B 100%);
+    box-shadow:0 18px 42px rgba(0,0,0,.5)}
+  .art::after{content:"";position:absolute;inset:26% 26% 26% 26%;border-radius:8px;background:rgba(12,10,10,.55)}
+  .art .glow{position:absolute;inset:auto -30% -40% -30%;height:60%;background:var(--accent);filter:blur(48px);opacity:.55}
+
+  .now{text-align:center;padding:14px 24px 4px}
+  .song{margin:0;font-size:16px;font-weight:600}
+  .artist{margin:2px 0 0;font-size:12px;color:var(--on-dim)}
+
+  .controls{display:flex;align-items:center;justify-content:space-between;padding:8px 26px 6px}
+  .play{width:56px;height:56px;border-radius:50%;background:var(--on);color:#16110F;border:0;display:grid;place-items:center;cursor:pointer}
+  .controls .icon-btn{background:transparent}
+  .bar{display:flex;align-items:center;gap:10px;padding:0 26px;font-size:11px;color:var(--on-dim);font-variant-numeric:tabular-nums}
+  .track{position:relative;flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,.16)}
+  .track .fill{position:absolute;inset:0 64% 0 0;border-radius:99px;background:var(--accent)}
+
+  /* panel de letras */
+  .sheet{position:relative;margin-top:10px;flex:1;background:var(--sheet);border-radius:26px 26px 0 0;
+    border-top:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;min-height:0}
+  .grab{width:40px;height:4px;border-radius:99px;background:rgba(255,255,255,.22);margin:10px auto 4px}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 18px 10px}
+  .seg{display:inline-flex;background:var(--sheet-2);border-radius:99px;padding:3px}
+  .seg button{min-height:30px;padding:0 12px;border:0;border-radius:99px;background:transparent;color:var(--on-dim);
+    font:inherit;font-size:12px;cursor:pointer}
+  .seg button[aria-selected="true"]{background:var(--accent);color:#fff}
+  .translate{min-height:32px;padding:0 12px;border-radius:99px;border:1px solid rgba(255,255,255,.2);
+    background:transparent;color:var(--on);font:inherit;font-size:12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  .translate[aria-pressed="true"]{border-color:transparent;background:var(--accent-dim);color:#fff}
+
+  .lyrics{flex:1;overflow:auto;margin:0;padding:6px 22px 26px;list-style:none;scroll-behavior:smooth}
+  .lyrics li{font-size:17px;line-height:1.5;color:var(--on-dim);padding:7px 0 7px 14px;border-left:3px solid transparent;
+    transition:color 420ms ease,border-color 420ms ease,transform 420ms ease}
+  .lyrics li.active{color:var(--on);font-weight:700;font-size:19px;border-left-color:var(--accent);transform:translateX(2px)}
+  .lyrics[data-mode="static"] li.active{border-left-color:transparent;font-weight:500;font-size:17px;color:var(--on);transform:none}
+  .static-note{display:none;margin:0 22px 12px;padding:10px 12px;border-radius:12px;background:var(--sheet-2);
+    color:var(--on-dim);font-size:12px;line-height:1.45}
+  .lyrics[data-mode="static"] ~ .static-note{display:block}
+  .hint{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);font-size:10px;color:#5F4E4A;letter-spacing:.06em}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="phone">
+  <div class="top">
+    <button class="icon-btn" aria-label="Cerrar el reproductor">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <p class="context">Reproduciendo</p>
+    <button class="icon-btn" aria-label="Más opciones">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+    </button>
+  </div>
+
+  <div class="art" role="img" aria-label="Portada de Paper Harbour"><span class="glow"></span></div>
+
+  <div class="now">
+    <p class="song">Paper Harbour</p>
+    <p class="artist">Neon Tide · Night Signals</p>
+  </div>
+
+  <div class="controls">
+    <button class="icon-btn" aria-label="Aleatorio">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+    </button>
+    <button class="icon-btn" aria-label="Anterior">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14l-11-7z"/></svg>
+    </button>
+    <button class="play" id="play" aria-pressed="true" aria-label="Pausar">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="4" height="14" rx="1"/><rect x="13" y="5" width="4" height="14" rx="1"/></svg>
+    </button>
+    <button class="icon-btn" aria-label="Siguiente">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+    </button>
+    <button class="icon-btn" aria-label="Repetir">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+    </button>
+  </div>
+
+  <div class="bar">
+    <span>1:12</span>
+    <div class="track" role="progressbar" aria-valuenow="36" aria-valuemin="0" aria-valuemax="100" aria-label="Avance"><div class="fill"></div></div>
+    <span>-2:04</span>
+  </div>
+
+  <section class="sheet" aria-label="Letra de la canción">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <div class="seg" role="tablist" aria-label="Tipo de letra">
+        <button role="tab" id="tab-sync" aria-selected="true">Sincronizada</button>
+        <button role="tab" id="tab-static" aria-selected="false">Sin sincronizar</button>
+      </div>
+      <button class="translate" id="translate" aria-pressed="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8h9M9 5v3c0 5-4 8-4 8"/><path d="M13 12c1 4 5 7 5 7"/><path d="M20 5l-5 13-5-13"/></svg>
+        <span id="trLabel">Traducir</span>
+      </button>
+    </div>
+
+    <ul class="lyrics" id="lyrics" data-mode="sync">
+      <li>I keep the window open</li>
+      <li class="active">Midnight static on the radio</li>
+      <li>and the city hums along</li>
+      <li>Every streetlight is a promise</li>
+      <li>that we never had to keep</li>
+      <li>Paper harbour, paper sea</li>
+      <li>Fold me into morning</li>
+      <li>I keep the window open</li>
+    </ul>
+    <p class="static-note">Esta letra no tiene tiempos: se muestra completa y el scroll es manual. Sin resaltado ni avance automático.</p>
+    <p class="hint">Dirección B · panel de letras bajo la portada</p>
+  </section>
+</main>
+
+<script>
+  const lyrics = document.getElementById('lyrics');
+  const tabSync = document.getElementById('tab-sync');
+  const tabStatic = document.getElementById('tab-static');
+  const translate = document.getElementById('translate');
+  const trLabel = document.getElementById('trLabel');
+  const play = document.getElementById('play');
+
+  function setMode(mode){
+    lyrics.dataset.mode = mode;
+    tabSync.setAttribute('aria-selected', String(mode === 'sync'));
+    tabStatic.setAttribute('aria-selected', String(mode === 'static'));
+    const active = lyrics.querySelector('li.active');
+    if (active) active.scrollIntoView({block:'center'});
+  }
+  tabSync.addEventListener('click', () => setMode('sync'));
+  tabStatic.addEventListener('click', () => setMode('static'));
+
+  translate.addEventListener('click', () => {
+    const on = translate.getAttribute('aria-pressed') === 'true';
+    translate.setAttribute('aria-pressed', String(!on));
+    trLabel.textContent = on ? 'Traducir' : 'Original';
+    const items = lyrics.querySelectorAll('li');
+    const es = ['Dejo la ventana abierta','Estática de medianoche en la radio','y la ciudad tararea','Cada luz de calle es una promesa','que nunca tuvimos que cumplir','Puerto de papel, mar de papel','Dóblame hasta la mañana','Dejo la ventana abierta'];
+    items.forEach((li, i) => { li.textContent = on ? es[i] : items[i].dataset.en || li.textContent; li.dataset.en = items[i].dataset.en || li.textContent; });
+  });
+
+  play.addEventListener('click', () => {
+    const pressed = play.getAttribute('aria-pressed') === 'true';
+    play.setAttribute('aria-pressed', String(!pressed));
+    play.setAttribute('aria-label', pressed ? 'Reproducir' : 'Pausar');
+  });
+</script>
+</body>
+</html>
