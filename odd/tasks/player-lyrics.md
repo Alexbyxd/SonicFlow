@@ -145,3 +145,18 @@ S18 — Las letras distinguen tres estados: **ya cantada** (más apagada), **act
 S19 — El catálogo (lista de todas las canciones) debe scrollear fluido: hoy el scroll rápido se traba y las portadas
 tardan. Causa identificada: cada fila resuelve su arte con `SongArtwork.resolve`, que hace `MediaMetadataRetriever` +
 `openAssetFileDescriptor` de MediaStore por ítem en cada recomposición, o sea I/O de disco dentro del scroll.
+
+L18 — Medición de rendimiento del catálogo con atrace + dumpsys gfxinfo sobre el teléfono real (Redmi, Android 17),
+ventanas de 20-30 s de scroll continuo:
+
+| build | janky | p50 | p90 | p99 | Compose:recompose | rememberAsyncImagePainter |
+| --- | --- | --- | --- | --- | --- | --- |
+| debug, antes del arreglo | 4,05 % | 14 ms | 97 ms | 800 ms | 109,6/s, 10,5 s | 36,1/s |
+| debug, después del arreglo | 2,92 % | 17 ms | 69 ms | 450 ms | 53,8/s, 2,6 s | 0/s (1 vez) |
+| **release (R8), después** | **0,17 %** | **9 ms** | **18 ms** | **53 ms** | 84,3/s pero 0,46 ms por llamada | 0 |
+
+El costo dominante que se percibía como "se traba muchísimo" era el **build debug** de Compose, no el código: las
+mismas mejoras que ya estaban en el árbol dan 0,17 % de janky en release contra 2,92 % en debug. La medición real
+de rendimiento debe hacerse siempre sobre release. El release de prueba se firmó con un keystore temporal
+(`sonicflow-test.jks`, gitignoreado, en `local.properties`) y por eso hubo que desinstalar el debug: se perdió el
+historial/playlists de la app, la biblioteca de música no se toca.
