@@ -306,6 +306,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _pauseHistory = MutableStateFlow(prefs.getBoolean("pause_history", false))
     val pauseHistory: StateFlow<Boolean> = _pauseHistory.asStateFlow()
 
+    // With streaming gone, online artwork lookups are the only outbound metadata path: opt-in.
+    private val _onlineArtwork = MutableStateFlow(prefs.getBoolean("online_artwork_enabled", false))
+    val onlineArtwork: StateFlow<Boolean> = _onlineArtwork.asStateFlow()
+
+    fun setOnlineArtwork(enabled: Boolean) {
+        _onlineArtwork.value = enabled
+        prefs.edit { putBoolean("online_artwork_enabled", enabled) }
+    }
+
     fun setPauseHistory(pause: Boolean) {
         _pauseHistory.value = pause
         prefs.edit {putBoolean("pause_history", pause)}
@@ -711,6 +720,7 @@ fun SettingsScreenContent(
     val hiddenFolders by viewModel.hiddenFolders.collectAsStateWithLifecycle()
 
     val pauseHistory by viewModel.pauseHistory.collectAsStateWithLifecycle()
+    val onlineArtwork by viewModel.onlineArtwork.collectAsStateWithLifecycle()
     val songCacheMaxSize by viewModel.songCacheMaxSize.collectAsStateWithLifecycle()
     val imageCacheMaxSize by viewModel.imageCacheMaxSize.collectAsStateWithLifecycle()
 
@@ -810,6 +820,8 @@ fun SettingsScreenContent(
                 onImageCacheMaxSizeChange = { viewModel.setImageCacheMaxSize(it) },
                 pauseHistory = pauseHistory,
                 onPauseHistoryChange = { viewModel.setPauseHistory(it) },
+                onlineArtwork = onlineArtwork,
+                onOnlineArtworkChange = { viewModel.setOnlineArtwork(it) },
                 ignoreShortAudio = ignoreShortAudio,
                 onIgnoreShortAudioChange = { viewModel.setIgnoreShortAudio(it) },
                 ignoreShortAudioDuration = ignoreShortAudioDuration,
@@ -1113,6 +1125,8 @@ private fun MusicManagementScreen(
     onImageCacheMaxSizeChange: (Int) -> Unit,
     pauseHistory: Boolean,
     onPauseHistoryChange: (Boolean) -> Unit,
+    onlineArtwork: Boolean,
+    onOnlineArtworkChange: (Boolean) -> Unit,
     hiddenFolders: List<String>,
     onAddHiddenFolderClick: () -> Unit,
     onRemoveHiddenFolder: (String) -> Unit
@@ -1169,6 +1183,11 @@ private fun MusicManagementScreen(
                     AddHiddenFolderRow(onAddHiddenFolderClick)
                 }
             })
+
+            SettingsHeader("Artwork")
+            SettingsGroupCard(listOf(
+                { OnlineArtworkRow(onlineArtwork, onOnlineArtworkChange) }
+            ))
 
             SettingsHeader("Listening History")
             SettingsGroupCard(listOf(
@@ -1369,6 +1388,33 @@ private fun AddHiddenFolderRow(onClick: () -> Unit) {
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp)
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    )
+}
+
+@Composable
+private fun OnlineArtworkRow(checked: Boolean, onToggle: (Boolean) -> Unit) {
+    ListItem(
+        onClick = { onToggle(!checked) },
+        content = {
+            Column {
+                Text(
+                    text = "Online cover art",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = "Look up missing album covers by sending the song title and artist to Deezer and iTunes",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        trailingContent = {
+            Switch(
+                checked = checked,
+                onCheckedChange = onToggle
             )
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent)

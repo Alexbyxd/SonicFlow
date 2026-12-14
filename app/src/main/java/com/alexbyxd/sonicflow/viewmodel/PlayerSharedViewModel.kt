@@ -537,11 +537,20 @@ class PlayerSharedViewModel @Inject constructor(
     private var historySongId: Long? = null
 
     /**
+     * Online artwork is opt-in: with the setting off (the default) no title or artist
+     * ever leaves the device, because the provider is never called.
+     */
+    private fun isOnlineArtworkEnabled(): Boolean =
+        appContext.getSharedPreferences("AppSettings", Context.MODE_PRIVATE)
+            .getBoolean("online_artwork_enabled", false)
+
+    /**
      * Resolves the online artwork for the song that just started playing. The
      * lookup blocks, so it runs on IO; a miss stays cached in the provider and
      * simply leaves the icon fallback in place.
      */
     private fun resolveCurrentSongArtwork(song: SongItem) {
+        if (!isOnlineArtworkEnabled()) return
         if (!song.artworkUrl.isNullOrBlank()) return
         bgScope.launch(Dispatchers.IO) {
             val url = artworkProvider.resolve(song.title, song.artist) ?: return@launch
@@ -557,6 +566,7 @@ class PlayerSharedViewModel @Inject constructor(
      * retried.
      */
     fun prefetchArtwork(songs: List<SongItem>, limit: Int = ARTWORK_PREFETCH_LIMIT) {
+        if (!isOnlineArtworkEnabled()) return
         val targets = songs.asSequence()
             .filter { it.artworkUrl.isNullOrBlank() }
             .distinctBy { it.id }
