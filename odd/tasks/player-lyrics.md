@@ -79,3 +79,21 @@ por todas partes") con el aviso "Traducida · solo por línea".
 
 L11 — Suite final: **96 tests, 0 fallos**. `assess` sobre `273b69c..HEAD` (58 archivos, 7.242 líneas): riesgo
 medium, `reviewDue: false` (`under_budget`), sin verificador independiente.
+
+L12 — Mejora del flujo de letras pedida por el humano, con captura de referencia del modo bilingüe de Spotify.
+Specs nuevas:
+
+S9 — Letras bilingües en el reproductor: la línea original grande y en negrita con su traducción justo debajo, más
+chica, en pares que scrollean juntos. Header con portada chica, título, artista y cerrar. Barra inferior con
+progreso y tiempos, play/pausa grande, botón circular de traducir a la izquierda y compartir a la derecha. Tocar
+traducir muestra los pares; tocarlo de nuevo vuelve a la letra sola.
+
+S10 — Motor de traducción **híbrido**: ML Kit on-device primero (offline una vez bajado el modelo, sin cupo y sin
+que la letra salga del dispositivo) y MyMemory como respaldo cuando ML Kit no está disponible o no pudo bajar el
+modelo. La detección de idioma usa la identificación de ML Kit para no gastar una llamada traduciendo al mismo
+idioma.
+
+Restricción conocida: los modelos de ML Kit se descargan vía Google Play Services, que Waydroid vanilla no tiene.
+En el emulador sólo se va a poder verificar el camino de respaldo; el camino offline se prueba en un teléfono real.
+
+Rama nueva: `feature/bilingual-lyrics` desde `feature/player-lyrics` `ff2a74d`.
