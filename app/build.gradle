@@ -143,6 +143,10 @@ dependencies {
     // Source: https://mvnrepository.com/artifact/net.jthink/jaudiotagger
     implementation libs.jaudiotagger
 
+    // On-device lyric translation (ML Kit translate) and its language identification
+    implementation libs.mlkit.translate
+    implementation libs.mlkit.language.id
+
     ksp libs.room.compiler
 
     // Media3 / ExoPlayer

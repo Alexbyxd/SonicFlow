@@ -1,0 +1,179 @@
+package com.alexbyxd.sonicflow.data.lyrics.translate
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MlKitTranslationSourceTest {
+
+    @Test
+    fun `a successful translation keeps the line count and maps es-419 onto ML Kit Spanish`() {
+        val engine = FakeMlKitTranslationEngine().apply {
+            identifyHandler = { "en" }
+            translateHandler = { text, _, _ ->
+                text.replace("Midnight static", "Estática de medianoche")
+                    .replace("On the radio", "En la radio")
+            }
+        }
+        val source = MlKitTranslationSource(engine)
+
+        val outcome = source.translate("Midnight static\nOn the radio", "es-419")
+
+        assertEquals(
+            SourceTranslationOutcome.Translated(
+                text = "Estática de medianoche\nEn la radio",
+                sourceLanguage = "en"
+            ),
+            outcome
+        )
+        assertEquals(
+            listOf(Triple("Midnight static\nOn the radio", "en", "es")),
+            engine.translateCalls
+        )
+    }
+
+    @Test
+    fun `a translation that drops a line is a clean malformed response failure`() {
+        val engine = FakeMlKitTranslationEngine().apply {
+            identifyHandler = { "en" }
+            translateHandler = { _, _, _ -> "Estática de medianoche" }
+        }
+        val source = MlKitTranslationSource(engine)
+
+        val outcome = source.translate("Midnight static\nOn the radio", "es")
+
+        assertEquals(
+            SourceTranslationOutcome.Failure(
+                TranslationFailureReason.MALFORMED_RESPONSE,
+                "Translated line count did not match the source chunk"
+            ),
+            outcome
+        )
+    }
+
+    @Test
+    fun `missing models are downloaded before translating`() {
+        val engine = FakeMlKitTranslationEngine(downloaded = mutableSetOf("es")).apply {
+            identifyHandler = { "en" }
+            translateHandler = { text, _, _ -> text.uppercase() }
+        }
+        val source = MlKitTranslationSource(engine)
+
+        val outcome = source.translate("Midnight static", "es")
+
+        assertEquals(
+            SourceTranslationOutcome.Translated(
+                text = "MIDNIGHT STATIC",
+                sourceLanguage = "en"
+            ),
+            outcome
+        )
+        assertEquals(listOf("en"), engine.downloadCalls)
+        assertEquals(listOf("en", "es"), engine.isDownloadedCalls)
+    }
+
+    @Test
+    fun `a model that cannot be downloaded is a typed failure before any translation`() {
+        val engine = FakeMlKitTranslationEngine(downloaded = mutableSetOf("es")).apply {
+            identifyHandler = { "en" }
+            downloadSucceeds = false
+        }
+        val source = MlKitTranslationSource(engine)
+
+        val outcome = source.translate("Midnight static", "es")
+
+        assertEquals(
+            SourceTranslationOutcome.Failure(
+                TranslationFailureReason.SERVICE_ERROR,
+                "ML Kit model for en is not available"
+            ),
+            outcome
+        )
+        assertEquals(listOf("en"), engine.downloadCalls)
+        assertTrue(engine.translateCalls.isEmpty())
+    }
+
+    @Test
+    fun `lyrics already in the target language are recognized without downloading or translating`() {
+        val engine = FakeMlKitTranslationEngine(downloaded = mutableSetOf()).apply {
+            identifyHandler = { "es" }
+        }
+        val source = MlKitTranslationSource(engine)
+
+        val outcome = source.translate("No puedo dormir esta noche", "es-419")
+
+        assertEquals(SourceTranslationOutcome.AlreadyInLanguage("es"), outcome)
+        assertTrue(engine.downloadCalls.isEmpty())
+        assertTrue(engine.translateCalls.isEmpty())
+    }
+
+    @Test
+    fun `ML Kit reporting the same language pair maps to already in language`() {
+        val engine = FakeMlKitTranslationEngine().apply {
+            identifyHandler = { "en" }
+            translateHandler = { _, _, _ -> throw MlKitSameLanguageException() }
+        }
+        val source = MlKitTranslationSource(engine)
+
+        val outcome = source.translate("Midnight static", "es-419")
+
+        assertEquals(SourceTranslationOutcome.AlreadyInLanguage("es"), outcome)
+    }
+
+    @Test
+    fun `an exception from the translator never escapes the source`() {
+        val engine = FakeMlKitTranslationEngine().apply {
+            identifyHandler = { "en" }
+            translateHandler = { _, _, _ -> throw IllegalStateException("engine exploded") }
+        }
+        val source = MlKitTranslationSource(engine)
+
+        val outcome = source.translate("Midnight static", "es")
+
+        assertEquals(
+            SourceTranslationOutcome.Failure(
+                TranslationFailureReason.SERVICE_ERROR,
+                "engine exploded"
+            ),
+            outcome
+        )
+    }
+
+    @Test
+    fun `supported language tags are reported and an uncovered target is a typed failure`() {
+        val engine = FakeMlKitTranslationEngine(supported = setOf("es", "en"))
+        val source = MlKitTranslationSource(engine)
+
+        assertEquals(setOf("es", "en"), source.supportedLanguages)
+
+        val outcome = source.translate("Midnight static", "ja")
+
+        assertEquals(
+            SourceTranslationOutcome.Failure(
+                TranslationFailureReason.SERVICE_ERROR,
+                "ML Kit does not support target language: ja"
+            ),
+            outcome
+        )
+        assertTrue(engine.translateCalls.isEmpty())
+    }
+
+    @Test
+    fun `an undetermined source language is a typed failure so the fallback runs`() {
+        val engine = FakeMlKitTranslationEngine().apply {
+            identifyHandler = { "und" }
+        }
+        val source = MlKitTranslationSource(engine)
+
+        val outcome = source.translate("Midnight static", "es")
+
+        assertEquals(
+            SourceTranslationOutcome.Failure(
+                TranslationFailureReason.SERVICE_ERROR,
+                "ML Kit could not identify the lyric language"
+            ),
+            outcome
+        )
+        assertTrue(engine.translateCalls.isEmpty())
+    }
+}

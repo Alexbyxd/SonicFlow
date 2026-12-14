@@ -23,9 +23,9 @@ sealed interface LyricsTranslationResult {
  *
  * The flow mirrors the artwork provider: blocking lookups, a seam ([TranslationHttp])
  * behind typed [LyricsTranslationSource]s, and typed failures instead of
- * exceptions. Sources are asked in order — MyMemory first, then the user's
- * configured LibreTranslate-compatible instance when there is one — and the
- * first usable answer wins. Each source owns its own language gate, so the
+ * exceptions. Sources are asked in order — ML Kit on-device first, then the
+ * keyless MyMemory API, then the user's configured LibreTranslate-compatible
+ * instance when there is one — and the first usable answer wins. Each source owns its own language gate, so the
  * lyrics being already in the target language is detected without an extra
  * request when the source can report it.
  */

@@ -30,6 +30,71 @@ class LyricsTranslationProviderTest {
         { listOf(MyMemoryTranslationSource(http)) }
 
     @Test
+    fun `ML Kit is tried first and MyMemory takes over when the ML Kit model is unavailable`() {
+        val engine = FakeMlKitTranslationEngine(downloaded = mutableSetOf("es")).apply {
+            identifyHandler = { "en" }
+            downloadSucceeds = false
+        }
+        val http = FakeTranslationHttp(
+            getHandler = { TranslationFixtures.MYMEMORY_MULTILINE_HIT }
+        )
+        val provider = LyricsTranslationProvider(
+            sourcesProvider = {
+                listOf(
+                    MlKitTranslationSource(engine),
+                    MyMemoryTranslationSource(http)
+                )
+            }
+        )
+
+        val result = provider.translate("song-ml-fallback", sourceLyrics(), "es-419")
+
+        assertTrue(result is LyricsTranslationResult.Translated)
+        val translated = result as LyricsTranslationResult.Translated
+        assertEquals(
+            listOf("Estática de medianoche", "En la radio"),
+            translated.lyrics.lines.map { it.content }
+        )
+        assertEquals("en", translated.sourceLanguage)
+        assertEquals(listOf("en"), engine.downloadCalls)
+        assertTrue(engine.translateCalls.isEmpty())
+        assertEquals(1, http.requests.size)
+        assertTrue(http.requests.single().url.startsWith(MyMemoryTranslationSource.ENDPOINT))
+    }
+
+    @Test
+    fun `an ML Kit hit is returned without touching MyMemory`() {
+        val engine = FakeMlKitTranslationEngine().apply {
+            identifyHandler = { "en" }
+            translateHandler = { text, _, _ ->
+                text.replace("Midnight static", "Estática de medianoche")
+                    .replace("On the radio", "En la radio")
+            }
+        }
+        val http = FakeTranslationHttp(
+            getHandler = { error("MyMemory must not be called when ML Kit succeeds") }
+        )
+        val provider = LyricsTranslationProvider(
+            sourcesProvider = {
+                listOf(
+                    MlKitTranslationSource(engine),
+                    MyMemoryTranslationSource(http)
+                )
+            }
+        )
+
+        val result = provider.translate("song-ml-hit", sourceLyrics(), "es-419")
+
+        assertTrue(result is LyricsTranslationResult.Translated)
+        assertEquals(
+            listOf("Estática de medianoche", "En la radio"),
+            (result as LyricsTranslationResult.Translated).lyrics.lines.map { it.content }
+        )
+        assertEquals(1, engine.translateCalls.size)
+        assertTrue(http.requests.isEmpty())
+    }
+
+    @Test
     fun `MyMemory is tried first and a hit never touches the LibreTranslate endpoint`() {
         val http = FakeTranslationHttp(
             postHandler = { _, _ ->
