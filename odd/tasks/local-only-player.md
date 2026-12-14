@@ -97,3 +97,25 @@ L13 — Cierre del primer paso. `assess` sobre `8dd9f4e..HEAD` (53 archivos, 3.5
 `reviewDue: false` (`under_budget`), sin verificador independiente requerido. El commit de borrado masivo
 (8dd9f4e, 13.193 líneas) queda fuera de ese candidato; su verificación es la prueba funcional en Waydroid
 documentada en L9.
+
+L14 — Review nativa del candidato `5edb820..HEAD` (riesgo high por escalación item 6). Encontró cinco
+hallazgos CRITICAL, todos introducidos por este trabajo y todos corregidos: (R1-001) el prefetch mandaba
+60 pares título/artista a Deezer/iTunes sin opt-in; (R1-001 2º pase) el opt-out no se revalidaba dentro del
+loop y una URL resuelta se seguía sirviendo tras apagarlo; (R3-001) el composable descartaba la URL resuelta
+y las copias mapeadas de la DB perdían la portada; (R3-003) `resolveBitmap` había perdido el `.override(256)`;
+(R4-1) el servicio decodificaba arte embebido a resolución nativa sin bounds ni try/catch en cada cambio de
+tema. Correcciones en `64cf7e7` y `e53eae1`; el verificador independiente cerró S1-S8 en pass.
+
+L15 — DEFECTO ABIERTO (provider/facade, no del código): la autoridad `review-54c6a849b151c0a2` quedó en
+`correction_required` y la ranura `correction-plan` rechaza su propio binding. Dos envíos del binding exacto
+emitido por STATUS (uno como objeto, otro como string serializado) devuelven el mismo
+`binding_mismatch`: `received_sha256=sha256:bf2b0bc5329402f689880fe38a4166042fd273963c1887adfa45d7e3f4c9cebc`
+contra `current_sha256=sha256:1dca5a3c2fd4f41dba22b5381cb7c906531f4a3e0e8db737a25589dbfd7a8ac5`.
+El `correction_request.request_hash` era `sha256:67c3e5b4…` y su `expected_revision` `sha256:17ca6151…`,
+mientras la `authority.revision` del mismo STATUS era `sha256:d5d05b2c…`. Decisión del humano: dejar la
+autoridad trabada y documentar el defecto. El código corregido no depende de eso: está commiteado y pusheado.
+
+L16 — Advisories pendientes del verificador independiente, fuera del candidato revisado: (a) el recap lee
+`thumbnailUrl` como ruta de imagen y renderiza cajas vacías porque Coil no resuelve rutas sin esquema;
+(b) la barra inferior se muestra en la ruta `effects` sin tab seleccionado; (c) `docs/DOWNLOAD_SYSTEM.md`
+sigue documentando el sistema de descargas eliminado.
