@@ -68,7 +68,9 @@ internal fun FullScreenLyricsOverlay(
     onSeekTo: (Int) -> Unit,
     providerResults: Map<String, LyricsResult>,
     selectedProvider: String?,
+    translatedLyrics: ParsedLyrics? = null,
     isShowingTranslation: Boolean = false,
+    translationNotice: String? = null,
     modifier: Modifier = Modifier
 ) {
     val fallbackParsed = remember(syncedLyrics) {
@@ -81,6 +83,7 @@ internal fun FullScreenLyricsOverlay(
         }
     }
     val resolved = parsedLyrics ?: fallbackParsed
+    val showTranslation = isShowingTranslation && translatedLyrics != null
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -89,7 +92,7 @@ internal fun FullScreenLyricsOverlay(
         when {
             resolved != null && !resolved.isEmpty -> {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    if (isShowingTranslation) {
+                    if (!translationNotice.isNullOrBlank()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -97,7 +100,7 @@ internal fun FullScreenLyricsOverlay(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = stringResource(R.string.lyrics_translated_line_synced),
+                                text = translationNotice,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = contentSecondary,
                                 modifier = Modifier
@@ -117,6 +120,11 @@ internal fun FullScreenLyricsOverlay(
                         if (resolved.isUntimed) {
                             StaticLyricsCompose(
                                 lines = resolved.lines.map { it.content },
+                                translations = if (showTranslation) {
+                                    alignedTranslationContents(resolved, translatedLyrics)
+                                } else {
+                                    null
+                                },
                                 contentColor = contentColor,
                                 contentSecondary = contentSecondary,
                                 modifier = Modifier.fillMaxSize()
@@ -124,6 +132,7 @@ internal fun FullScreenLyricsOverlay(
                         } else {
                             SyncedLyricsCompose(
                                 parsed = resolved,
+                                translation = if (showTranslation) translatedLyrics else null,
                                 currentPositionProvider = currentPositionProvider,
                                 onSeekTo = onSeekTo,
                                 contentColor = contentColor,
@@ -138,8 +147,17 @@ internal fun FullScreenLyricsOverlay(
             }
 
             !plainLyrics.isNullOrBlank() -> {
+                val originalLines = plainLyrics.lines()
+                val translatedLines = if (showTranslation) {
+                    translatedLyrics.lines
+                        .map { it.content }
+                        .takeIf { it.size == originalLines.size }
+                } else {
+                    null
+                }
                 StaticLyricsCompose(
-                    lines = plainLyrics.lines(),
+                    lines = originalLines,
+                    translations = translatedLines,
                     contentColor = contentColor,
                     contentSecondary = contentSecondary,
                     modifier = Modifier.fillMaxSize()
@@ -370,6 +388,15 @@ private fun ProvidersSelector(
             }
         }
     }
+}
+
+private fun alignedTranslationContents(
+    source: ParsedLyrics,
+    translation: ParsedLyrics?
+): List<String>? {
+    val translatedLines = translation?.lines ?: return null
+    if (translatedLines.size != source.lines.size) return null
+    return translatedLines.map { it.content }
 }
 
 private fun getSegmentedShape(index: Int, count: Int): androidx.compose.ui.graphics.Shape {

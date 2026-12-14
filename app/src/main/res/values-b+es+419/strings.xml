@@ -78,6 +78,7 @@
     <string name="lyrics_by_provider">Letras de %1$s</string>
     <string name="lyrics_translate_showing">Viendo traducción · Original</string>
     <string name="lyrics_translate_show_again">Ver traducción</string>
+    <string name="lyrics_translate_show_original">Ver solo la letra original</string>
     <string name="lyrics_translate_busy">traduciendo…</string>
     <string name="lyrics_translate_already">Ya está en español</string>
     <string name="lyrics_translate_failed">No se pudo traducir</string>
@@ -325,8 +326,8 @@
     <string name="settings_online_artwork_subtitle">Busca portadas faltantes enviando el título y el artista a Deezer e iTunes</string>
     <string name="settings_translation_header">Traducción de letras</string>
     <string name="settings_translation_endpoint_title">Endpoint de traducción de respaldo</string>
-    <string name="settings_translation_endpoint_default">MyMemory (predeterminado)</string>
-    <string name="settings_translation_endpoint_subtitle">URL base opcional compatible con LibreTranslate, se intenta solo si falla el servicio MyMemory predeterminado</string>
+    <string name="settings_translation_endpoint_default">MyMemory (respaldo)</string>
+    <string name="settings_translation_endpoint_subtitle">URL base opcional compatible con LibreTranslate, se intenta solo si fallan ML Kit en el dispositivo y el respaldo de MyMemory</string>
     <string name="settings_translation_endpoint_dialog_title">Endpoint de traducción de respaldo</string>
     <string name="settings_translation_endpoint_hint">https://libretranslate.example.com</string>
     <string name="settings_translation_endpoint_save">Guardar</string>

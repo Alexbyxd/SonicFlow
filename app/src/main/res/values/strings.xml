@@ -78,6 +78,7 @@
     <string name="lyrics_by_provider">Lyrics by %1$s</string>
     <string name="lyrics_translate_showing">Viewing translation · Original</string>
     <string name="lyrics_translate_show_again">View translation</string>
+    <string name="lyrics_translate_show_original">Show original only</string>
     <string name="lyrics_translate_busy">translating…</string>
     <string name="lyrics_translate_already">Already in English</string>
     <string name="lyrics_translate_failed">Couldn\'t translate</string>
@@ -324,9 +325,9 @@
     <string name="settings_online_artwork_title">Online cover art</string>
     <string name="settings_online_artwork_subtitle">Look up missing album covers by sending the song title and artist to Deezer and iTunes</string>
     <string name="settings_translation_header">Lyrics translation</string>
-    <string name="settings_translation_endpoint_title">Backup translation endpoint</string>
-    <string name="settings_translation_endpoint_default">MyMemory (default)</string>
-    <string name="settings_translation_endpoint_subtitle">Optional LibreTranslate-compatible base URL, tried only if the default MyMemory service fails</string>
+    <string name="settings_translation_endpoint_title">Fallback translation endpoint</string>
+    <string name="settings_translation_endpoint_default">MyMemory (fallback)</string>
+    <string name="settings_translation_endpoint_subtitle">Optional LibreTranslate-compatible base URL, tried only if on-device ML Kit and the MyMemory fallback fail</string>
     <string name="settings_translation_endpoint_dialog_title">Backup translation endpoint</string>
     <string name="settings_translation_endpoint_hint">https://libretranslate.example.com</string>
     <string name="settings_translation_endpoint_save">Save</string>

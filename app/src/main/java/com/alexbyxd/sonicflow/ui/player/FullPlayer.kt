@@ -25,10 +25,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -68,6 +71,7 @@ import com.alexbyxd.sonicflow.data.lyrics.LyricLine
 import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
 import com.alexbyxd.sonicflow.data.lyrics.ParsedLyrics
 import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import com.alexbyxd.sonicflow.viewmodel.lyrics.LyricsTranslationState
 import com.alexbyxd.sonicflow.viewmodel.lyrics.LyricsTranslationStatus
@@ -260,19 +264,57 @@ fun FullPlayer(
         val compact = maxHeight < 640.dp
         val horizontalPadding = if (compact) 16.dp else 20.dp
         val verticalPadding = if (compact) 6.dp else 10.dp
-        val headerHeight = if (compact) 44.dp else 52.dp
+        val headerHeight = if (compact) 46.dp else 54.dp
+        val headerCoverSize = if (compact) 38.dp else 44.dp
         val controlRowHeight = if (compact) 56.dp else 64.dp
         val controlIconSize = if (compact) 40.dp else 44.dp
+        val secondaryControlSize = if (compact) 34.dp else 38.dp
+        val transportControlSize = if (compact) 38.dp else 42.dp
         val smallGap = if (compact) 2.dp else 4.dp
-        val titleStyle = if (compact) {
-            MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+        val headerTitleStyle = if (compact) {
+            MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
         } else {
-            MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
         }
-        val artistStyle = if (compact) {
+        val headerArtistStyle = if (compact) {
             MaterialTheme.typography.bodySmall
         } else {
             MaterialTheme.typography.bodyMedium
+        }
+
+        val isShowingTranslation = translationState.isShowingTranslation && translatedLyrics != null
+        val isUntimedOriginal = parsedLyrics?.isUntimed == true ||
+            (parsedLyrics == null && syncedLyrics.isNullOrEmpty())
+        val translationNotice = when (translationState.status) {
+            LyricsTranslationStatus.TRANSLATING -> stringResource(R.string.lyrics_translate_busy)
+            LyricsTranslationStatus.ALREADY_IN_LANGUAGE -> stringResource(R.string.lyrics_translate_already)
+            LyricsTranslationStatus.FAILED -> stringResource(R.string.lyrics_translate_failed)
+            LyricsTranslationStatus.TRANSLATED -> if (isShowingTranslation && !isUntimedOriginal) {
+                stringResource(R.string.lyrics_translated_line_synced)
+            } else {
+                null
+            }
+            LyricsTranslationStatus.IDLE -> null
+        }
+        val hasOriginalLyrics = parsedLyrics?.isEmpty == false ||
+            !syncedLyrics.isNullOrEmpty() ||
+            !plainLyrics.isNullOrBlank()
+        val onShareClick: () -> Unit = {
+            val shareIntent = Intent().apply {
+                action = Intent.ACTION_SEND
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    context.getString(
+                        R.string.player_share_text,
+                        uiState.currentSong?.title.orEmpty(),
+                        uiState.currentSong?.artist.orEmpty()
+                    )
+                )
+                type = "text/plain"
+            }
+            context.startActivity(
+                Intent.createChooser(shareIntent, context.getString(R.string.player_share_track))
+            )
         }
 
         Column(
@@ -283,13 +325,49 @@ fun FullPlayer(
                 .padding(horizontal = horizontalPadding, vertical = verticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Compact header: collapse, context, lyrics sources.
+            // Header: small cover, title, artist, sources and close.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(headerHeight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                SongArtworkImage(
+                    song = uiState.currentSong,
+                    resolvedOnlineUrl = uiState.currentSong?.id?.let { artworkUrls[it] },
+                    modifier = Modifier
+                        .size(headerCoverSize)
+                        .clip(RoundedCornerShape(10.dp)),
+                    contentDescription = null
+                )
+                Spacer(modifier = Modifier.width(if (compact) 10.dp else 12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = uiState.currentSong?.title ?: stringResource(R.string.player_unknown_title),
+                        style = headerTitleStyle,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = uiState.currentSong?.artist ?: stringResource(R.string.player_unknown_artist),
+                        style = headerArtistStyle,
+                        color = contentSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = { showProvidersSheet = true },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.player_lyrics_sources),
+                        tint = contentColor,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
                 IconButton(
                     onClick = onCollapse,
                     modifier = Modifier.size(44.dp)
@@ -299,28 +377,6 @@ fun FullPlayer(
                         contentDescription = stringResource(R.string.player_collapse),
                         tint = contentColor,
                         modifier = Modifier.size(26.dp)
-                    )
-                }
-
-                Text(
-                    text = stringResource(R.string.player_now_playing_header),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = contentSecondary,
-                    textAlign = TextAlign.Center,
-                    letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing * 1.4f,
-                    modifier = Modifier.weight(1f)
-                )
-
-                IconButton(
-                    onClick = { showProvidersSheet = true },
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.player_lyrics_sources),
-                        tint = contentColor,
-                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
@@ -334,13 +390,12 @@ fun FullPlayer(
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                val isShowingTranslation = translationState.isShowingTranslation && translatedLyrics != null
                 if (isLyricsModeEnabled) {
                     FullScreenLyricsOverlay(
                         currentSong = uiState.currentSong,
-                        parsedLyrics = if (isShowingTranslation) translatedLyrics else parsedLyrics,
-                        syncedLyrics = if (isShowingTranslation) null else syncedLyrics,
-                        plainLyrics = if (isShowingTranslation) null else plainLyrics,
+                        parsedLyrics = parsedLyrics,
+                        syncedLyrics = syncedLyrics,
+                        plainLyrics = plainLyrics,
                         isLoading = isLyricsLoading,
                         lyricsError = lyricsError,
                         currentPositionProvider = currentPositionProvider,
@@ -353,7 +408,9 @@ fun FullPlayer(
                         onSeekTo = onSeekTo,
                         providerResults = providerResults,
                         selectedProvider = selectedProvider,
+                        translatedLyrics = translatedLyrics,
                         isShowingTranslation = isShowingTranslation,
+                        translationNotice = translationNotice,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -371,108 +428,6 @@ fun FullPlayer(
                         )
                     }
                 }
-            }
-
-            Spacer(modifier = Modifier.height(smallGap))
-
-            // Metadata
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = uiState.currentSong?.title ?: stringResource(R.string.player_unknown_title),
-                    style = titleStyle,
-                    color = contentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(if (compact) 0.dp else 2.dp))
-                Text(
-                    text = uiState.currentSong?.artist ?: stringResource(R.string.player_unknown_artist),
-                    style = artistStyle,
-                    color = contentSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Spacer(modifier = Modifier.height(smallGap))
-
-            // Progress
-            WavySliderWithLabels(
-                currentPositionProvider = currentPositionProvider,
-                duration = uiState.duration,
-                isPlaying = uiState.isPlaying,
-                onSeekTo = onSeekTo,
-                dynamicAccentColor = accentColorRole,
-                contentColor = contentColor,
-                contentSecondary = contentSecondary,
-                isDark = isDark,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(smallGap))
-
-            // Compact control row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(controlRowHeight),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                ControlIconButton(
-                    iconRes = R.drawable.ic_shuffle,
-                    contentDescription = stringResource(R.string.player_shuffle),
-                    onClick = { viewModel.toggleShuffle() },
-                    tint = if (isShuffleEnabled) accentColorRole else contentSecondary,
-                    containerColor = Color.Transparent,
-                    buttonSize = controlIconSize
-                )
-                ControlIconButton(
-                    iconRes = R.drawable.ic_skip_previous,
-                    contentDescription = stringResource(R.string.player_previous),
-                    onClick = onPreviousClick,
-                    tint = contentColor,
-                    containerColor = colorScheme.surfaceContainerHigh,
-                    buttonSize = controlIconSize
-                )
-                PlayPauseButton(
-                    isPlaying = uiState.isPlaying,
-                    onClick = onPlayPauseClick,
-                    containerColor = accentColorRole,
-                    contentColor = onAccentColor,
-                    buttonSize = controlRowHeight
-                )
-                ControlIconButton(
-                    iconRes = R.drawable.ic_skip_next,
-                    contentDescription = stringResource(R.string.player_next),
-                    onClick = onNextClick,
-                    tint = contentColor,
-                    containerColor = colorScheme.surfaceContainerHigh,
-                    buttonSize = controlIconSize
-                )
-                ControlIconButton(
-                    iconRes = if (repeatMode == PlayerSharedViewModel.REPEAT_ONE) {
-                        R.drawable.ic_repeat_one
-                    } else {
-                        R.drawable.ic_repeat
-                    },
-                    contentDescription = stringResource(R.string.player_repeat),
-                    onClick = { viewModel.toggleLoopMode() },
-                    tint = if (repeatMode != PlayerSharedViewModel.REPEAT_OFF) {
-                        accentColorRole
-                    } else {
-                        contentSecondary
-                    },
-                    containerColor = Color.Transparent,
-                    buttonSize = controlIconSize
-                )
             }
 
             Spacer(modifier = Modifier.height(smallGap))
@@ -515,35 +470,6 @@ fun FullPlayer(
                         contentDescription = lyricsToggleDescription
                     }
                 )
-                val translationStatus = translationState.status
-                val translateLabel = when {
-                    translationStatus == LyricsTranslationStatus.TRANSLATED &&
-                        translationState.isShowingTranslation ->
-                        stringResource(R.string.lyrics_translate_showing)
-                    translationStatus == LyricsTranslationStatus.TRANSLATED ->
-                        stringResource(R.string.lyrics_translate_show_again)
-                    else -> stringResource(R.string.player_chip_translate)
-                }
-                val translateSupporting = when (translationStatus) {
-                    LyricsTranslationStatus.TRANSLATING -> stringResource(R.string.lyrics_translate_busy)
-                    LyricsTranslationStatus.ALREADY_IN_LANGUAGE -> stringResource(R.string.lyrics_translate_already)
-                    LyricsTranslationStatus.FAILED -> stringResource(R.string.lyrics_translate_failed)
-                    else -> null
-                }
-                PillChip(
-                    icon = painterResource(id = R.drawable.ic_translate),
-                    label = translateLabel,
-                    supportingLabel = translateSupporting,
-                    isSelected = translationStatus == LyricsTranslationStatus.TRANSLATED &&
-                        translationState.isShowingTranslation,
-                    isLoading = translationStatus == LyricsTranslationStatus.TRANSLATING,
-                    enabled = translationStatus != LyricsTranslationStatus.TRANSLATING &&
-                        translationStatus != LyricsTranslationStatus.ALREADY_IN_LANGUAGE,
-                    onClick = onTranslateClick,
-                    contentColor = contentColor,
-                    accentColor = accentColorRole,
-                    isDark = isDark
-                )
                 PillChip(
                     icon = painterResource(
                         id = if (uiState.isCurrentSongFavorite) R.drawable.ic_thumbup else R.drawable.ic_outline_thumbup
@@ -578,29 +504,101 @@ fun FullPlayer(
                     accentColor = accentColorRole,
                     isDark = isDark
                 )
-                PillChip(
-                    icon = painterResource(id = R.drawable.ic_share),
-                    label = stringResource(R.string.player_chip_share),
-                    onClick = {
-                        val shareIntent = Intent().apply {
-                            action = Intent.ACTION_SEND
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                context.getString(
-                                    R.string.player_share_text,
-                                    uiState.currentSong?.title.orEmpty(),
-                                    uiState.currentSong?.artist.orEmpty()
-                                )
-                            )
-                            type = "text/plain"
-                        }
-                        context.startActivity(
-                            Intent.createChooser(shareIntent, context.getString(R.string.player_share_track))
-                        )
-                    },
-                    contentColor = contentColor,
+            }
+
+            Spacer(modifier = Modifier.height(smallGap))
+
+            // Progress with elapsed and total times.
+            WavySliderWithLabels(
+                currentPositionProvider = currentPositionProvider,
+                duration = uiState.duration,
+                isPlaying = uiState.isPlaying,
+                onSeekTo = onSeekTo,
+                dynamicAccentColor = accentColorRole,
+                contentColor = contentColor,
+                contentSecondary = contentSecondary,
+                isDark = isDark,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(smallGap))
+
+            // Bottom bar: circular translate left, transport + large play/pause, share right.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(controlRowHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TranslateActionButton(
+                    translationState = translationState,
+                    hasLyrics = hasOriginalLyrics,
+                    onClick = onTranslateClick,
                     accentColor = accentColorRole,
-                    isDark = isDark
+                    onAccentColor = onAccentColor,
+                    contentColor = contentColor,
+                    buttonSize = controlIconSize
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)
+                ) {
+                    ControlIconButton(
+                        iconRes = R.drawable.ic_shuffle,
+                        contentDescription = stringResource(R.string.player_shuffle),
+                        onClick = { viewModel.toggleShuffle() },
+                        tint = if (isShuffleEnabled) accentColorRole else contentSecondary,
+                        containerColor = Color.Transparent,
+                        buttonSize = secondaryControlSize
+                    )
+                    ControlIconButton(
+                        iconRes = R.drawable.ic_skip_previous,
+                        contentDescription = stringResource(R.string.player_previous),
+                        onClick = onPreviousClick,
+                        tint = contentColor,
+                        containerColor = colorScheme.surfaceContainerHigh,
+                        buttonSize = transportControlSize
+                    )
+                    PlayPauseButton(
+                        isPlaying = uiState.isPlaying,
+                        onClick = onPlayPauseClick,
+                        containerColor = accentColorRole,
+                        contentColor = onAccentColor,
+                        buttonSize = controlRowHeight
+                    )
+                    ControlIconButton(
+                        iconRes = R.drawable.ic_skip_next,
+                        contentDescription = stringResource(R.string.player_next),
+                        onClick = onNextClick,
+                        tint = contentColor,
+                        containerColor = colorScheme.surfaceContainerHigh,
+                        buttonSize = transportControlSize
+                    )
+                    ControlIconButton(
+                        iconRes = if (repeatMode == PlayerSharedViewModel.REPEAT_ONE) {
+                            R.drawable.ic_repeat_one
+                        } else {
+                            R.drawable.ic_repeat
+                        },
+                        contentDescription = stringResource(R.string.player_repeat),
+                        onClick = { viewModel.toggleLoopMode() },
+                        tint = if (repeatMode != PlayerSharedViewModel.REPEAT_OFF) {
+                            accentColorRole
+                        } else {
+                            contentSecondary
+                        },
+                        containerColor = Color.Transparent,
+                        buttonSize = secondaryControlSize
+                    )
+                }
+                ControlIconButton(
+                    iconRes = R.drawable.ic_share,
+                    contentDescription = stringResource(R.string.player_chip_share),
+                    onClick = onShareClick,
+                    tint = contentColor,
+                    containerColor = colorScheme.surfaceContainerHigh,
+                    buttonSize = controlIconSize
                 )
             }
         }
@@ -649,6 +647,73 @@ fun FullPlayer(
                 selectedProvider = selectedProvider,
                 onProviderSelected = onProviderSelected,
                 onRefindClick = onRetryLyrics
+            )
+        }
+    }
+}
+
+@Composable
+private fun TranslateActionButton(
+    translationState: LyricsTranslationState,
+    hasLyrics: Boolean,
+    onClick: () -> Unit,
+    accentColor: Color,
+    onAccentColor: Color,
+    contentColor: Color,
+    buttonSize: Dp
+) {
+    val status = translationState.status
+    val isActive = status == LyricsTranslationStatus.TRANSLATED && translationState.isShowingTranslation
+    val containerColor = if (isActive) accentColor else MaterialTheme.colorScheme.surfaceContainerHigh
+    val tint = when {
+        isActive -> onAccentColor
+        status == LyricsTranslationStatus.FAILED -> MaterialTheme.colorScheme.error
+        else -> contentColor
+    }
+    val enabled = hasLyrics &&
+        status != LyricsTranslationStatus.TRANSLATING &&
+        status != LyricsTranslationStatus.ALREADY_IN_LANGUAGE
+    val description = when (status) {
+        LyricsTranslationStatus.TRANSLATING -> stringResource(R.string.lyrics_translate_busy)
+        LyricsTranslationStatus.TRANSLATED -> stringResource(
+            if (translationState.isShowingTranslation) {
+                R.string.lyrics_translate_show_original
+            } else {
+                R.string.lyrics_translate_show_again
+            }
+        )
+        LyricsTranslationStatus.ALREADY_IN_LANGUAGE -> stringResource(R.string.lyrics_translate_already)
+        LyricsTranslationStatus.FAILED -> stringResource(R.string.lyrics_translate_failed)
+        LyricsTranslationStatus.IDLE -> stringResource(R.string.player_chip_translate)
+    }
+
+    Box(
+        modifier = Modifier
+            .size(buttonSize)
+            .clip(CircleShape)
+            .background(containerColor)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        if (status == LyricsTranslationStatus.TRANSLATING) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(buttonSize * 0.45f),
+                strokeWidth = 2.dp,
+                color = tint
+            )
+        } else {
+            Icon(
+                painter = painterResource(
+                    id = if (status == LyricsTranslationStatus.ALREADY_IN_LANGUAGE) {
+                        R.drawable.ic_check
+                    } else {
+                        R.drawable.ic_translate
+                    }
+                ),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(buttonSize * 0.5f)
             )
         }
     }

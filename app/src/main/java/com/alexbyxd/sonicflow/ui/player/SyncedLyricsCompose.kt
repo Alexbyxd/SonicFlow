@@ -62,6 +62,11 @@ import com.alexbyxd.sonicflow.ui.theme.GoogleSansFlexNonRounded
  * word with the artwork-theme accent when the source carries word timings.
  * Untimed lyrics use [StaticLyricsCompose] instead.
  */
+private data class LyricDisplayLine(
+    val line: LyricLine,
+    val translation: String?
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SyncedLyricsCompose(
@@ -72,17 +77,36 @@ internal fun SyncedLyricsCompose(
     contentSecondary: Color,
     accentColor: Color,
     reducedMotion: Boolean,
+    translation: ParsedLyrics? = null,
     modifier: Modifier = Modifier
 ) {
-    // Interlude markers are only timing gaps, not sung text.
-    val displayLines = remember(parsed.lines) { parsed.lines.filter { !it.isInterlude } }
+    // Interlude markers are only timing gaps, not sung text. When a translation
+    // is present each original line keeps its translation in the same item so
+    // the pair is laid out and scrolled as one block.
+    val displayLines = remember(parsed.lines, translation?.lines) {
+        val translatedLines = translation?.lines?.takeIf { it.size == parsed.lines.size }
+        parsed.lines.mapIndexedNotNull { originalIndex, line ->
+            if (line.isInterlude) {
+                null
+            } else {
+                LyricDisplayLine(
+                    line = line,
+                    translation = translatedLines
+                        ?.getOrNull(originalIndex)
+                        ?.content
+                        ?.takeIf { it.isNotBlank() }
+                )
+            }
+        }
+    }
     if (displayLines.isEmpty()) return
 
+    val displayOriginalLines = remember(displayLines) { displayLines.map { it.line } }
     val listState = rememberLazyListState()
 
     val activeIndex by remember(displayLines) {
         derivedStateOf {
-            binarySearchActiveIndex(displayLines, currentPositionProvider())
+            binarySearchActiveIndex(displayOriginalLines, currentPositionProvider())
         }
     }
 
@@ -110,12 +134,14 @@ internal fun SyncedLyricsCompose(
         ) {
             itemsIndexed(
                 items = displayLines,
-                key = { index, line -> "${line.startTimeMs}_$index" }
-            ) { index, line ->
+                key = { index, item -> "${item.line.startTimeMs}_$index" }
+            ) { index, item ->
+                val line = item.line
                 val isActive = index == activeIndex
-                val nextLineStart = displayLines.getOrNull(index + 1)?.startTimeMs
+                val nextLineStart = displayLines.getOrNull(index + 1)?.line?.startTimeMs
                 LyricLineItem(
                     line = line,
+                    translation = item.translation,
                     isActive = isActive,
                     isPast = index < activeIndex,
                     currentPositionProvider = currentPositionProvider,
@@ -139,6 +165,7 @@ internal fun SyncedLyricsCompose(
 @Composable
 private fun LyricLineItem(
     line: LyricLine,
+    translation: String?,
     isActive: Boolean,
     isPast: Boolean,
     currentPositionProvider: () -> Int,
@@ -161,13 +188,25 @@ private fun LyricLineItem(
     )
 
     val baseColor = lerp(contentSecondary, contentColor, emphasis)
-    val fontSize = (18f + 10f * emphasis).sp
-    val lineHeight = (26f + 10f * emphasis).sp
+    val fontSize = if (translation == null) {
+        (18f + 10f * emphasis).sp
+    } else {
+        (20f + 8f * emphasis).sp
+    }
+    val lineHeight = if (translation == null) {
+        (26f + 10f * emphasis).sp
+    } else {
+        (27f + 9f * emphasis).sp
+    }
     val style = MaterialTheme.typography.bodyLarge.copy(
         fontFamily = GoogleSansFlexNonRounded,
         fontSize = fontSize,
         lineHeight = lineHeight,
-        fontWeight = if (emphasis > 0.5f) FontWeight.Bold else FontWeight.Medium,
+        fontWeight = if (translation != null) {
+            FontWeight.Bold
+        } else {
+            if (emphasis > 0.5f) FontWeight.Bold else FontWeight.Medium
+        },
         textAlign = TextAlign.Center,
         platformStyle = PlatformTextStyle(includeFontPadding = false)
     )
@@ -185,36 +224,64 @@ private fun LyricLineItem(
             .padding(vertical = if (isActive) 8.dp else 5.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (isKaraokeLine) {
-            val rawPosition = currentPositionProvider()
-            val smoothPosition by animateFloatAsState(
-                targetValue = rawPosition.toFloat(),
-                animationSpec = if (reducedMotion) {
-                    tween(durationMillis = 0)
-                } else {
-                    tween(durationMillis = 180, easing = LinearEasing)
-                },
-                label = "KaraokeSweep"
-            )
-            KaraokeText(
-                text = line.content,
-                style = style,
-                baseColor = baseColor,
-                fillColor = accentColor,
-                words = line.words,
-                positionMs = smoothPosition.toLong(),
-                lineStartMs = line.startTimeMs,
-                nextLineStartMs = nextLineStartMs,
-                modifier = Modifier.fillMaxWidth()
-            )
+        val originalText: @Composable () -> Unit = {
+            if (isKaraokeLine) {
+                val rawPosition = currentPositionProvider()
+                val smoothPosition by animateFloatAsState(
+                    targetValue = rawPosition.toFloat(),
+                    animationSpec = if (reducedMotion) {
+                        tween(durationMillis = 0)
+                    } else {
+                        tween(durationMillis = 180, easing = LinearEasing)
+                    },
+                    label = "KaraokeSweep"
+                )
+                KaraokeText(
+                    text = line.content,
+                    style = style,
+                    baseColor = baseColor,
+                    fillColor = accentColor,
+                    words = line.words,
+                    positionMs = smoothPosition.toLong(),
+                    lineStartMs = line.startTimeMs,
+                    nextLineStartMs = nextLineStartMs,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Text(
+                    text = line.content,
+                    style = style,
+                    color = baseColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        if (translation == null) {
+            originalText()
         } else {
-            Text(
-                text = line.content,
-                style = style,
-                color = baseColor,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (isActive) 4.dp else 2.dp)
+            ) {
+                originalText()
+                Text(
+                    text = translation,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = GoogleSansFlexNonRounded,
+                        fontSize = (14f + 3f * emphasis).sp,
+                        lineHeight = (19f + 4f * emphasis).sp,
+                        fontWeight = FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    color = lerp(contentSecondary, contentColor, emphasis * 0.55f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }
@@ -353,14 +420,34 @@ private fun isUsableEnd(startMs: Long, endMs: Long): Boolean {
     return delta in 1L..60_000L
 }
 
+private data class StaticLyricRow(
+    val original: String,
+    val translation: String?
+)
+
 @Composable
 internal fun StaticLyricsCompose(
     lines: List<String>,
     contentColor: Color,
     contentSecondary: Color,
+    translations: List<String>? = null,
     modifier: Modifier = Modifier
 ) {
-    val visibleLines = remember(lines) { lines.filter { it.isNotBlank() } }
+    val visibleRows = remember(lines, translations) {
+        val alignedTranslations = translations?.takeIf { it.size == lines.size }
+        lines.mapIndexedNotNull { index, line ->
+            if (line.isBlank()) {
+                null
+            } else {
+                StaticLyricRow(
+                    original = line,
+                    translation = alignedTranslations
+                        ?.getOrNull(index)
+                        ?.takeIf { it.isNotBlank() }
+                )
+            }
+        }
+    }
     Column(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -382,18 +469,48 @@ internal fun StaticLyricsCompose(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(visibleLines) { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = GoogleSansFlexNonRounded,
-                        fontSize = 20.sp,
-                        lineHeight = 28.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    color = contentColor,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            items(visibleRows) { row ->
+                if (row.translation == null) {
+                    Text(
+                        text = row.original,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = GoogleSansFlexNonRounded,
+                            fontSize = 20.sp,
+                            lineHeight = 28.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = contentColor,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = row.original,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = GoogleSansFlexNonRounded,
+                                fontSize = 22.sp,
+                                lineHeight = 30.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = contentColor,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = row.translation,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = GoogleSansFlexNonRounded,
+                                fontSize = 15.sp,
+                                lineHeight = 22.sp,
+                                fontWeight = FontWeight.Normal
+                            ),
+                            color = contentSecondary,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
             }
         }
     }
