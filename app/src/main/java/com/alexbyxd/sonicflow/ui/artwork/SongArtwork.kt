@@ -6,16 +6,24 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
@@ -28,12 +36,27 @@ import kotlinx.coroutines.withContext
  */
 object SongArtwork {
 
+    /** Songs whose resolved model the lists keep in memory (S19). */
+    const val MaxCachedModels = 256
+
+    /**
+     * S19: how many rows may be reading their artwork at the same time. A fast
+     * scroll composes hundreds of songs in a second and each read opens the
+     * file with MediaMetadataRetriever, so an unbounded fan-out saturates the
+     * disk and makes every cover late; four readers keep the queue moving.
+     */
+    const val MaxConcurrentResolutions = 4
+
+    private val cache = SongArtworkCache(maxEntries = MaxCachedModels)
+
+    private val resolutionPermits = Semaphore(permits = MaxConcurrentResolutions)
+
     /**
      * Resolves the model to hand to an image loader (Coil/Glide): a `ByteArray`
      * for embedded pictures or a [Uri], or `null` when only the icon is left.
      *
-     * Reads the embedded picture, so call it from a worker thread or from
-     * [rememberSongArtworkModel].
+     * Reads the embedded picture, so call it from a worker thread or through
+     * [rememberSongArtworkModel], which goes through the shared cache.
      */
     fun resolve(context: Context, song: SongItem?, resolvedOnlineUrl: String? = null): Any? {
         if (song == null) return null
@@ -49,9 +72,61 @@ object SongArtwork {
      */
     private fun onlineArtworkUri(context: Context, url: String?): Uri? {
         if (url.isNullOrBlank()) return null
-        val enabled = context.getSharedPreferences("AppSettings", Context.MODE_PRIVATE)
+        return if (isOnlineArtworkEnabled(context)) url.toUri() else null
+    }
+
+    /** Whether the online artwork setting is on. Cheap: SharedPreferences is in memory. */
+    fun isOnlineArtworkEnabled(context: Context): Boolean =
+        context.getSharedPreferences("AppSettings", Context.MODE_PRIVATE)
             .getBoolean("online_artwork_enabled", false)
-        return if (enabled) url.toUri() else null
+
+    /**
+     * The cache key for a row: the song, the file and album its art is read
+     * from, and the online fallback the setting currently allows.
+     */
+    fun cacheKey(context: Context, song: SongItem, resolvedOnlineUrl: String?): SongArtworkKey =
+        SongArtworkKey(
+            songId = song.id,
+            path = song.path,
+            albumId = song.albumId,
+            onlineUrl = resolvedOnlineUrl ?: song.artworkUrl,
+            onlineArtworkEnabled = isOnlineArtworkEnabled(context)
+        )
+
+    /** The model already resolved for [key], or `null` when there is nothing cached. */
+    fun cachedModel(key: SongArtworkKey?): Any? {
+        if (key == null) return null
+        return when (val cached = cache.get(key)) {
+            is ArtworkCacheResult.Hit -> cached.model
+            else -> null
+        }
+    }
+
+    /**
+     * S19: resolves [song] through the shared cache. A hit — including a
+     * remembered "no artwork" — returns without touching the disk, and a row
+     * that scrolls away while it waits for a reader is cancelled before it
+     * starts its own read instead of piling onto a disk storm.
+     */
+    suspend fun resolveModel(
+        context: Context,
+        song: SongItem?,
+        key: SongArtworkKey?,
+        resolvedOnlineUrl: String? = null
+    ): Any? {
+        if (song == null || key == null) return null
+        when (val cached = cache.get(key)) {
+            is ArtworkCacheResult.Hit -> return cached.model
+            ArtworkCacheResult.NoArtwork -> return null
+            ArtworkCacheResult.Miss -> Unit
+        }
+        return withContext(Dispatchers.IO) {
+            resolutionPermits.withPermit {
+                // Another row for the same song may have filled it while this
+                // one was queued: look again before paying for the read.
+                cache.getOrResolve(key) { resolve(context, song, resolvedOnlineUrl) }
+            }
+        }
     }
 
     /** Bitmap variant for callers that render a [Bitmap] directly. Blocking. */
@@ -94,24 +169,36 @@ object SongArtwork {
  * lands. [resolvedOnlineUrl] is the observable value the ViewModel publishes:
  * `SongItem` equality is id-only, so re-assigning a song copy with artwork to a
  * StateFlow is conflated and cannot wake the UI on its own.
+ *
+ * S19: the model comes from the shared [SongArtwork] cache, so a row that
+ * scrolls back into the viewport shows its cover immediately instead of
+ * flashing the placeholder while it reads the file again.
  */
 @Composable
 fun rememberSongArtworkModel(song: SongItem?, resolvedOnlineUrl: String? = null): Any? {
     val context = LocalContext.current.applicationContext
     val onlineUrl = resolvedOnlineUrl ?: song?.artworkUrl
-    val state = produceState<Any?>(
-        initialValue = onlineUrl?.toUri(),
-        key1 = song?.id,
-        key2 = onlineUrl
-    ) {
-        value = withContext(Dispatchers.IO) {
-            if (song == null) null else SongArtwork.resolve(context, song, onlineUrl)
+    val key = remember(song?.id, song?.path, song?.albumId, onlineUrl) {
+        song?.let { SongArtwork.cacheKey(context, it, onlineUrl) }
+    }
+    // Cache probe straight into the initial state: a hit renders on the first
+    // frame, with no I/O and no placeholder flicker.
+    var model by remember(key) { mutableStateOf(SongArtwork.cachedModel(key)) }
+    LaunchedEffect(key) {
+        if (key != null) {
+            model = SongArtwork.resolveModel(context, song, key, onlineUrl)
         }
     }
-    return state.value
+    return model
 }
 
-/** Album artwork for any row that shows a song, with the shared icon fallback. */
+/**
+ * Album artwork for any row that shows a song, with the shared icon fallback.
+ *
+ * [decodeSizeDp] bounds the decoded bitmap: a list thumbnail no longer decodes
+ * a full-size cover per row. [crossfade] is off in song lists (S19), where the
+ * fade only delays each cover behind a blank frame during a scroll.
+ */
 @Composable
 fun SongArtworkImage(
     song: SongItem?,
@@ -119,17 +206,27 @@ fun SongArtworkImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     contentDescription: String? = null,
-    fallbackRes: Int = R.drawable.ic_music_note
+    fallbackRes: Int = R.drawable.ic_music_note,
+    decodeSizeDp: Int = 96,
+    crossfade: Boolean = true
 ) {
     val model = rememberSongArtworkModel(song, resolvedOnlineUrl)
-    AsyncImage(
-        model = ImageRequest.Builder(LocalContext.current)
+    val context = LocalContext.current
+    val decodeSizePx = with(LocalDensity.current) {
+        decodeSizeDp.dp.roundToPx().coerceAtLeast(1)
+    }
+    val request = remember(context, model, fallbackRes, decodeSizePx, crossfade) {
+        ImageRequest.Builder(context)
             .data(model ?: fallbackRes)
-            .crossfade(true)
+            .size(decodeSizePx)
+            .crossfade(crossfade)
             .placeholder(fallbackRes)
             .error(fallbackRes)
             .fallback(fallbackRes)
-            .build(),
+            .build()
+    }
+    AsyncImage(
+        model = request,
         contentDescription = contentDescription,
         modifier = modifier,
         contentScale = contentScale

@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -141,6 +140,27 @@ private enum class LibraryTab(val labelRes: Int) {
     PLAYLISTS(R.string.library_tab_playlists),
     RECAP(R.string.library_tab_recap),
     DEVICE_FILES(R.string.library_tab_device_files)
+}
+
+/**
+ * One row of the device-files catalogue (S19): headers and songs share the
+ * list, each with a stable key, and a song already carries the position the
+ * segmented shapes need instead of re-scanning the whole list per row.
+ */
+private sealed interface LibraryListRow {
+    val key: String
+
+    data class Header(val title: String) : LibraryListRow {
+        override val key: String = "header:$title"
+    }
+
+    data class Song(
+        val song: SongItem,
+        val localIndex: Int,
+        val localCount: Int
+    ) : LibraryListRow {
+        override val key: String = "song:${song.id}"
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
@@ -415,12 +435,14 @@ fun LibraryScreen(
                                         }
                                     }
 
-                                    val list = mutableListOf<Any>()
+                                    val rows = mutableListOf<LibraryListRow>()
                                     for ((header, groupSongs) in groups) {
-                                        list.add(header)
-                                        list.addAll(groupSongs)
+                                        rows.add(LibraryListRow.Header(header))
+                                        groupSongs.forEachIndexed { localIndex, song ->
+                                            rows.add(LibraryListRow.Song(song, localIndex, groupSongs.size))
+                                        }
                                     }
-                                    list
+                                    rows
                                 }
 
                                 if (sortedAndGrouped.isEmpty()) {
@@ -446,10 +468,10 @@ fun LibraryScreen(
                                         contentPadding = PaddingValues(bottom = 160.dp),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        itemsIndexed(sortedAndGrouped) { index, item ->
-                                            if (item is String) {
+                                        items(sortedAndGrouped, key = { it.key }) { row ->
+                                            if (row is LibraryListRow.Header) {
                                                 Text(
-                                                    text = item,
+                                                    text = row.title,
                                                     style = MaterialTheme.typography.titleSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -457,27 +479,13 @@ fun LibraryScreen(
                                                         .fillMaxWidth()
                                                         .padding(horizontal = 20.dp, vertical = 10.dp)
                                                 )
-                                            } else if (item is SongItem) {
+                                            } else if (row is LibraryListRow.Song) {
+                                                val item = row.song
                                                 val isPlaying = currentSong?.id == item.id
                                                 val isFav = favoriteIds.contains(item.id)
 
-                                                // Calculate segment position
-                                                var sectionStartIndex = index
-                                                for (i in index - 1 downTo 0) {
-                                                    if (sortedAndGrouped[i] is String) {
-                                                        sectionStartIndex = i + 1
-                                                        break
-                                                    }
-                                                    if (i == 0) sectionStartIndex = 0
-                                                }
-
-                                                var count = 0
-                                                for (i in sectionStartIndex until sortedAndGrouped.size) {
-                                                    if (sortedAndGrouped[i] is String) break
-                                                    count++
-                                                }
-
-                                                val localIndex = index - sectionStartIndex
+                                                val localIndex = row.localIndex
+                                                val count = row.localCount
 
                                                 // SwipeToDismissBox implementation
                                                 val dismissState = rememberSwipeToDismissBoxState(
@@ -689,7 +697,9 @@ fun SongListItem(
                 modifier = Modifier
                     .size(54.dp)
                     .clip(MaterialTheme.shapes.medium),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                decodeSizeDp = 64,
+                crossfade = false
             )
         },
         trailingContent = {
@@ -1002,7 +1012,7 @@ private fun LocalPlaylistDetailsBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    items(songs) { song ->
+                    items(songs, key = { it.id }) { song ->
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
@@ -1031,7 +1041,9 @@ private fun LocalPlaylistDetailsBottomSheet(
                                         song = song,
                                         resolvedOnlineUrl = artworkUrls[song.id],
                                         modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
+                                        contentScale = ContentScale.Crop,
+                                        decodeSizeDp = 64,
+                                        crossfade = false
                                     )
                                 }
 
@@ -1438,7 +1450,10 @@ private fun RecapTabContent(
 
             // Remaining Top Songs (Ranked List)
             if (data.topSongs.size > 1) {
-                items(data.topSongs.drop(1)) { song ->
+                items(
+                    items = data.topSongs.drop(1),
+                    key = { "${it.title}|${it.artist}" }
+                ) { song ->
                     ListItem(
                         headlineContent = { Text(song.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = { Text(song.artist, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -1453,7 +1468,9 @@ private fun RecapTabContent(
                                 SongArtworkImage(
                                     song = remember(song) { toHistorySongItem(song) },
                                     modifier = Modifier.fillMaxSize(),
-                                    contentDescription = stringResource(R.string.recap_cover)
+                                    contentDescription = stringResource(R.string.recap_cover),
+                                    decodeSizeDp = 64,
+                                    crossfade = false
                                 )
                             }
                         },

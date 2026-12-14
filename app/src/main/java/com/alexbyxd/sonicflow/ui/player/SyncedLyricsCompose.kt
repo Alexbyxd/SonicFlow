@@ -1,6 +1,7 @@
 package com.alexbyxd.sonicflow.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,7 +44,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -61,9 +62,11 @@ import com.alexbyxd.sonicflow.ui.theme.GoogleSansFlexNonRounded
 /**
  * Direction A karaoke lyrics list.
  *
- * Synced lines highlight the active line (large, onSurface) and fill word by
- * word with the artwork-theme accent when the source carries word timings.
- * Untimed lyrics use [StaticLyricsCompose] instead.
+ * Synced lines read as three states (S18): the active line is the brightest
+ * text role and fills word by word with the artwork-theme accent when the
+ * source carries word timings, the lines already sung are the dimmest and the
+ * ones still to come sit in between. Untimed lyrics use [StaticLyricsCompose]
+ * instead.
  */
 private data class LyricDisplayLine(
     val line: LyricLine,
@@ -140,13 +143,11 @@ internal fun SyncedLyricsCompose(
                 key = { index, item -> "${item.line.startTimeMs}_$index" }
             ) { index, item ->
                 val line = item.line
-                val isActive = index == activeIndex
                 val nextLineStart = displayLines.getOrNull(index + 1)?.line?.startTimeMs
                 LyricLineItem(
                     line = line,
                     translation = item.translation,
-                    isActive = isActive,
-                    isPast = index < activeIndex,
+                    state = lyricLineState(index, activeIndex),
                     currentPositionProvider = currentPositionProvider,
                     nextLineStartMs = nextLineStart,
                     contentColor = contentColor,
@@ -169,8 +170,7 @@ internal fun SyncedLyricsCompose(
 private fun LyricLineItem(
     line: LyricLine,
     translation: String?,
-    isActive: Boolean,
-    isPast: Boolean,
+    state: LyricLineState,
     currentPositionProvider: () -> Int,
     nextLineStartMs: Long?,
     contentColor: Color,
@@ -180,20 +180,32 @@ private fun LyricLineItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val emphasis by animateFloatAsState(
-        targetValue = if (isActive) 1f else 0f,
-        animationSpec = if (reducedMotion) {
-            tween(durationMillis = 0)
-        } else {
-            tween(durationMillis = 420, easing = FastOutSlowInEasing)
-        },
-        label = "LyricEmphasis"
+    // S18: past, active and upcoming lines are three different washes of the
+    // theme's text colour (see LyricLinePalette), cross-faded between states.
+    // S12: size, weight and padding are constant across the three states, so
+    // the transition is colour only and the list never re-measures.
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val stateSpec = if (reducedMotion) {
+        tween<Color>(durationMillis = 0)
+    } else {
+        tween(durationMillis = 420, easing = FastOutSlowInEasing)
+    }
+    val baseColor by animateColorAsState(
+        targetValue = Color(
+            LyricLinePalette.original(contentColor.toArgb(), surfaceColor.toArgb(), state)
+        ),
+        animationSpec = stateSpec,
+        label = "LyricLineState"
+    )
+    val translationColor by animateColorAsState(
+        targetValue = Color(
+            LyricLinePalette.translation(contentSecondary.toArgb(), surfaceColor.toArgb(), state)
+        ),
+        animationSpec = stateSpec,
+        label = "LyricTranslationState"
     )
 
-    val baseColor = lerp(contentSecondary, contentColor, emphasis)
-    // S12: size and weight are constant across active/inactive states so the
-    // list never re-measures or re-lays out when the active line changes.
-    // Active emphasis is purely colour (animated smoothly) and the karaoke fill.
+    val isActive = state == LyricLineState.ACTIVE
     val originalWeight = if (translation != null) FontWeight.Bold else FontWeight.SemiBold
     val style = MaterialTheme.typography.bodyLarge.copy(
         fontFamily = GoogleSansFlexNonRounded,
@@ -273,11 +285,7 @@ private fun LyricLineItem(
                         textAlign = TextAlign.Start,
                         platformStyle = PlatformTextStyle(includeFontPadding = false)
                     ),
-                    color = lerp(
-                        contentSecondary.copy(alpha = 0.80f),
-                        contentSecondary,
-                        emphasis
-                    ),
+                    color = translationColor,
                     textAlign = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth()
                 )
