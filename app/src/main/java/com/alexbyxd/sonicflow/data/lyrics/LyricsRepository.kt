@@ -44,8 +44,20 @@ class LyricsRepository private constructor(context: Context) {
         fun onLyricsFound(result: LyricsResult)
         fun onLyricsUpgraded(betterResult: LyricsResult)
         fun onLyricsNotFound(reason: String)
+
+        /** Typed variant; defaults to the legacy String callback. */
+        fun onLyricsNotFound(reason: LyricsFetchMessage) {
+            onLyricsNotFound(reason.legacyText)
+        }
+
         fun onInstrumental()
         fun onSearchStatus(message: String)
+
+        /** Typed variant; defaults to the legacy String callback. */
+        fun onSearchStatus(message: LyricsFetchMessage) {
+            onSearchStatus(message.legacyText)
+        }
+
         fun onProviderResult(providerName: String, result: LyricsResult?) {}
     }
 
@@ -121,11 +133,19 @@ class LyricsRepository private constructor(context: Context) {
                     callback.onLyricsNotFound(reason)
                 }
 
+                override fun onLyricsNotFound(reason: LyricsFetchMessage) {
+                    callback.onLyricsNotFound(reason)
+                }
+
                 override fun onInstrumental() {
                     callback.onInstrumental()
                 }
 
                 override fun onSearchStatus(message: String) {
+                    callback.onSearchStatus(message)
+                }
+
+                override fun onSearchStatus(message: LyricsFetchMessage) {
                     callback.onSearchStatus(message)
                 }
 
@@ -161,11 +181,19 @@ class LyricsRepository private constructor(context: Context) {
                     callback.onLyricsNotFound(reason)
                 }
 
+                override fun onLyricsNotFound(reason: LyricsFetchMessage) {
+                    callback.onLyricsNotFound(reason)
+                }
+
                 override fun onInstrumental() {
                     callback.onInstrumental()
                 }
 
                 override fun onSearchStatus(message: String) {
+                    callback.onSearchStatus(message)
+                }
+
+                override fun onSearchStatus(message: LyricsFetchMessage) {
                     callback.onSearchStatus(message)
                 }
 

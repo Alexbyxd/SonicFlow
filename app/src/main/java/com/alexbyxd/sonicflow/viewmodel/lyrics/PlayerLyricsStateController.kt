@@ -2,8 +2,11 @@ package com.alexbyxd.sonicflow.viewmodel.lyrics
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.StringRes
+import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.lyrics.LrcParser
 import com.alexbyxd.sonicflow.data.lyrics.LyricLine
+import com.alexbyxd.sonicflow.data.lyrics.LyricsFetchMessage
 import com.alexbyxd.sonicflow.data.lyrics.LyricsRepository
 import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
 import com.alexbyxd.sonicflow.data.lyrics.LyricsState
@@ -96,7 +99,7 @@ class PlayerLyricsStateController(private val logTag: String) {
         resetTranslation()
 
         setLyricsState(LyricsState.FETCHING)
-        _statusMessage.value = "Searching for lyrics..."
+        _statusMessage.value = context.getString(R.string.lyrics_status_searching_for_lyrics)
 
         repository.fetchLyrics(
             song.title,
@@ -107,8 +110,9 @@ class PlayerLyricsStateController(private val logTag: String) {
             createCallback(
                 requestSongId = song.id,
                 keepExistingLyricsOnNotFound = true,
-                instrumentalMessage = "Instrumental track - no vocals",
-                logUpgrades = true
+                instrumentalMessageRes = R.string.lyrics_error_instrumental,
+                logUpgrades = true,
+                context = context.applicationContext
             )
         )
     }
@@ -129,7 +133,7 @@ class PlayerLyricsStateController(private val logTag: String) {
         resetTranslation()
 
         setLyricsState(LyricsState.FETCHING)
-        _statusMessage.value = "Retrying all sources..."
+        _statusMessage.value = context.getString(R.string.lyrics_status_retrying_sources)
 
         LyricsRepository.getInstance(context).retryLyrics(
             song.title,
@@ -140,8 +144,9 @@ class PlayerLyricsStateController(private val logTag: String) {
             createCallback(
                 requestSongId = song.id,
                 keepExistingLyricsOnNotFound = false,
-                instrumentalMessage = "Instrumental track",
-                logUpgrades = false
+                instrumentalMessageRes = R.string.lyrics_error_instrumental,
+                logUpgrades = false,
+                context = context.applicationContext
             )
         )
     }
@@ -270,8 +275,9 @@ class PlayerLyricsStateController(private val logTag: String) {
     private fun createCallback(
         requestSongId: Long,
         keepExistingLyricsOnNotFound: Boolean,
-        instrumentalMessage: String,
-        logUpgrades: Boolean
+        @StringRes instrumentalMessageRes: Int,
+        logUpgrades: Boolean,
+        context: Context
     ): LyricsRepository.ExtendedLyricsCallback {
         return object : LyricsRepository.ExtendedLyricsCallback {
             override fun onLyricsFound(result: LyricsResult) {
@@ -282,7 +288,10 @@ class PlayerLyricsStateController(private val logTag: String) {
                     _lyricsState.value = LyricsState.SUCCESS
                     _isLoading.value = false
                     _error.value = null
-                    _statusMessage.value = "Lyrics from ${result.providerName}"
+                    _statusMessage.value = context.getString(
+                        R.string.lyrics_status_from_provider,
+                        result.providerName
+                    )
                 }
             }
 
@@ -294,13 +303,24 @@ class PlayerLyricsStateController(private val logTag: String) {
                     applySyncedLyrics(upgradedSynced)
                     _lyricsState.value = LyricsState.SUCCESS
                     if (logUpgrades) {
-                        _statusMessage.value = "Upgraded to synced lyrics from ${betterResult.providerName}"
+                        _statusMessage.value = context.getString(
+                            R.string.lyrics_status_upgraded_from_provider,
+                            betterResult.providerName
+                        )
                         Log.d(logTag, "Lyrics upgraded to synced from ${betterResult.providerName}")
                     }
                 }
             }
 
             override fun onLyricsNotFound(reason: String) {
+                onLyricsNotFoundMessage(LyricsMessageResources.resourceIdForLegacyText(reason))
+            }
+
+            override fun onLyricsNotFound(reason: LyricsFetchMessage) {
+                onLyricsNotFoundMessage(LyricsMessageResources.resourceIdFor(reason))
+            }
+
+            private fun onLyricsNotFoundMessage(@StringRes messageRes: Int) {
                 if (!isActiveLyricsRequest(requestSongId)) return
 
                 if (keepExistingLyricsOnNotFound && hasLyricsData()) return
@@ -308,7 +328,7 @@ class PlayerLyricsStateController(private val logTag: String) {
                 if (_syncedLyrics.value.isNullOrEmpty() && _plainLyrics.value.isNullOrEmpty()) {
                     _lyricsState.value = LyricsState.FAILED
                     _isLoading.value = false
-                    _error.value = Exception(reason)
+                    _error.value = Exception(context.getString(messageRes))
                     _statusMessage.value = null
                 }
             }
@@ -319,15 +339,23 @@ class PlayerLyricsStateController(private val logTag: String) {
                 if (_syncedLyrics.value.isNullOrEmpty() && _plainLyrics.value.isNullOrEmpty()) {
                     _lyricsState.value = LyricsState.FAILED
                     _isLoading.value = false
-                    _error.value = Exception(instrumentalMessage)
+                    _error.value = Exception(context.getString(instrumentalMessageRes))
                     _statusMessage.value = null
                 }
             }
 
             override fun onSearchStatus(message: String) {
+                onLocalizedSearchStatus(LyricsMessageResources.resourceIdForLegacyText(message))
+            }
+
+            override fun onSearchStatus(message: LyricsFetchMessage) {
+                onLocalizedSearchStatus(LyricsMessageResources.resourceIdFor(message))
+            }
+
+            private fun onLocalizedSearchStatus(@StringRes messageRes: Int) {
                 if (!isActiveLyricsRequest(requestSongId)) return
 
-                _statusMessage.value = message
+                _statusMessage.value = context.getString(messageRes)
             }
 
             override fun onProviderResult(providerName: String, result: LyricsResult?) {
@@ -352,7 +380,7 @@ class PlayerLyricsStateController(private val logTag: String) {
                         _plainLyrics.value = null
                         _parsedLyrics.value = null
                         _lyricsState.value = LyricsState.FAILED
-                        _error.value = Exception(instrumentalMessage)
+                        _error.value = Exception(context.getString(instrumentalMessageRes))
                     }
                 }
             }

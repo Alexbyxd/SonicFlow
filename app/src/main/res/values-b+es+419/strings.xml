@@ -83,6 +83,16 @@
     <string name="lyrics_translate_already">Ya está en español</string>
     <string name="lyrics_translate_failed">No se pudo traducir</string>
     <string name="lyrics_translated_line_synced">Traducida · solo por línea</string>
+    <!-- Mensajes del flujo de letras (razones tipadas resueltas en LyricsMessageResources) -->
+    <string name="lyrics_error_no_lyrics">Sin letra disponible</string>
+    <string name="lyrics_error_no_match">No se encontraron letras que coincidan</string>
+    <string name="lyrics_error_recently_searched">Ya se buscó hace poco</string>
+    <string name="lyrics_error_instrumental">Pista instrumental, sin voz</string>
+    <string name="lyrics_status_searching_sources">Buscando en varias fuentes…</string>
+    <string name="lyrics_status_searching_for_lyrics">Buscando letras…</string>
+    <string name="lyrics_status_retrying_sources">Reintentando todas las fuentes…</string>
+    <string name="lyrics_status_from_provider">Letras de %1$s</string>
+    <string name="lyrics_status_upgraded_from_provider">Letras sincronizadas de %1$s</string>
 
     <!-- Sleep timer -->
     <string name="sleep_timer_title">Temporizador de sueño</string>

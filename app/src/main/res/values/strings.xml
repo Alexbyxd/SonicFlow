@@ -83,6 +83,16 @@
     <string name="lyrics_translate_already">Already in English</string>
     <string name="lyrics_translate_failed">Couldn\'t translate</string>
     <string name="lyrics_translated_line_synced">Translated · line-synced only</string>
+    <!-- Lyrics pipeline messages (typed reasons resolved in LyricsMessageResources) -->
+    <string name="lyrics_error_no_lyrics">No lyrics available</string>
+    <string name="lyrics_error_no_match">No matching lyrics found</string>
+    <string name="lyrics_error_recently_searched">Recently searched, no lyrics available</string>
+    <string name="lyrics_error_instrumental">Instrumental track, no vocals</string>
+    <string name="lyrics_status_searching_sources">Searching multiple sources…</string>
+    <string name="lyrics_status_searching_for_lyrics">Searching for lyrics…</string>
+    <string name="lyrics_status_retrying_sources">Retrying all sources…</string>
+    <string name="lyrics_status_from_provider">Lyrics from %1$s</string>
+    <string name="lyrics_status_upgraded_from_provider">Upgraded to synced lyrics from %1$s</string>
 
     <!-- Sleep timer -->
     <string name="sleep_timer_title">Sleep Timer</string>
