@@ -1092,7 +1092,9 @@ private fun RecapTabContent(
         val heroSong = remember(data.topSongs) { data.topSongs.firstOrNull() }
         var topSongColor by remember(heroSong?.thumbnailUrl) { mutableStateOf<Color?>(null) }
         LaunchedEffect(heroSong?.thumbnailUrl) {
-            val url = heroSong?.thumbnailUrl
+            val url = heroSong?.thumbnailUrl?.takeIf {
+                it.startsWith("http") || it.startsWith("content://") || it.startsWith("file://")
+            }
             if (!url.isNullOrEmpty()) {
                 withContext(Dispatchers.IO) {
                     try {
@@ -1339,28 +1341,11 @@ private fun RecapTabContent(
                                 modifier = Modifier.size(110.dp),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
                             ) {
-                                if (!heroSong.thumbnailUrl.isNullOrEmpty()) {
-                                    AsyncImage(
-                                        model = heroSong.thumbnailUrl,
-                                        contentDescription = "Cover Art",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.MusicNote,
-                                            contentDescription = "Placeholder",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(36.dp)
-                                        )
-                                    }
-                                }
+                                SongArtworkImage(
+                                    song = remember(heroSong) { toHistorySongItem(heroSong) },
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentDescription = "Cover Art"
+                                )
                             }
 
                             Spacer(modifier = Modifier.width(16.dp))
@@ -1421,16 +1406,11 @@ private fun RecapTabContent(
                                     .background(MaterialTheme.colorScheme.surfaceVariant),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (!song.thumbnailUrl.isNullOrEmpty()) {
-                                    AsyncImage(
-                                        model = song.thumbnailUrl,
-                                        contentDescription = "Cover",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else {
-                                    Icon(Icons.Default.MusicNote, null)
-                                }
+                                SongArtworkImage(
+                                    song = remember(song) { toHistorySongItem(song) },
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentDescription = "Cover"
+                                )
                             }
                         },
                         trailingContent = {

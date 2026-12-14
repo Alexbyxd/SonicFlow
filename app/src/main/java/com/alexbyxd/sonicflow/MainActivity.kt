@@ -194,7 +194,7 @@ class MainActivity : AppCompatActivity() {
                         val navBackStackEntry by currentNavController.currentBackStackEntryAsState()
                         val currentDestination = navBackStackEntry?.destination
 
-                        val showBottomBar = currentDestination?.route in listOf("home", "library", "settings", "effects")
+                        val showBottomBar = currentDestination?.route in listOf("home", "library", "settings")
 
                         val density = LocalDensity.current
                         val navigationBarsHeightPx = WindowInsets.navigationBars.getBottom(density).toFloat()
@@ -278,7 +278,7 @@ class MainActivity : AppCompatActivity() {
                 ) { paddingValues ->
                     val navBackStackEntry by currentNavController.currentBackStackEntryAsState()
                     val currentDestination = navBackStackEntry?.destination
-                    val showBottomBar = currentDestination?.route in listOf("home", "library", "settings", "effects")
+                    val showBottomBar = currentDestination?.route in listOf("home", "library", "settings")
 
                     val playerExpansionFractionState = playerViewModel.playerExpansionFraction.collectAsState()
 
