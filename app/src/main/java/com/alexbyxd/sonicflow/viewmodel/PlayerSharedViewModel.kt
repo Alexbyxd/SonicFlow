@@ -736,6 +736,7 @@ class PlayerSharedViewModel @Inject constructor(
     
     // Lyrics delegated flows
     val syncedLyrics get() = lyricsController.syncedLyrics
+    val parsedLyrics get() = lyricsController.parsedLyrics
     val plainLyrics get() = lyricsController.plainLyrics
     val isLyricsLoading get() = lyricsController.isLoading
     val lyricsError get() = lyricsController.error
@@ -964,7 +965,9 @@ class PlayerSharedViewModel @Inject constructor(
         }
 
         _currentSongIndex.value = index
-        lyricsController.clearForSongChange(song)
+        if (_currentSong.value?.id != song.id) {
+            lyricsController.clearForSongChange(song)
+        }
         _currentSong.value = song
         _songUri.value = song.contentUri
         _isPlaybackReady.value = false

@@ -6,21 +6,15 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,11 +24,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -50,28 +44,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.lyrics.LyricLine
 import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
+import com.alexbyxd.sonicflow.data.lyrics.ParsedLyrics
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
+import kotlin.math.min
 
 /**
  * Stateful wrapper for the FullPlayer UI component.
@@ -88,23 +85,20 @@ fun FullPlayerScreen(
     context: Context,
     onCollapse: () -> Unit,
     dragModifier: Modifier = Modifier,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onArtworkSlotChanged: (Rect?) -> Unit = {}
 ) {
     val view = LocalView.current
     val hapticManager = viewModel.hapticManager
     val isLyricsModeEnabled by viewModel.isLyricsModeEnabled.collectAsStateWithLifecycle()
     val syncedLyrics by viewModel.syncedLyrics.collectAsStateWithLifecycle()
+    val parsedLyrics by viewModel.parsedLyrics.collectAsStateWithLifecycle()
     val plainLyrics by viewModel.plainLyrics.collectAsStateWithLifecycle()
     val isLyricsLoading by viewModel.isLyricsLoading.collectAsStateWithLifecycle()
     val lyricsError by viewModel.lyricsError.collectAsStateWithLifecycle()
     val providerResults by viewModel.providerResults.collectAsStateWithLifecycle()
     val selectedProvider by viewModel.selectedProvider.collectAsStateWithLifecycle()
     val currentPositionState = viewModel.currentPosition.collectAsStateWithLifecycle()
-
-    // Handle back button when lyrics mode is enabled
-    BackHandler(enabled = isLyricsModeEnabled) {
-        viewModel.setLyricsModeEnabled(false)
-    }
 
     // Dynamically register the active Compose view hosting FullPlayer inside PlayerHapticManager.
     DisposableEffect(view, hapticManager) {
@@ -121,6 +115,7 @@ fun FullPlayerScreen(
         accentColor = accentColor,
         isLyricsModeEnabled = isLyricsModeEnabled,
         syncedLyrics = syncedLyrics,
+        parsedLyrics = parsedLyrics,
         plainLyrics = plainLyrics,
         isLyricsLoading = isLyricsLoading,
         lyricsError = lyricsError,
@@ -132,40 +127,27 @@ fun FullPlayerScreen(
         onPlayPauseClick = {
             if (uiState.isPlaying) viewModel.pauseAudio() else viewModel.playAudio()
         },
-        onPreviousClick = {
-            viewModel.playPreviousSong()
-        },
-        onNextClick = {
-            viewModel.playNextSong(force = true)
-        },
+        onPreviousClick = { viewModel.playPreviousSong() },
+        onNextClick = { viewModel.playNextSong(force = true) },
         onHapticChipClick = {
-            // Music haptics are driven by the playback position, not by recording audio,
-            // so the feature must not ask for the microphone permission.
             viewModel.setHapticsEnabled(!uiState.isHapticsEnabled)
         },
-        onLyricsModeChanged = { enabled ->
-            viewModel.setLyricsModeEnabled(enabled)
-        },
-        onFetchLyrics = {
-            viewModel.fetchLyricsForCurrentSong()
-        },
-        onRetryLyrics = {
-            viewModel.retryLyrics()
-        },
-        onSeekTo = { position ->
-            viewModel.seekTo(position)
-        },
-        onFavoriteClick = {
-            viewModel.toggleFavorite()
-        },
+        onLyricsModeChanged = { enabled -> viewModel.setLyricsModeEnabled(enabled) },
+        onFetchLyrics = { viewModel.fetchLyricsForCurrentSong() },
+        onRetryLyrics = { viewModel.retryLyrics() },
+        onSeekTo = { position -> viewModel.seekTo(position) },
+        onFavoriteClick = { viewModel.toggleFavorite() },
         dragModifier = dragModifier,
-        modifier = modifier
+        modifier = modifier,
+        onArtworkSlotChanged = onArtworkSlotChanged
     )
 }
 
 /**
- * Purely stateless UI representation of the Full Player.
- * Does not depend on ViewModels or Activities, ensuring great previewability and testability.
+ * Direction-A player: lyrics visible by default over a dimmed cover backdrop,
+ * with a toggle to cover-only mode. The layout is adaptive: the artwork/lyrics
+ * stage takes the remaining height (weight) so metadata, progress and controls
+ * always stay on screen, even on short or squarish windows (S8).
  */
 @RequiresApi(Build.VERSION_CODES.Q)
 @SuppressLint("ConfigurationScreenWidthHeight")
@@ -181,6 +163,7 @@ fun FullPlayer(
     accentColor: Color,
     isLyricsModeEnabled: Boolean,
     syncedLyrics: List<LyricLine>?,
+    parsedLyrics: ParsedLyrics?,
     plainLyrics: String?,
     isLyricsLoading: Boolean,
     lyricsError: Throwable?,
@@ -199,85 +182,41 @@ fun FullPlayer(
     selectedProvider: String?,
     onProviderSelected: (String) -> Unit,
     dragModifier: Modifier = Modifier,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onArtworkSlotChanged: (Rect?) -> Unit = {}
 ) {
     val isDark = isSystemInDarkTheme()
-    val contentColor = if (isDark) Color.White else Color(0xFF1C1B1F)
-    val contentSecondary = if (isDark) Color.White.copy(alpha = 0.6f) else Color(0xFF1C1B1F).copy(alpha = 0.6f)
-
-    val dynamicAccentColor = remember(accentColor, isDark) {
-        val hsl = FloatArray(3)
-        androidx.core.graphics.ColorUtils.colorToHSL(accentColor.toArgb(), hsl)
-        if (hsl[1] < 0.08f) {
-            // Monochromatic / Grayscale
-            if (isDark) Color.White else Color(0xFF1C1B1F)
-        } else {
-            if (isDark) {
-                accentColor
-            } else {
-                hsl[2] = hsl[2].coerceAtMost(0.45f)
-                hsl[1] = hsl[1].coerceAtLeast(0.6f)
-                Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
-            }
-        }
-    }
-
-    val backgroundBrush = remember(uiState.playerBackgroundColor, isDark) {
-        val playerColor = Color(uiState.playerBackgroundColor)
-        val finalColor = deriveArtworkSurfaceColor(
-            sourceColor = playerColor,
-            isDark = isDark,
-            darkLightness = 0.155f,
-            lightLightness = 0.835f,
-            darkSaturationRange = 0.32f..0.54f,
-            lightSaturationRange = 0.30f..0.48f
-        )
-        androidx.compose.ui.graphics.SolidColor(finalColor)
-    }
+    val colorScheme = MaterialTheme.colorScheme
+    val contentColor = colorScheme.onSurface
+    val contentSecondary = colorScheme.onSurfaceVariant
+    val accentColorRole = colorScheme.primary
+    val onAccentColor = colorScheme.onPrimary
+    val surfaceColor = colorScheme.surface
 
     val haptic = LocalHapticFeedback.current
-    val hasLyrics = !syncedLyrics.isNullOrEmpty() || !plainLyrics.isNullOrBlank()
-    val currentSongId = uiState.currentSong?.id
-    var lastLyricsFetchSongId by remember { mutableStateOf<Long?>(null) }
-    val context = LocalContext.current
-    
-    // Sliding Queue Drawer State
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reducedMotion = rememberReducedMotion()
+
     val isQueueExpanded by viewModel.isQueueExpanded.collectAsStateWithLifecycle()
     val isShuffleEnabled by viewModel.isShuffleEnabled.collectAsStateWithLifecycle()
     val repeatMode by viewModel.repeatMode.collectAsStateWithLifecycle()
     val currentSongIndex by viewModel.currentSongIndex.collectAsStateWithLifecycle()
     val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
 
-    // Unify BackHandler to collapse the sliding Queue drawer first
-    BackHandler(enabled = isLyricsModeEnabled || isQueueExpanded) {
-        if (isLyricsModeEnabled) {
-            onLyricsModeChanged(false)
-        } else if (isQueueExpanded) {
-            viewModel.setQueueExpanded(false)
-        }
-    }
-
-    // Sleep Timer State & Controller Dialog state
     var showSleepTimerDialog by remember { mutableStateOf(false) }
+    var showProvidersSheet by remember { mutableStateOf(false) }
     val sleepTimerMode by viewModel.sleepTimerMode.collectAsStateWithLifecycle()
     val sleepTimerEndTime by viewModel.sleepTimerEndTime.collectAsStateWithLifecycle()
-    
-    val lyricsBackgroundBrush = remember(uiState.playerBackgroundColor, isDark) {
-        val playerColor = Color(uiState.playerBackgroundColor)
-        val finalColor = deriveArtworkSurfaceColor(
-            sourceColor = playerColor,
-            isDark = isDark,
-            darkLightness = 0.145f,
-            lightLightness = 0.825f,
-            darkSaturationRange = 0.32f..0.54f,
-            lightSaturationRange = 0.30f..0.48f
-        )
-        androidx.compose.ui.graphics.SolidColor(finalColor)
+
+    val currentSongId = uiState.currentSong?.id
+    var lastLyricsFetchSongId by remember { mutableStateOf<Long?>(null) }
+
+    BackHandler(enabled = isQueueExpanded) {
+        viewModel.setQueueExpanded(false)
     }
 
-    // Trigger lyrics load when enabled
-    LaunchedEffect(isLyricsModeEnabled, currentSongId) {
-        if (!isLyricsModeEnabled) return@LaunchedEffect
+    // Lyrics are visible by default; fetch them for the current song once.
+    LaunchedEffect(currentSongId) {
         if (currentSongId == null) {
             lastLyricsFetchSongId = null
             return@LaunchedEffect
@@ -288,142 +227,293 @@ fun FullPlayer(
         }
     }
 
-    Box(
+    val lyricsScrim by animateFloatAsState(
+        targetValue = if (isLyricsModeEnabled) 1f else 0f,
+        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 320),
+        label = "LyricsScrim"
+    )
+    val backgroundBrush = remember(surfaceColor, lyricsScrim) {
+        Brush.verticalGradient(
+            0f to surfaceColor.copy(alpha = 1f - 0.35f * lyricsScrim),
+            0.5f to surfaceColor.copy(alpha = 1f - 0.22f * lyricsScrim),
+            1f to surfaceColor.copy(alpha = 1f - 0.06f * lyricsScrim)
+        )
+    }
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(backgroundBrush)
-            .then(if (isQueueExpanded || isLyricsModeEnabled) Modifier else dragModifier) // Drag down anywhere to collapse
+            .then(if (isQueueExpanded || isLyricsModeEnabled) Modifier else dragModifier)
     ) {
-        val configuration = LocalConfiguration.current
-        val screenWidth = configuration.screenWidthDp.dp
-        val screenHeight = configuration.screenHeightDp.dp
-        val albumArtSize = screenWidth * 0.9f
-
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val statusBarTopDp = with(density) { androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(this).toDp() }
-        val minTopOffset = statusBarTopDp + 68.dp // Removed 16.dp extra gap
-
-        // Calculate top offset to perfectly match yEndPx in PlayerBottomSheetCompose
-        val topOffset = ((screenHeight - albumArtSize) / 2f - 220.dp).coerceAtLeast(minTopOffset)
-
-        var lyricsButtonCenterInRoot by remember { mutableStateOf<Offset?>(null) }
-        val lyricsRevealProgress by animateFloatAsState(
-            targetValue = if (isLyricsModeEnabled) 1f else 0f,
-            animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing),
-            label = "LyricsCircularReveal"
-        )
-
-        // Tie the visibility/readiness directly to the lyricsRevealProgress animation state
-        val lyricsContentReady = lyricsRevealProgress > 0.8f
+        val compact = maxHeight < 640.dp
+        val horizontalPadding = if (compact) 16.dp else 20.dp
+        val verticalPadding = if (compact) 6.dp else 10.dp
+        val headerHeight = if (compact) 44.dp else 52.dp
+        val controlRowHeight = if (compact) 56.dp else 64.dp
+        val controlIconSize = if (compact) 40.dp else 44.dp
+        val smallGap = if (compact) 2.dp else 4.dp
+        val titleStyle = if (compact) {
+            MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+        } else {
+            MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+        }
+        val artistStyle = if (compact) {
+            MaterialTheme.typography.bodySmall
+        } else {
+            MaterialTheme.typography.bodyMedium
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header Row (Nav controls + collapse) - Symmetric centering
+            // Compact header: collapse, context, lyrics sources.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .height(headerHeight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onCollapse) {
+                IconButton(
+                    onClick = onCollapse,
+                    modifier = Modifier.size(44.dp)
+                ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_keyboard_arrow_down),
-                        contentDescription = "Collapse Player",
-                        tint = contentColor.copy(alpha = 0.8f),
-                        modifier = Modifier.size(28.dp)
+                        contentDescription = "Cerrar reproductor",
+                        tint = contentColor,
+                        modifier = Modifier.size(26.dp)
                     )
                 }
 
                 Text(
-                    text = "NOW PLAYING",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "REPRODUCIENDO",
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = contentSecondary
+                    color = contentSecondary,
+                    textAlign = TextAlign.Center,
+                    letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing * 1.4f,
+                    modifier = Modifier.weight(1f)
                 )
 
-                Spacer(modifier = Modifier.size(48.dp))
-            }
-
-            Spacer(modifier = Modifier.height(topOffset - (statusBarTopDp + 68.dp)))
-
-            // Album Art Container Placeholder (ArtworkPager is rendered at this absolute position)
-            Box(
-                modifier = Modifier
-                    .size(albumArtSize)
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Metadata row: title/artist
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f)
+                IconButton(
+                    onClick = { showProvidersSheet = true },
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    Text(
-                        text = uiState.currentSong?.title ?: "Unknown Title",
-                        style = MaterialTheme.typography.headlineMediumEmphasized,
-                        fontWeight = FontWeight.Bold,
-                        color = contentColor,
-                        maxLines = 1,
-                        modifier = Modifier.basicMarqueeWithFadedEdges()
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = uiState.currentSong?.artist ?: "Unknown Artist",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = contentSecondary,
-                        maxLines = 1,
-                        modifier = Modifier.basicMarqueeWithFadedEdges()
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Fuentes de letras",
+                        tint = contentColor,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(smallGap))
 
-            // Premium YT Music style horizontal control chips row
+            // Adaptive stage: remaining height drives lyrics or the square cover slot.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isLyricsModeEnabled) {
+                    FullScreenLyricsOverlay(
+                        currentSong = uiState.currentSong,
+                        parsedLyrics = parsedLyrics,
+                        syncedLyrics = syncedLyrics,
+                        plainLyrics = plainLyrics,
+                        isLoading = isLyricsLoading,
+                        lyricsError = lyricsError,
+                        currentPositionProvider = currentPositionProvider,
+                        contentColor = contentColor,
+                        contentSecondary = contentSecondary,
+                        dynamicAccentColor = accentColorRole,
+                        reducedMotion = reducedMotion,
+                        onRetryLyrics = onRetryLyrics,
+                        onFetchLyrics = onFetchLyrics,
+                        onSeekTo = onSeekTo,
+                        providerResults = providerResults,
+                        selectedProvider = selectedProvider,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val side = min(maxWidth.value, maxHeight.value).coerceAtLeast(0f).dp
+                        Box(
+                            modifier = Modifier
+                                .size(side)
+                                .onGloballyPositioned { coords ->
+                                    onArtworkSlotChanged(coords.boundsInRoot())
+                                }
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(smallGap))
+
+            // Metadata
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = uiState.currentSong?.title ?: "Sin título",
+                    style = titleStyle,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(if (compact) 0.dp else 2.dp))
+                Text(
+                    text = uiState.currentSong?.artist ?: "Artista desconocido",
+                    style = artistStyle,
+                    color = contentSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(smallGap))
+
+            // Progress
+            WavySliderWithLabels(
+                currentPositionProvider = currentPositionProvider,
+                duration = uiState.duration,
+                isPlaying = uiState.isPlaying,
+                onSeekTo = onSeekTo,
+                dynamicAccentColor = accentColorRole,
+                contentColor = contentColor,
+                contentSecondary = contentSecondary,
+                isDark = isDark,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(smallGap))
+
+            // Compact control row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .layout { measurable, constraints ->
-                        val pad = 20.dp.roundToPx()
-                        val placeable = measurable.measure(
-                            constraints.copy(
-                                maxWidth = constraints.maxWidth + 2 * pad
-                            )
-                        )
-                        layout(placeable.width - 2 * pad, placeable.height) {
-                            placeable.place(-pad, 0)
-                        }
-                    }
+                    .height(controlRowHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                ControlIconButton(
+                    iconRes = R.drawable.ic_shuffle,
+                    contentDescription = "Aleatorio",
+                    onClick = { viewModel.toggleShuffle() },
+                    tint = if (isShuffleEnabled) accentColorRole else contentSecondary,
+                    containerColor = Color.Transparent,
+                    buttonSize = controlIconSize
+                )
+                ControlIconButton(
+                    iconRes = R.drawable.ic_skip_previous,
+                    contentDescription = "Anterior",
+                    onClick = onPreviousClick,
+                    tint = contentColor,
+                    containerColor = colorScheme.surfaceContainerHigh,
+                    buttonSize = controlIconSize
+                )
+                PlayPauseButton(
+                    isPlaying = uiState.isPlaying,
+                    onClick = onPlayPauseClick,
+                    containerColor = accentColorRole,
+                    contentColor = onAccentColor,
+                    buttonSize = controlRowHeight
+                )
+                ControlIconButton(
+                    iconRes = R.drawable.ic_skip_next,
+                    contentDescription = "Siguiente",
+                    onClick = onNextClick,
+                    tint = contentColor,
+                    containerColor = colorScheme.surfaceContainerHigh,
+                    buttonSize = controlIconSize
+                )
+                ControlIconButton(
+                    iconRes = if (repeatMode == PlayerSharedViewModel.REPEAT_ONE) {
+                        R.drawable.ic_repeat_one
+                    } else {
+                        R.drawable.ic_repeat
+                    },
+                    contentDescription = "Repetir",
+                    onClick = { viewModel.toggleLoopMode() },
+                    tint = if (repeatMode != PlayerSharedViewModel.REPEAT_OFF) {
+                        accentColorRole
+                    } else {
+                        contentSecondary
+                    },
+                    containerColor = Color.Transparent,
+                    buttonSize = controlIconSize
+                )
+            }
+
+            Spacer(modifier = Modifier.height(smallGap))
+
+            // Compact chips row: lyrics toggle is first so it is always reachable.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Spacer(modifier = Modifier.width(12.dp))
-
+                val lyricsStatus = when {
+                    parsedLyrics?.isUntimed == true -> "sin sincronizar"
+                    parsedLyrics?.isSynced == true || !syncedLyrics.isNullOrEmpty() -> "sincronizadas"
+                    isLyricsLoading -> "cargando…"
+                    else -> null
+                }
                 PillChip(
-                    icon = painterResource(id = if (uiState.isCurrentSongFavorite) R.drawable.ic_thumbup else R.drawable.ic_outline_thumbup),
+                    icon = painterResource(id = R.drawable.ic_lyrics),
+                    label = "Letras",
+                    supportingLabel = lyricsStatus,
+                    isSelected = isLyricsModeEnabled,
+                    onClick = {
+                        val turningOn = !isLyricsModeEnabled
+                        onLyricsModeChanged(turningOn)
+                        if (turningOn && parsedLyrics == null && syncedLyrics.isNullOrEmpty() &&
+                            plainLyrics.isNullOrBlank() && !isLyricsLoading
+                        ) {
+                            onFetchLyrics()
+                        }
+                    },
+                    contentColor = contentColor,
+                    accentColor = accentColorRole,
+                    isDark = isDark,
+                    modifier = Modifier.semantics {
+                        contentDescription = if (isLyricsModeEnabled) {
+                            "Ocultar letras y ver portada"
+                        } else {
+                            "Mostrar letras"
+                        }
+                    }
+                )
+                PillChip(
+                    icon = painterResource(
+                        id = if (uiState.isCurrentSongFavorite) R.drawable.ic_thumbup else R.drawable.ic_outline_thumbup
+                    ),
                     label = "Like",
                     isSelected = uiState.isCurrentSongFavorite,
                     onClick = onFavoriteClick,
                     contentColor = contentColor,
-                    accentColor = dynamicAccentColor,
+                    accentColor = accentColorRole,
                     isDark = isDark
                 )
-
-                // Interactive Music Haptics Chip inside the same row
                 PillChip(
                     icon = painterResource(id = R.drawable.ic_haptic),
                     label = "Music Haptics",
@@ -433,36 +523,20 @@ fun FullPlayer(
                         onHapticChipClick()
                     },
                     contentColor = contentColor,
-                    accentColor = dynamicAccentColor,
+                    accentColor = accentColorRole,
                     isDark = isDark
                 )
-
-                // Interactive Lyrics Chip inside the same row
                 PillChip(
-                    icon = painterResource(id = R.drawable.ic_lyrics),
-                    label = "Lyrics",
-                    isSelected = isLyricsModeEnabled,
+                    icon = painterResource(id = R.drawable.ic_queue_music),
+                    label = "Cola",
                     onClick = {
-                        onLyricsModeChanged(true)
-                        if (currentSongId != null && lastLyricsFetchSongId != currentSongId && !hasLyrics && !isLyricsLoading) {
-                            lastLyricsFetchSongId = currentSongId
-                            onFetchLyrics()
-                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.setQueueExpanded(true)
                     },
                     contentColor = contentColor,
-                    accentColor = dynamicAccentColor,
-                    isDark = isDark,
-                    modifier = Modifier.onGloballyPositioned { coordinates ->
-                        val position = coordinates.positionInRoot()
-                        lyricsButtonCenterInRoot = Offset(
-                            x = position.x + coordinates.size.width / 2f,
-                            y = position.y + coordinates.size.height / 2f
-                        )
-                    }
+                    accentColor = accentColorRole,
+                    isDark = isDark
                 )
-
-
-
                 PillChip(
                     icon = painterResource(id = R.drawable.ic_share),
                     label = "Share",
@@ -478,223 +552,10 @@ fun FullPlayer(
                         context.startActivity(Intent.createChooser(shareIntent, "Share Track"))
                     },
                     contentColor = contentColor,
-                    accentColor = dynamicAccentColor,
+                    accentColor = accentColorRole,
                     isDark = isDark
                 )
-
-                Spacer(modifier = Modifier.width(12.dp))
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Premium Wavy Seek Bar (Isolated)
-            WavySliderWithLabels(
-                currentPositionProvider = currentPositionProvider,
-                duration = uiState.duration,
-                isPlaying = uiState.isPlaying,
-                onSeekTo = onSeekTo,
-                dynamicAccentColor = dynamicAccentColor,
-                contentColor = contentColor,
-                contentSecondary = contentSecondary,
-                isDark = isDark
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            androidx.compose.material3.ButtonGroup(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                expandedRatio = 0.3f,
-                overflowIndicator = {}
-            ) {
-                val scope = this
-                customItem(
-                    buttonGroupContent = {
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val isPressed by interactionSource.collectIsPressedAsState()
-                        val cornerRadius by animateDpAsState(
-                            targetValue = if (isPressed) 12.dp else 28.dp,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            ),
-                            label = "PrevCorner"
-                        )
-                        androidx.compose.material3.Button(
-                            onClick = onPreviousClick,
-                            modifier = with(scope) {
-                                Modifier
-                                    .animateWidth(interactionSource)
-                                    .weight(1f)
-                                    .height(76.dp)
-                            },
-                            interactionSource = interactionSource,
-                            shape = RoundedCornerShape(cornerRadius),
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = contentColor.copy(alpha = if (isDark) 0.08f else 0.06f),
-                                contentColor = contentColor
-                            ),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_skip_previous),
-                                    contentDescription = "Previous Song",
-                                    modifier = Modifier.size(36.dp)
-                                )
-                            }
-                        }
-                    },
-                    menuContent = {}
-                )
-                customItem(
-                    buttonGroupContent = {
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val isPressed by interactionSource.collectIsPressedAsState()
-                        val cornerRadius by animateDpAsState(
-                            targetValue = if (isPressed) 12.dp else 28.dp,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            ),
-                            label = "PlayCorner"
-                        )
-                        androidx.compose.material3.Button(
-                            onClick = onPlayPauseClick,
-                            modifier = with(scope) {
-                                Modifier
-                                    .animateWidth(interactionSource)
-                                    .weight(1.2f)
-                                    .height(76.dp)
-                            },
-                            interactionSource = interactionSource,
-                            shape = RoundedCornerShape(cornerRadius),
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = dynamicAccentColor,
-                                contentColor = if (isDark) Color(0xFF1C1B1F) else Color.White
-                            ),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = if (uiState.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                                    contentDescription = if (uiState.isPlaying) "Pause" else "Play",
-                                    modifier = Modifier.size(42.dp)
-                                )
-                            }
-                        }
-                    },
-                    menuContent = {}
-                )
-                customItem(
-                    buttonGroupContent = {
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val isPressed by interactionSource.collectIsPressedAsState()
-                        val cornerRadius by animateDpAsState(
-                            targetValue = if (isPressed) 12.dp else 28.dp,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            ),
-                            label = "NextCorner"
-                        )
-                        androidx.compose.material3.Button(
-                            onClick = onNextClick,
-                            modifier = with(scope) {
-                                Modifier
-                                    .animateWidth(interactionSource)
-                                    .weight(1f)
-                                    .height(76.dp)
-                            },
-                            interactionSource = interactionSource,
-                            shape = RoundedCornerShape(cornerRadius),
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = contentColor.copy(alpha = if (isDark) 0.08f else 0.06f),
-                                contentColor = contentColor
-                            ),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_skip_next),
-                                    contentDescription = "Next Song",
-                                    modifier = Modifier.size(36.dp)
-                                )
-                            }
-                        }
-                    },
-                    menuContent = {}
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Swipe Up / Click Chevron Up Indicator to expand Queue
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures { _, dragAmount ->
-                            if (dragAmount < -10f && !isQueueExpanded && !isLyricsModeEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.setQueueExpanded(true)
-                            }
-                        }
-                    }
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        viewModel.setQueueExpanded(true)
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_keyboard_arrow_down),
-                    contentDescription = "Open Queue",
-                    tint = contentColor.copy(alpha = 0.5f),
-                    modifier = Modifier
-                        .size(32.dp)
-                        .graphicsLayer { rotationZ = 180f }
-                )
-            }
-        }
-
-        if (lyricsRevealProgress > 0f) {
-            FullScreenLyricsOverlay(
-                currentSong = uiState.currentSong,
-                syncedLyrics = syncedLyrics,
-                plainLyrics = plainLyrics,
-                isLoading = isLyricsLoading,
-                lyricsError = lyricsError,
-                currentPositionProvider = currentPositionProvider,
-                contentReady = lyricsContentReady,
-                backgroundBrush = lyricsBackgroundBrush,
-                revealProgressProvider = { lyricsRevealProgress },
-                revealCenterProvider = { lyricsButtonCenterInRoot },
-                contentColor = contentColor,
-                contentSecondary = contentSecondary,
-                dynamicAccentColor = dynamicAccentColor,
-                onRetryLyrics = onRetryLyrics,
-                onFetchLyrics = onFetchLyrics,
-                onSeekTo = onSeekTo,
-                providerResults = providerResults,
-                selectedProvider = selectedProvider,
-                onProviderSelected = onProviderSelected,
-                modifier = Modifier.fillMaxSize()
-            )
         }
 
         // --- CUSTOM EMBEDDED SLIDING PLAY QUEUE ---
@@ -713,27 +574,88 @@ fun FullPlayer(
             onToggleLoopMode = { viewModel.toggleLoopMode() },
             onShowSleepTimerDialog = { showSleepTimerDialog = true },
             playerBackgroundColor = uiState.playerBackgroundColor,
-            dynamicAccentColor = dynamicAccentColor,
+            dynamicAccentColor = accentColorRole,
             isDark = isDark
         )
 
-        // --- Standalone Sleep Timer Bottom Sheet ---
         if (showSleepTimerDialog) {
             SleepTimerBottomSheet(
                 onDismissRequest = { showSleepTimerDialog = false },
                 sleepTimerEndTime = sleepTimerEndTime,
                 sleepTimerMode = sleepTimerMode,
-                onStartTimer = { mins ->
-                    viewModel.startCustomSleepTimer(mins)
-                },
-                onCancelTimer = {
-                    viewModel.cancelSleepTimer()
-                },
+                onStartTimer = { mins -> viewModel.startCustomSleepTimer(mins) },
+                onCancelTimer = { viewModel.cancelSleepTimer() },
                 onSetEndOfSong = { enable ->
-                    if (enable) viewModel.setSleepTimerMode(PlayerSharedViewModel.SleepTimerMode.END_OF_SONG)
-                    else viewModel.cancelSleepTimer()
+                    if (enable) {
+                        viewModel.setSleepTimerMode(PlayerSharedViewModel.SleepTimerMode.END_OF_SONG)
+                    } else {
+                        viewModel.cancelSleepTimer()
+                    }
                 }
             )
         }
+
+        if (showProvidersSheet) {
+            LyricsProvidersSheet(
+                onDismissRequest = { showProvidersSheet = false },
+                providerResults = providerResults,
+                selectedProvider = selectedProvider,
+                onProviderSelected = onProviderSelected,
+                onRefindClick = onRetryLyrics
+            )
+        }
+    }
+}
+
+@Composable
+private fun ControlIconButton(
+    iconRes: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    tint: Color,
+    containerColor: Color,
+    buttonSize: Dp
+) {
+    Box(
+        modifier = Modifier
+            .size(buttonSize)
+            .clip(CircleShape)
+            .background(containerColor)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(buttonSize * 0.55f)
+        )
+    }
+}
+
+@Composable
+private fun PlayPauseButton(
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    containerColor: Color,
+    contentColor: Color,
+    buttonSize: Dp
+) {
+    Box(
+        modifier = Modifier
+            .size(buttonSize)
+            .clip(CircleShape)
+            .background(containerColor)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(
+                id = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+            ),
+            contentDescription = if (isPlaying) "Pausar" else "Reproducir",
+            tint = contentColor,
+            modifier = Modifier.size(buttonSize * 0.52f)
+        )
     }
 }

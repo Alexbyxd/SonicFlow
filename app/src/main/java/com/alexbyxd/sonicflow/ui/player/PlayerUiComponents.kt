@@ -1,5 +1,10 @@
 package com.alexbyxd.sonicflow.ui.player
 
+import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -22,6 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -100,16 +106,16 @@ internal fun PillChip(
     accentColor: Color,
     isDark: Boolean,
     isSelected: Boolean = false,
+    supportingLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
     val backgroundColor = if (isSelected) {
-        accentColor.copy(alpha = if (isDark) 0.25f else 0.18f)
+        accentColor
     } else {
-        contentColor.copy(alpha = if (isDark) 0.08f else 0.06f)
+        MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    
-    val tintColor = if (isSelected) accentColor else contentColor.copy(alpha = 0.8f)
-    
+    val tintColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else contentColor
+
     Box(
         modifier = modifier
             .height(36.dp)
@@ -148,8 +154,56 @@ internal fun PillChip(
                 fontSize = 12.sp,
                 color = tintColor
             )
+            if (!supportingLabel.isNullOrBlank()) {
+                Text(
+                    text = supportingLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 11.sp,
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
+}
+
+/**
+ * Reads the system animator duration scale and recomposes if it changes.
+ * A scale of 0 means the user asked the system for reduced motion (S3).
+ */
+@Composable
+internal fun rememberReducedMotion(): Boolean {
+    val context = LocalContext.current
+    var reduced by remember { mutableStateOf(isAnimatorScaleZero(context)) }
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                reduced = isAnimatorScaleZero(context)
+            }
+        }
+        runCatching {
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+                false,
+                observer
+            )
+        }
+        onDispose {
+            runCatching { resolver.unregisterContentObserver(observer) }
+        }
+    }
+    return reduced
+}
+
+private fun isAnimatorScaleZero(context: Context): Boolean {
+    val scale = runCatching {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+    }.getOrDefault(1f)
+    return scale == 0f
 }
 
 @Composable

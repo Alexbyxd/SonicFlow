@@ -7,6 +7,7 @@ import com.alexbyxd.sonicflow.data.lyrics.LyricLine
 import com.alexbyxd.sonicflow.data.lyrics.LyricsRepository
 import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
 import com.alexbyxd.sonicflow.data.lyrics.LyricsState
+import com.alexbyxd.sonicflow.data.lyrics.ParsedLyrics
 import com.alexbyxd.sonicflow.model.SongItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,10 @@ class PlayerLyricsStateController(private val logTag: String) {
     private val _syncedLyrics = MutableStateFlow<List<LyricLine>?>(null)
     val syncedLyrics: StateFlow<List<LyricLine>?> = _syncedLyrics.asStateFlow()
 
+    /** Timing-explicit parse result shared with the karaoke player (T1/T3). */
+    private val _parsedLyrics = MutableStateFlow<ParsedLyrics?>(null)
+    val parsedLyrics: StateFlow<ParsedLyrics?> = _parsedLyrics.asStateFlow()
+
     private val _plainLyrics = MutableStateFlow<String?>(null)
     val plainLyrics: StateFlow<String?> = _plainLyrics.asStateFlow()
 
@@ -31,7 +36,8 @@ class PlayerLyricsStateController(private val logTag: String) {
     private val _error = MutableStateFlow<Throwable?>(null)
     val error: StateFlow<Throwable?> = _error.asStateFlow()
 
-    private val _isLyricsModeEnabled = MutableStateFlow(false)
+    // Lyrics are visible by default inside the player (S1).
+    private val _isLyricsModeEnabled = MutableStateFlow(true)
     val isLyricsModeEnabled: StateFlow<Boolean> = _isLyricsModeEnabled.asStateFlow()
 
     private val _lyricsState = MutableStateFlow(LyricsState.IDLE)
@@ -55,6 +61,7 @@ class PlayerLyricsStateController(private val logTag: String) {
         activeLyricsSongId = song?.id
         _syncedLyrics.value = null
         _plainLyrics.value = null
+        _parsedLyrics.value = null
         _error.value = null
         _isLoading.value = false
         _lyricsState.value = LyricsState.IDLE
@@ -74,6 +81,7 @@ class PlayerLyricsStateController(private val logTag: String) {
         _lyricsState.value = LyricsState.IDLE
         _syncedLyrics.value = null
         _plainLyrics.value = null
+        _parsedLyrics.value = null
         _error.value = null
         _providerResults.value = emptyMap()
         _selectedProvider.value = null
@@ -104,6 +112,7 @@ class PlayerLyricsStateController(private val logTag: String) {
         // Reset state
         _syncedLyrics.value = null
         _plainLyrics.value = null
+        _parsedLyrics.value = null
         _error.value = null
         _lyricsState.value = LyricsState.IDLE
         _providerResults.value = emptyMap()
@@ -187,10 +196,9 @@ class PlayerLyricsStateController(private val logTag: String) {
             override fun onLyricsUpgraded(betterResult: LyricsResult) {
                 if (!isActiveLyricsRequest(requestSongId)) return
 
-                if (_selectedProvider.value == null && !betterResult.syncedLyrics.isNullOrEmpty()) {
-                    val lines = LrcParser.parse(betterResult.syncedLyrics)
-                    _syncedLyrics.value = lines
-                    _plainLyrics.value = null
+                val upgradedSynced = betterResult.syncedLyrics
+                if (_selectedProvider.value == null && !upgradedSynced.isNullOrEmpty()) {
+                    applySyncedLyrics(upgradedSynced)
                     _lyricsState.value = LyricsState.SUCCESS
                     if (logUpgrades) {
                         _statusMessage.value = "Upgraded to synced lyrics from ${betterResult.providerName}"
@@ -249,6 +257,7 @@ class PlayerLyricsStateController(private val logTag: String) {
                     } else if (best != null && best.isInstrumental) {
                         _syncedLyrics.value = null
                         _plainLyrics.value = null
+                        _parsedLyrics.value = null
                         _lyricsState.value = LyricsState.FAILED
                         _error.value = Exception(instrumentalMessage)
                     }
@@ -261,14 +270,35 @@ class PlayerLyricsStateController(private val logTag: String) {
         return activeLyricsSongId == requestSongId
     }
 
-    private fun applyLyricsResult(result: LyricsResult) {
-        if (!result.syncedLyrics.isNullOrEmpty()) {
-            val lines = LrcParser.parse(result.syncedLyrics)
-            _syncedLyrics.value = lines
-            _plainLyrics.value = null
-        } else if (!result.plainLyrics.isNullOrEmpty()) {
+    private fun applySyncedLyrics(raw: String) {
+        val parsed = LrcParser.parseResult(raw)
+        if (parsed.isEmpty) {
+            _parsedLyrics.value = null
             _syncedLyrics.value = null
-            _plainLyrics.value = result.plainLyrics
+            _plainLyrics.value = raw
+            return
+        }
+        _parsedLyrics.value = parsed
+        if (parsed.isSynced) {
+            _syncedLyrics.value = parsed.lines
+            _plainLyrics.value = null
+        } else {
+            // Content that looked synced but carried no real timestamps stays static (T1).
+            _syncedLyrics.value = null
+            _plainLyrics.value = raw
+        }
+    }
+
+    private fun applyLyricsResult(result: LyricsResult) {
+        val rawSynced = result.syncedLyrics
+        val rawPlain = result.plainLyrics
+        if (!rawSynced.isNullOrEmpty()) {
+            applySyncedLyrics(rawSynced)
+        } else if (!rawPlain.isNullOrEmpty()) {
+            val parsed = LrcParser.parseResult(rawPlain)
+            _syncedLyrics.value = null
+            _plainLyrics.value = rawPlain
+            _parsedLyrics.value = parsed.takeIf { !it.isEmpty }
         }
     }
 
