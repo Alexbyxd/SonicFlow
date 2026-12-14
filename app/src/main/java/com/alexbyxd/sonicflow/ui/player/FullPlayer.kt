@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -51,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -247,20 +249,37 @@ fun FullPlayer(
         animationSpec = tween(durationMillis = if (reducedMotion) 0 else 320),
         label = "LyricsScrim"
     )
-    val backgroundBrush = remember(surfaceColor, lyricsScrim) {
+    // S15: the scrim sits above the blurred cover, not at 65-94% opacity on
+    // top of it, so the backdrop actually reads while text keeps AA contrast.
+    val backdropScrimBrush = remember(surfaceColor, lyricsScrim) {
         Brush.verticalGradient(
-            0f to surfaceColor.copy(alpha = 1f - 0.35f * lyricsScrim),
-            0.5f to surfaceColor.copy(alpha = 1f - 0.22f * lyricsScrim),
-            1f to surfaceColor.copy(alpha = 1f - 0.06f * lyricsScrim)
+            0f to surfaceColor.copy(alpha = 0.46f * lyricsScrim),
+            0.5f to surfaceColor.copy(alpha = 0.54f * lyricsScrim),
+            1f to surfaceColor.copy(alpha = 0.76f * lyricsScrim)
         )
     }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(backgroundBrush)
+            .background(surfaceColor)
             .then(if (isQueueExpanded || isLyricsModeEnabled) Modifier else dragModifier)
     ) {
+        if (lyricsScrim > 0f) {
+            BlurredArtworkBackdrop(
+                song = uiState.currentSong,
+                resolvedOnlineUrl = uiState.currentSong?.id?.let { artworkUrls[it] },
+                accentColor = accentColorRole,
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = lyricsScrim }
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(backdropScrimBrush)
+            )
+        }
         val compact = maxHeight < 640.dp
         val horizontalPadding = if (compact) 16.dp else 20.dp
         val verticalPadding = if (compact) 6.dp else 10.dp
@@ -411,6 +430,8 @@ fun FullPlayer(
                         translatedLyrics = translatedLyrics,
                         isShowingTranslation = isShowingTranslation,
                         translationNotice = translationNotice,
+                        isTranslating = translationState.status == LyricsTranslationStatus.TRANSLATING,
+                        translationNoticeIsError = translationState.status == LyricsTranslationStatus.FAILED,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -538,7 +559,8 @@ fun FullPlayer(
                     accentColor = accentColorRole,
                     onAccentColor = onAccentColor,
                     contentColor = contentColor,
-                    buttonSize = controlIconSize
+                    buttonSize = controlIconSize,
+                    reducedMotion = reducedMotion
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -652,6 +674,15 @@ fun FullPlayer(
     }
 }
 
+private enum class TranslateButtonVisual {
+    TRANSLATING,
+    TRANSLATED_ACTIVE,
+    TRANSLATED_IDLE,
+    ALREADY_IN_LANGUAGE,
+    FAILED,
+    IDLE
+}
+
 @Composable
 private fun TranslateActionButton(
     translationState: LyricsTranslationState,
@@ -660,14 +691,20 @@ private fun TranslateActionButton(
     accentColor: Color,
     onAccentColor: Color,
     contentColor: Color,
-    buttonSize: Dp
+    buttonSize: Dp,
+    reducedMotion: Boolean
 ) {
     val status = translationState.status
     val isActive = status == LyricsTranslationStatus.TRANSLATED && translationState.isShowingTranslation
-    val containerColor = if (isActive) accentColor else MaterialTheme.colorScheme.surfaceContainerHigh
+    val containerColor = when {
+        isActive -> accentColor
+        status == LyricsTranslationStatus.TRANSLATING -> accentColor.copy(alpha = 0.16f)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
     val tint = when {
         isActive -> onAccentColor
         status == LyricsTranslationStatus.FAILED -> MaterialTheme.colorScheme.error
+        status == LyricsTranslationStatus.TRANSLATING -> accentColor
         else -> contentColor
     }
     val enabled = hasLyrics &&
@@ -686,6 +723,15 @@ private fun TranslateActionButton(
         LyricsTranslationStatus.FAILED -> stringResource(R.string.lyrics_translate_failed)
         LyricsTranslationStatus.IDLE -> stringResource(R.string.player_chip_translate)
     }
+    val visual = when {
+        status == LyricsTranslationStatus.TRANSLATING -> TranslateButtonVisual.TRANSLATING
+        status == LyricsTranslationStatus.ALREADY_IN_LANGUAGE -> TranslateButtonVisual.ALREADY_IN_LANGUAGE
+        status == LyricsTranslationStatus.FAILED -> TranslateButtonVisual.FAILED
+        status == LyricsTranslationStatus.TRANSLATED && translationState.isShowingTranslation ->
+            TranslateButtonVisual.TRANSLATED_ACTIVE
+        status == LyricsTranslationStatus.TRANSLATED -> TranslateButtonVisual.TRANSLATED_IDLE
+        else -> TranslateButtonVisual.IDLE
+    }
 
     Box(
         modifier = Modifier
@@ -696,25 +742,60 @@ private fun TranslateActionButton(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        if (status == LyricsTranslationStatus.TRANSLATING) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(buttonSize * 0.45f),
-                strokeWidth = 2.dp,
-                color = tint
-            )
-        } else {
-            Icon(
-                painter = painterResource(
-                    id = if (status == LyricsTranslationStatus.ALREADY_IN_LANGUAGE) {
-                        R.drawable.ic_check
-                    } else {
-                        R.drawable.ic_translate
+        Crossfade(
+            targetState = visual,
+            animationSpec = tween(durationMillis = if (reducedMotion) 0 else 220),
+            label = "TranslateButtonVisual",
+            modifier = Modifier.fillMaxSize()
+        ) { state ->
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                when (state) {
+                    TranslateButtonVisual.TRANSLATING -> {
+                        if (reducedMotion) {
+                            // Static ring arc when motion is reduced.
+                            CircularProgressIndicator(
+                                progress = { 0.68f },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(2.dp),
+                                strokeWidth = 2.5.dp,
+                                color = accentColor,
+                                trackColor = accentColor.copy(alpha = 0.16f)
+                            )
+                        } else {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(2.dp),
+                                strokeWidth = 2.5.dp,
+                                color = accentColor,
+                                trackColor = accentColor.copy(alpha = 0.16f)
+                            )
+                        }
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_translate),
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(buttonSize * 0.42f)
+                        )
                     }
-                ),
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(buttonSize * 0.5f)
-            )
+                    else -> Icon(
+                        painter = painterResource(
+                            id = if (state == TranslateButtonVisual.ALREADY_IN_LANGUAGE) {
+                                R.drawable.ic_check
+                            } else {
+                                R.drawable.ic_translate
+                            }
+                        ),
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(buttonSize * 0.5f)
+                    )
+                }
+            }
         }
     }
 }

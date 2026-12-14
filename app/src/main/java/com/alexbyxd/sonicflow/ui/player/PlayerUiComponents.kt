@@ -5,6 +5,11 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -20,10 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
@@ -339,5 +348,91 @@ internal fun LyricsMetadataFooter(
                 maxLines = 1
             )
         }
+    }
+}
+
+
+/**
+ * S14: branded translating treatment. Subtle shimmer and progress ring; the
+ * shimmer stops under reduced motion but the indicator and label stay legible.
+ */
+@Composable
+internal fun TranslatingStatusPill(
+    label: String,
+    accentColor: Color,
+    contentColor: Color,
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val shimmerOffset = if (reducedMotion) {
+        null
+    } else {
+        val transition = rememberInfiniteTransition(label = "TranslatingShimmer")
+        transition.animateFloat(
+            initialValue = -0.5f,
+            targetValue = 1.5f,
+            animationSpec = infiniteRepeatable(tween(durationMillis = 1400, easing = LinearEasing)),
+            label = "TranslatingShimmerOffset"
+        )
+    }
+
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(containerColor)
+            .drawWithCache {
+                val shimmerBrush = Brush.horizontalGradient(
+                    0f to Color.Transparent,
+                    0.5f to accentColor.copy(alpha = 0.32f),
+                    1f to Color.Transparent
+                )
+                val borderBrush = Brush.horizontalGradient(
+                    0f to accentColor.copy(alpha = 0.65f),
+                    1f to accentColor.copy(alpha = 0.20f)
+                )
+                onDrawBehind {
+                    val offset = shimmerOffset?.value
+                    if (offset != null) {
+                        val band = size.width * 0.42f
+                        val centerX = size.width * offset
+                        drawRect(
+                            brush = shimmerBrush,
+                            topLeft = Offset(centerX - band, 0f),
+                            size = Size(band * 2f, size.height)
+                        )
+                    }
+                    drawRoundRect(
+                        brush = borderBrush,
+                        cornerRadius = CornerRadius(size.height / 2f),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
+            }
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (reducedMotion) {
+            CircularProgressIndicator(
+                progress = { 0.62f },
+                modifier = Modifier.size(14.dp),
+                strokeWidth = 2.dp,
+                color = accentColor,
+                trackColor = accentColor.copy(alpha = 0.18f)
+            )
+        } else {
+            CircularProgressIndicator(
+                modifier = Modifier.size(14.dp),
+                strokeWidth = 2.dp,
+                color = accentColor,
+                trackColor = accentColor.copy(alpha = 0.18f)
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = contentColor
+        )
     }
 }

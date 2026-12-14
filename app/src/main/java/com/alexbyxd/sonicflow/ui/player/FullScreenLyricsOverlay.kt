@@ -1,5 +1,10 @@
 package com.alexbyxd.sonicflow.ui.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,6 +76,8 @@ internal fun FullScreenLyricsOverlay(
     translatedLyrics: ParsedLyrics? = null,
     isShowingTranslation: Boolean = false,
     translationNotice: String? = null,
+    isTranslating: Boolean = false,
+    translationNoticeIsError: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val fallbackParsed = remember(syncedLyrics) {
@@ -92,24 +99,54 @@ internal fun FullScreenLyricsOverlay(
         when {
             resolved != null && !resolved.isEmpty -> {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    if (!translationNotice.isNullOrBlank()) {
+                    val statusVisible = isTranslating || !translationNotice.isNullOrBlank()
+                    AnimatedVisibility(
+                        visible = statusVisible,
+                        enter = fadeIn(tween(if (reducedMotion) 0 else 200)),
+                        exit = fadeOut(tween(if (reducedMotion) 0 else 140))
+                    ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 6.dp, bottom = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = translationNotice,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = contentSecondary,
-                                modifier = Modifier
-                                    .background(
-                                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        CircleShape
+                            Crossfade(
+                                targetState = if (isTranslating) {
+                                    TRANSLATING_STATUS_KEY
+                                } else {
+                                    translationNotice.orEmpty()
+                                },
+                                animationSpec = tween(if (reducedMotion) 0 else 240),
+                                label = "TranslationStatus"
+                            ) { state ->
+                                when {
+                                    state == TRANSLATING_STATUS_KEY -> TranslatingStatusPill(
+                                        label = translationNotice
+                                            ?: stringResource(R.string.lyrics_translate_busy),
+                                        accentColor = dynamicAccentColor,
+                                        contentColor = contentColor,
+                                        reducedMotion = reducedMotion
                                     )
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
+                                    state.isNotBlank() -> Text(
+                                        text = state,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = if (translationNoticeIsError) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            contentSecondary
+                                        },
+                                        modifier = Modifier
+                                            .background(
+                                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                CircleShape
+                                            )
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                     Box(
@@ -127,6 +164,7 @@ internal fun FullScreenLyricsOverlay(
                                 },
                                 contentColor = contentColor,
                                 contentSecondary = contentSecondary,
+                                reducedMotion = reducedMotion,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
@@ -160,6 +198,7 @@ internal fun FullScreenLyricsOverlay(
                     translations = translatedLines,
                     contentColor = contentColor,
                     contentSecondary = contentSecondary,
+                    reducedMotion = reducedMotion,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -409,3 +448,5 @@ private fun getSegmentedShape(index: Int, count: Int): androidx.compose.ui.graph
         else -> RoundedCornerShape(inner)
     }
 }
+
+private const val TRANSLATING_STATUS_KEY = "\u0000translating"

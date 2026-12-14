@@ -37,6 +37,7 @@ class LyricsFetchManager private constructor(context: Context) {
     private val cacheManager: LyricsCacheManager = LyricsCacheManager(context)
     private val providerStats: ProviderStats = ProviderStats(context)
     private val telemetry: LyricsTelemetry = LyricsTelemetry()
+    private val embeddedLyricsProvider: LyricsProvider = EmbeddedLyricsProvider()
     private val router: ProviderRouter
     private val backgroundExecutor: ExecutorService
     private val mainHandler: Handler = Handler(Looper.getMainLooper())
@@ -136,6 +137,19 @@ class LyricsFetchManager private constructor(context: Context) {
             currentTrackKey = track.getCacheKey()
 
             telemetry.logSearchStart(track)
+
+            // S11: local lyrics (sidecar / embedded tags) always win and never
+            // touch the network, so files carrying lyrics work fully offline.
+            val localLyrics = embeddedLyricsProvider.search(track)
+            if (localLyrics != null && localLyrics.hasLyrics()) {
+                cacheManager.put(track, localLyrics)
+                telemetry.logResult(localLyrics, "LOCAL_FILE")
+                mainHandler.post {
+                    callback.onProviderResult(localLyrics.providerName.orEmpty(), localLyrics)
+                    callback.onLyricsFound(localLyrics)
+                }
+                return@submit
+            }
 
             // Check cache first (fully safe on background thread)
             val cached = cacheManager.get(track)

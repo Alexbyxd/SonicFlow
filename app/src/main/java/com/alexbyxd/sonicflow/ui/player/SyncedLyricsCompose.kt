@@ -1,9 +1,12 @@
 package com.alexbyxd.sonicflow.ui.player
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -124,7 +127,7 @@ internal fun SyncedLyricsCompose(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.Start,
             contentPadding = PaddingValues(
                 start = 12.dp,
                 end = 12.dp,
@@ -188,26 +191,16 @@ private fun LyricLineItem(
     )
 
     val baseColor = lerp(contentSecondary, contentColor, emphasis)
-    val fontSize = if (translation == null) {
-        (18f + 10f * emphasis).sp
-    } else {
-        (20f + 8f * emphasis).sp
-    }
-    val lineHeight = if (translation == null) {
-        (26f + 10f * emphasis).sp
-    } else {
-        (27f + 9f * emphasis).sp
-    }
+    // S12: size and weight are constant across active/inactive states so the
+    // list never re-measures or re-lays out when the active line changes.
+    // Active emphasis is purely colour (animated smoothly) and the karaoke fill.
+    val originalWeight = if (translation != null) FontWeight.Bold else FontWeight.SemiBold
     val style = MaterialTheme.typography.bodyLarge.copy(
         fontFamily = GoogleSansFlexNonRounded,
-        fontSize = fontSize,
-        lineHeight = lineHeight,
-        fontWeight = if (translation != null) {
-            FontWeight.Bold
-        } else {
-            if (emphasis > 0.5f) FontWeight.Bold else FontWeight.Medium
-        },
-        textAlign = TextAlign.Center,
+        fontSize = 20.sp,
+        lineHeight = 27.sp,
+        fontWeight = originalWeight,
+        textAlign = TextAlign.Start,
         platformStyle = PlatformTextStyle(includeFontPadding = false)
     )
 
@@ -221,8 +214,8 @@ private fun LyricLineItem(
                 indication = null,
                 onClick = onClick
             )
-            .padding(vertical = if (isActive) 8.dp else 5.dp),
-        contentAlignment = Alignment.Center
+            .padding(vertical = 6.dp),
+        contentAlignment = Alignment.CenterStart
     ) {
         val originalText: @Composable () -> Unit = {
             if (isKaraokeLine) {
@@ -252,33 +245,40 @@ private fun LyricLineItem(
                     text = line.content,
                     style = style,
                     color = baseColor,
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
-        if (translation == null) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             originalText()
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(if (isActive) 4.dp else 2.dp)
+            AnimatedVisibility(
+                visible = translation != null,
+                enter = fadeIn(tween(if (reducedMotion) 0 else 220)),
+                exit = fadeOut(tween(if (reducedMotion) 0 else 140))
             ) {
-                originalText()
+                val translationText = translation ?: return@AnimatedVisibility
                 Text(
-                    text = translation,
+                    text = translationText,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = GoogleSansFlexNonRounded,
-                        fontSize = (14f + 3f * emphasis).sp,
-                        lineHeight = (19f + 4f * emphasis).sp,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
                         fontWeight = FontWeight.Normal,
-                        textAlign = TextAlign.Center,
+                        textAlign = TextAlign.Start,
                         platformStyle = PlatformTextStyle(includeFontPadding = false)
                     ),
-                    color = lerp(contentSecondary, contentColor, emphasis * 0.55f),
-                    textAlign = TextAlign.Center,
+                    color = lerp(
+                        contentSecondary.copy(alpha = 0.80f),
+                        contentSecondary,
+                        emphasis
+                    ),
+                    textAlign = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -306,7 +306,7 @@ private fun KaraokeText(
             text = text,
             style = style,
             color = baseColor,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
             onTextLayout = { textLayout = it }
         )
@@ -314,7 +314,7 @@ private fun KaraokeText(
             text = text,
             style = style,
             color = fillColor,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -431,6 +431,7 @@ internal fun StaticLyricsCompose(
     contentColor: Color,
     contentSecondary: Color,
     translations: List<String>? = null,
+    reducedMotion: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val visibleRows = remember(lines, translations) {
@@ -477,7 +478,8 @@ internal fun StaticLyricsCompose(
                             fontFamily = GoogleSansFlexNonRounded,
                             fontSize = 20.sp,
                             lineHeight = 28.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Start
                         ),
                         color = contentColor,
                         modifier = Modifier.fillMaxWidth()
@@ -485,30 +487,38 @@ internal fun StaticLyricsCompose(
                 } else {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = row.original,
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontFamily = GoogleSansFlexNonRounded,
-                                fontSize = 22.sp,
-                                lineHeight = 30.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 21.sp,
+                                lineHeight = 29.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Start
                             ),
                             color = contentColor,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text(
-                            text = row.translation,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = GoogleSansFlexNonRounded,
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp,
-                                fontWeight = FontWeight.Normal
-                            ),
-                            color = contentSecondary,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = fadeIn(tween(if (reducedMotion) 0 else 220))
+                        ) {
+                            Text(
+                                text = row.translation,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = GoogleSansFlexNonRounded,
+                                    fontSize = 15.sp,
+                                    lineHeight = 22.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    textAlign = TextAlign.Start
+                                ),
+                                color = contentSecondary.copy(alpha = 0.85f),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }

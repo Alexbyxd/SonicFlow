@@ -1,13 +1,15 @@
 package com.alexbyxd.sonicflow.data.lyrics.providers
 
-import android.media.MediaMetadataRetriever
 import android.util.Log
+import com.alexbyxd.sonicflow.data.lyrics.EmbeddedLyricsReader
 import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
 import com.alexbyxd.sonicflow.data.lyrics.TrackMetadata
 
 /**
- * Reads embedded lyrics from ID3 tags (USLT/SYLT) using MediaMetadataRetriever.
- * Highest trust level since lyrics come from the file itself.
+ * Reads lyrics from local sources before any network provider is consulted:
+ * a same-basename `.lrc` sidecar, then embedded ID3v2 (USLT/SYLT/TXXX) and
+ * Vorbis comments (FLAC/OGG). Highest trust level since the lyrics come from
+ * the file itself and work offline.
  */
 class EmbeddedLyricsProvider : LyricsProvider {
 
@@ -21,50 +23,18 @@ class EmbeddedLyricsProvider : LyricsProvider {
 
     override fun search(track: TrackMetadata): LyricsResult? {
         if (track.filePath.isEmpty()) return null
-
-        val retriever = MediaMetadataRetriever()
-        try {
-            retriever.setDataSource(track.filePath)
-
-            // Try to get lyrics from METADATA_KEY_LYRICS (ID3 USLT tag)
-            // Note: Not all Android versions/devices support this; as of API 24+
-            // we can usually read it if the tag exists.
-            // We use reflection-safe approach since the constant value is known (29).
-            var lyrics: String? = null
-            try {
-                // METADATA_KEY_LYRICS is not in all versions, but value is a known constant
-                lyrics = retriever.extractMetadata(29) // MediaMetadataRetriever.METADATA_KEY_LYRICS
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not extract lyrics metadata key: ${e.message}")
-            }
-
-            if (!lyrics.isNullOrBlank()) {
-                val trimmed = lyrics.trim()
-                val result = LyricsResult(
-                    providerName = getName(),
-                    matchedTitle = track.cleanedTitle,
-                    matchedArtist = track.cleanedArtist,
-                    matchedDuration = track.durationMs / 1000f
-                )
-
-                // Check if embedded lyrics are synced (LRC format)
-                if (trimmed.matches("(?s).*\\[\\d{2}:\\d{2}\\.\\d{2,3}].*".toRegex())) {
-                    result.setSyncedLyrics(trimmed)
-                }
-                result.plainLyrics = trimmed.replace("\\[\\d{2}:\\d{2}\\.\\d{2,3}]".toRegex(), "").trim()
-
-                Log.d(TAG, "Found embedded lyrics for: ${track.cleanedTitle} (synced=${result.isSynced})")
-                return result
-            }
+        return try {
+            val found = EmbeddedLyricsReader.read(track.filePath) ?: return null
+            val result = EmbeddedLyricsReader.toLyricsResult(found, track)
+            Log.d(
+                TAG,
+                "Found local lyrics for ${track.cleanedTitle} via ${found.source} " +
+                    "(synced=${result.isSynced}, wordByWord=${result.isWordByWord})"
+            )
+            result
         } catch (e: Exception) {
-            Log.w(TAG, "Failed reading file: ${track.filePath} — ${e.message}")
-        } finally {
-            try {
-                retriever.release()
-            } catch (_: Exception) {
-            }
+            Log.w(TAG, "Failed reading local lyrics from ${track.filePath}: ${e.message}")
+            null
         }
-
-        return null
     }
 }
