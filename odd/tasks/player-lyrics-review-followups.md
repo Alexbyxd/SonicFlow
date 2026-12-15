@@ -139,3 +139,19 @@ Commit `0fb54450` · lineage `review-ee9e601fe679cfdc` · 536 líneas · lentes:
 - **R2-003** · *"The recap stream uses null as its initial collected value and immediately renders that null as the no-stats empty state. Loading and genuinely empty data are therefore conflated, allowing the empty-state copy to appear while recap data is still pending and preventing the UI from expressing those states differently."*
 - **R3-002** · *"The bottom-navigation hide/show decision compares each individual consumed.y delta against a fixed 10 px threshold without accumulating motion. A slow drag whose per-dispatch deltas remain within the threshold never calls either animation, so the new behavior fails for realistic slow scrolling."*
 - **R3-003** · *"The header renders an enabled clickable Surface with recap-stats content description but an empty onClick handler. Tapping it exposes button feedback and semantics while performing no action."*
+
+### Slice 7 corregido — re-review (`59e3c31`, lineage `review-01bc21e657476a13`)
+
+R3-001 (CRITICAL, escalado) **corregido**: `HomeRecapContent` recibe `onOpenLibrary` y el estado vacío vuelve a mostrar el botón "Abrir biblioteca" (`home_open_library`); `HomeScreen` pasa el callback. Re-review con lentes legibilidad + confiabilidad: **aprobado**. Hallazgos informativos nuevos:
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:224` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:43-46` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:157-159` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:223-224` | WARNING | Pendiente de decidir |
+
+- **R2-001** · *"The stats badge is rendered as an enabled clickable Surface with an empty onClick handler. It exposes a tappable control and a stats content description but performs no action, so its apparent behavior is dead and misleading."*
+- **R2-002** · *"The nested-scroll callback hides and shows bottom navigation using unnamed -10f and 10f thresholds. The literals do not explain their units or scroll intent, making the threshold behavior opaque and fragile when scroll handling is adjusted."*
+- **R3-001** · *"The Listen Again playback callback calls playSong directly without establishing the playback queue, and silently drops entries that recentSongItem cannot resolve. The baseline Home playback helper called setSongList before playSong, so this path can make next/previous or auto-advance use a stale queue, or make a tap do nothing for a track no longer present locally."*
+- **R3-002** · *"The recap header exposes the stats icon as a clickable Surface, but its onClick is an empty lambda. Users and accessibility services see an actionable control whose activation has no observable effect."*
