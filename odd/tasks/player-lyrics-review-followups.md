@@ -171,3 +171,17 @@ Commit `7378026c` · lineage `review-6b0ef5295d092783` · 301 líneas · lentes:
 - **R2-002** · *"Album-id validity is expressed only as the inline `albumId > 0L` filter in `groupAlbums`, while search resolves `albumNames[song.albumId]` for every id. Consequently an invalid id can still match and return an album name in search if the external map contains that key, making the catalog rules inconsistent and dependent on caller-provided map hygiene. Centralize or explicitly document the validity rule."*
 - **R2-003** · *"`dateAdded` is carried by the public data class and participates in generated equality, hashing, and string output, but no catalog operation reads it and the tests only copy it through the helper. This dead state suggests date-added ordering or filtering is supported and can cause unrelated changes to affect song equality. Remove it until needed or document the intended contract."*
 - **R3-001** · *"Dominant-album-artist selection is input-order dependent when two artist labels have equal counts and differ only by case, because the comparator falls through to the case-folded name without a raw-name tie-breaker. Stable sorting then selects whichever variant appeared first in albumSongs, so reordering the same valid songs can change CatalogAlbum.artist."*
+
+## Slice 9 partido — C1 `refactor(library): extract shared library helpers`
+
+Commit `0d233ba` · lineage `review-287d370337cb6fc8` · 286 líneas (2 paths) · lentes: readability, reliability. **Aprobado** (dos intentos cayeron por `ECONNRESET` del relay; el tercero pasó).
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:180-193` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:44` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:195` | WARNING | Pendiente de decidir |
+
+- **R2-001** · *"The KDoc promises the artboard's `color-mix(accent 58%, dark)`, but `blendColors(accent, background, 0.38f)` yields 62% accent and 38% background; after failure, the code jumps to 0.55 toward a different `scrim` and never checks fractions 0.39-0.54. Neither the changed blend target nor the gap is documented, so the intended selected-tab color path is ambiguous and visual tuning can silently alter the contrast behavior."*
+- **R2-002** · *"`toCatalogSong`, `LibraryBackgroundCover`, `accentForWhiteText`, and `formatArtistAlbum` are newly added but have no call site in either changed path; `blendColors` is only reached from the uncalled `accentForWhiteText`. This leaves a large unexercised helper surface whose expected caller or feature cannot be inferred."*
+- **R3-001** · *"accentForWhiteText returns scrim unconditionally when no sampled candidate reaches 4.5:1. Because scrim is a parameter and neither its luminance nor alpha is verified, a lighter or translucent custom scrim can make the helper silently return a background that still fails its documented white-text contrast guarantee."*
