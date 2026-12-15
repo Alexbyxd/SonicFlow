@@ -78,6 +78,7 @@ internal fun FullScreenLyricsOverlay(
     translationNotice: String? = null,
     isTranslating: Boolean = false,
     translationNoticeIsError: Boolean = false,
+    lyricStatusCaption: String? = null,
     modifier: Modifier = Modifier
 ) {
     val fallbackParsed = remember(syncedLyrics) {
@@ -99,56 +100,16 @@ internal fun FullScreenLyricsOverlay(
         when {
             resolved != null && !resolved.isEmpty -> {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    val statusVisible = isTranslating || !translationNotice.isNullOrBlank()
-                    AnimatedVisibility(
-                        visible = statusVisible,
-                        enter = fadeIn(tween(if (reducedMotion) 0 else 200)),
-                        exit = fadeOut(tween(if (reducedMotion) 0 else 140))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp, bottom = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Crossfade(
-                                targetState = if (isTranslating) {
-                                    TRANSLATING_STATUS_KEY
-                                } else {
-                                    translationNotice.orEmpty()
-                                },
-                                animationSpec = tween(if (reducedMotion) 0 else 240),
-                                label = "TranslationStatus"
-                            ) { state ->
-                                when {
-                                    state == TRANSLATING_STATUS_KEY -> TranslatingStatusPill(
-                                        label = translationNotice
-                                            ?: stringResource(R.string.lyrics_translate_busy),
-                                        accentColor = dynamicAccentColor,
-                                        contentColor = contentColor,
-                                        reducedMotion = reducedMotion
-                                    )
-                                    state.isNotBlank() -> Text(
-                                        text = state,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = if (translationNoticeIsError) {
-                                            MaterialTheme.colorScheme.error
-                                        } else {
-                                            contentSecondary
-                                        },
-                                        modifier = Modifier
-                                            .background(
-                                                MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                CircleShape
-                                            )
-                                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    LyricsStatusHeader(
+                        lyricStatusCaption = lyricStatusCaption,
+                        translationNotice = translationNotice,
+                        isTranslating = isTranslating,
+                        translationNoticeIsError = translationNoticeIsError,
+                        accentColor = dynamicAccentColor,
+                        contentColor = contentColor,
+                        contentSecondary = contentSecondary,
+                        reducedMotion = reducedMotion
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -193,18 +154,50 @@ internal fun FullScreenLyricsOverlay(
                 } else {
                     null
                 }
-                StaticLyricsCompose(
-                    lines = originalLines,
-                    translations = translatedLines,
-                    contentColor = contentColor,
-                    contentSecondary = contentSecondary,
-                    reducedMotion = reducedMotion,
-                    modifier = Modifier.fillMaxSize()
-                )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    LyricsStatusHeader(
+                        lyricStatusCaption = lyricStatusCaption,
+                        translationNotice = translationNotice,
+                        isTranslating = isTranslating,
+                        translationNoticeIsError = translationNoticeIsError,
+                        accentColor = dynamicAccentColor,
+                        contentColor = contentColor,
+                        contentSecondary = contentSecondary,
+                        reducedMotion = reducedMotion
+                    )
+                    StaticLyricsCompose(
+                        lines = originalLines,
+                        translations = translatedLines,
+                        contentColor = contentColor,
+                        contentSecondary = contentSecondary,
+                        reducedMotion = reducedMotion,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                }
             }
 
             isLoading -> {
-                LyricsLoadingState()
+                Column(modifier = Modifier.fillMaxSize()) {
+                    LyricsStatusHeader(
+                        lyricStatusCaption = lyricStatusCaption,
+                        translationNotice = translationNotice,
+                        isTranslating = isTranslating,
+                        translationNoticeIsError = translationNoticeIsError,
+                        accentColor = dynamicAccentColor,
+                        contentColor = contentColor,
+                        contentSecondary = contentSecondary,
+                        reducedMotion = reducedMotion
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        LyricsLoadingState()
+                    }
+                }
             }
 
             lyricsError != null -> {
@@ -219,6 +212,83 @@ internal fun FullScreenLyricsOverlay(
                     message = stringResource(R.string.lyrics_not_loaded),
                     onRetry = onFetchLyrics
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LyricsStatusHeader(
+    lyricStatusCaption: String?,
+    translationNotice: String?,
+    isTranslating: Boolean,
+    translationNoticeIsError: Boolean,
+    accentColor: Color,
+    contentColor: Color,
+    contentSecondary: Color,
+    reducedMotion: Boolean
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // S21: the lyric-state caption is the single status line right above the
+        // lyrics block (it absorbed the old untimed notice inside the static list).
+        if (!lyricStatusCaption.isNullOrBlank()) {
+            Text(
+                text = lyricStatusCaption,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = contentSecondary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 4.dp)
+            )
+        }
+        val statusVisible = isTranslating || !translationNotice.isNullOrBlank()
+        AnimatedVisibility(
+            visible = statusVisible,
+            enter = fadeIn(tween(if (reducedMotion) 0 else 200)),
+            exit = fadeOut(tween(if (reducedMotion) 0 else 140))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Crossfade(
+                    targetState = if (isTranslating) {
+                        TRANSLATING_STATUS_KEY
+                    } else {
+                        translationNotice.orEmpty()
+                    },
+                    animationSpec = tween(if (reducedMotion) 0 else 240),
+                    label = "TranslationStatus"
+                ) { state ->
+                    when {
+                        state == TRANSLATING_STATUS_KEY -> TranslatingStatusPill(
+                            label = translationNotice
+                                ?: stringResource(R.string.lyrics_translate_busy),
+                            accentColor = accentColor,
+                            contentColor = contentColor,
+                            reducedMotion = reducedMotion
+                        )
+                        state.isNotBlank() -> Text(
+                            text = state,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = if (translationNoticeIsError) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                contentSecondary
+                            },
+                            modifier = Modifier
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    CircleShape
+                                )
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
             }
         }
     }

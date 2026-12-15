@@ -712,6 +712,8 @@ private fun Context.findActivity(): Activity? {
 @Composable
 fun SettingsScreenContent(
     onOpenEffects: () -> Unit = {},
+    openAboutRequest: Boolean = false,
+    onOpenAboutHandled: () -> Unit = {},
     viewModel: SettingsViewModel = androidx.lifecycle.viewmodel.compose.viewModel(LocalContext.current.findActivity() as androidx.activity.ComponentActivity),
     playerSharedViewModel: PlayerSharedViewModel = androidx.lifecycle.viewmodel.compose.viewModel(LocalContext.current.findActivity() as androidx.activity.ComponentActivity)
 ) {
@@ -746,6 +748,7 @@ fun SettingsScreenContent(
     val hapticPlayPause by viewModel.hapticPlayPause.collectAsStateWithLifecycle()
     val hapticQueue by viewModel.hapticQueue.collectAsStateWithLifecycle()
     val hapticFavorite by viewModel.hapticFavorite.collectAsStateWithLifecycle()
+    val isHapticsEnabled by playerSharedViewModel.isHapticsEnabled.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
 
@@ -801,6 +804,15 @@ fun SettingsScreenContent(
     LaunchedEffect(Unit) { viewModel.calculateCacheSize() }
 
     val navController = rememberNavController()
+    LaunchedEffect(openAboutRequest) {
+        if (openAboutRequest) {
+            navController.navigate(SettingsRoute.About.route) {
+                popUpTo(SettingsRoute.Main.route) { inclusive = false }
+                launchSingleTop = true
+            }
+            onOpenAboutHandled()
+        }
+    }
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val canPop = currentBackStackEntry?.destination?.route != SettingsRoute.Main.route
 
@@ -916,6 +928,8 @@ fun SettingsScreenContent(
             HapticsScreen(
                 navController = navController,
                 hasHaptics = viewModel.hasHaptics,
+                isHapticsEnabled = isHapticsEnabled,
+                onHapticsEnabledChange = { playerSharedViewModel.setHapticsEnabled(it) },
                 vibrationStrength = vibrationStrength,
                 onVibrationStrengthChange = { viewModel.setVibrationStrength(it) },
                 hapticPlayPause = hapticPlayPause,
@@ -1977,6 +1991,8 @@ private fun VolumeNormalizationRow(
 private fun HapticsScreen(
     navController: androidx.navigation.NavController,
     hasHaptics: Boolean,
+    isHapticsEnabled: Boolean,
+    onHapticsEnabledChange: (Boolean) -> Unit,
     vibrationStrength: Float,
     onVibrationStrengthChange: (Float) -> Unit,
     hapticPlayPause: Boolean,
@@ -2005,6 +2021,13 @@ private fun HapticsScreen(
             SettingsGroupCard(buildList {
                 if (!hasHaptics) {
                     add { HapticsNotSupported() }
+                }
+                add {
+                    HapticToggleRow(
+                        stringResource(R.string.settings_haptics_enabled_title),
+                        stringResource(R.string.settings_haptics_enabled_subtitle),
+                        isHapticsEnabled, onHapticsEnabledChange, hasHaptics
+                    )
                 }
                 add { VibrationStrengthRow(vibrationStrength, onVibrationStrengthChange, hasHaptics) }
             })

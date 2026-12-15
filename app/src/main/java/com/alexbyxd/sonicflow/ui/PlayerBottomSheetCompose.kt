@@ -300,6 +300,9 @@ fun BoxScope.UnifiedPlayerMiniAndFullLayers(
     onCollapse: () -> Unit,
     onExpand: () -> Unit,
     dragModifier: Modifier,
+    onOpenEffects: () -> Unit = {},
+    onEditCurrentSong: (SongItem) -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     onArtworkSlotChanged: (Rect?) -> Unit = {}
 ) {
     val currentSong = uiState.currentSong ?: return
@@ -364,6 +367,9 @@ fun BoxScope.UnifiedPlayerMiniAndFullLayers(
             accentColor = baseAccentColor,
             context = context,
             onCollapse = onCollapse,
+            onOpenEffects = onOpenEffects,
+            onEditCurrentSong = onEditCurrentSong,
+            onOpenAbout = onOpenAbout,
             dragModifier = dragModifier,
             modifier = Modifier.fillMaxSize(),
             onArtworkSlotChanged = onArtworkSlotChanged
@@ -699,6 +705,9 @@ fun Modifier.miniPlayerDismissHorizontalGesture(
 @Composable
 fun PlayerBottomSheetCompose(
     viewModel: PlayerSharedViewModel,
+    onOpenEffects: () -> Unit = {},
+    onEditCurrentSong: (SongItem) -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -1067,6 +1076,20 @@ fun PlayerBottomSheetCompose(
                                 containerHeight = containerHeight,
                                 onCollapse = { currentSheetContentState = PlayerSheetState.COLLAPSED },
                                 onExpand = { currentSheetContentState = PlayerSheetState.EXPANDED },
+                                // The expanded sheet paints above the NavHost, so drop
+                                // it first and let its collapse animation reveal the route.
+                                onOpenEffects = {
+                                    currentSheetContentState = PlayerSheetState.COLLAPSED
+                                    onOpenEffects()
+                                },
+                                onEditCurrentSong = { song ->
+                                    currentSheetContentState = PlayerSheetState.COLLAPSED
+                                    onEditCurrentSong(song)
+                                },
+                                onOpenAbout = {
+                                    currentSheetContentState = PlayerSheetState.COLLAPSED
+                                    onOpenAbout()
+                                },
                                 dragModifier = verticalDragModifier,
                                 onArtworkSlotChanged = { artworkSlotInRoot = it }
                             )

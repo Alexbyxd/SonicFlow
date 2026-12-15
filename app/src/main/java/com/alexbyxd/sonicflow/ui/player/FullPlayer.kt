@@ -32,7 +32,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -93,6 +97,9 @@ fun FullPlayerScreen(
     accentColor: Color,
     context: Context,
     onCollapse: () -> Unit,
+    onOpenEffects: () -> Unit = {},
+    onEditCurrentSong: (SongItem) -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     dragModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
     onArtworkSlotChanged: (Rect?) -> Unit = {}
@@ -143,9 +150,9 @@ fun FullPlayerScreen(
         },
         onPreviousClick = { viewModel.playPreviousSong() },
         onNextClick = { viewModel.playNextSong(force = true) },
-        onHapticChipClick = {
-            viewModel.setHapticsEnabled(!uiState.isHapticsEnabled)
-        },
+        onOpenEffects = onOpenEffects,
+        onEditCurrentSong = onEditCurrentSong,
+        onOpenAbout = onOpenAbout,
         onLyricsModeChanged = { enabled -> viewModel.setLyricsModeEnabled(enabled) },
         onFetchLyrics = { viewModel.fetchLyricsForCurrentSong() },
         onRetryLyrics = { viewModel.retryLyrics() },
@@ -186,7 +193,9 @@ fun FullPlayer(
     onPlayPauseClick: () -> Unit,
     onPreviousClick: () -> Unit,
     onNextClick: () -> Unit,
-    onHapticChipClick: () -> Unit,
+    onOpenEffects: () -> Unit = {},
+    onEditCurrentSong: (SongItem) -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     onLyricsModeChanged: (Boolean) -> Unit,
     onFetchLyrics: () -> Unit,
     onRetryLyrics: () -> Unit,
@@ -222,10 +231,12 @@ fun FullPlayer(
 
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showProvidersSheet by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
     val sleepTimerMode by viewModel.sleepTimerMode.collectAsStateWithLifecycle()
     val sleepTimerEndTime by viewModel.sleepTimerEndTime.collectAsStateWithLifecycle()
 
-    val currentSongId = uiState.currentSong?.id
+    val currentSong = uiState.currentSong
+    val currentSongId = currentSong?.id
     var lastLyricsFetchSongId by remember { mutableStateOf<Long?>(null) }
 
     BackHandler(enabled = isQueueExpanded) {
@@ -315,6 +326,19 @@ fun FullPlayer(
             }
             LyricsTranslationStatus.IDLE -> null
         }
+        val lyricStatusCaption = when (
+            resolveLyricStatusCaption(
+                parsed = parsedLyrics,
+                hasSyncedLines = !syncedLyrics.isNullOrEmpty(),
+                hasPlainLyrics = !plainLyrics.isNullOrBlank(),
+                isLoading = isLyricsLoading
+            )
+        ) {
+            LyricStatusCaption.UNTIMED -> stringResource(R.string.lyrics_status_static)
+            LyricStatusCaption.SYNCED -> stringResource(R.string.lyrics_status_synced)
+            LyricStatusCaption.LOADING -> stringResource(R.string.lyrics_status_loading)
+            LyricStatusCaption.NONE -> null
+        }
         val hasOriginalLyrics = parsedLyrics?.isEmpty == false ||
             !syncedLyrics.isNullOrEmpty() ||
             !plainLyrics.isNullOrBlank()
@@ -376,16 +400,112 @@ fun FullPlayer(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(
-                    onClick = { showProvidersSheet = true },
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.player_lyrics_sources),
-                        tint = contentColor,
-                        modifier = Modifier.size(22.dp)
-                    )
+                Box {
+                    IconButton(
+                        onClick = { showOverflowMenu = true },
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.player_more_options),
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showOverflowMenu,
+                        onDismissRequest = { showOverflowMenu = false }
+                    ) {
+                        PlayerOverflowOrder.forEach { item ->
+                            when (item) {
+                                PlayerOverflowItem.LYRICS_SOURCES -> DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.player_lyrics_sources)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_lyrics),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showProvidersSheet = true
+                                    }
+                                )
+                                PlayerOverflowItem.EQUALIZER -> DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.player_chip_equalizer)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Equalizer,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenEffects()
+                                    }
+                                )
+                                PlayerOverflowItem.SLEEP_TIMER -> DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.player_menu_sleep_timer)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_timer),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showSleepTimerDialog = true
+                                    }
+                                )
+                                PlayerOverflowItem.EDIT_TAGS -> DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.player_chip_edit_tags)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    enabled = currentSong != null,
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        currentSong?.let(onEditCurrentSong)
+                                    }
+                                )
+                                PlayerOverflowItem.SHARE -> DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.player_chip_share)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_share),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onShareClick()
+                                    }
+                                )
+                                PlayerOverflowItem.APP_DETAILS -> DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.player_menu_app_details)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_info),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenAbout()
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
                 IconButton(
                     onClick = onCollapse,
@@ -432,6 +552,7 @@ fun FullPlayer(
                         translationNotice = translationNotice,
                         isTranslating = translationState.status == LyricsTranslationStatus.TRANSLATING,
                         translationNoticeIsError = translationState.status == LyricsTranslationStatus.FAILED,
+                        lyricStatusCaption = lyricStatusCaption,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -461,70 +582,72 @@ fun FullPlayer(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val lyricsStatus = when {
-                    parsedLyrics?.isUntimed == true -> stringResource(R.string.lyrics_status_untimed)
-                    parsedLyrics?.isSynced == true || !syncedLyrics.isNullOrEmpty() -> stringResource(R.string.lyrics_status_synced)
-                    isLyricsLoading -> stringResource(R.string.lyrics_status_loading)
-                    else -> null
-                }
                 val lyricsToggleDescription = stringResource(
                     if (isLyricsModeEnabled) R.string.player_hide_lyrics else R.string.player_show_lyrics
                 )
-                PillChip(
-                    icon = painterResource(id = R.drawable.ic_lyrics),
-                    label = stringResource(R.string.player_chip_lyrics),
-                    supportingLabel = lyricsStatus,
-                    isSelected = isLyricsModeEnabled,
-                    onClick = {
-                        val turningOn = !isLyricsModeEnabled
-                        onLyricsModeChanged(turningOn)
-                        if (turningOn && parsedLyrics == null && syncedLyrics.isNullOrEmpty() &&
-                            plainLyrics.isNullOrBlank() && !isLyricsLoading
-                        ) {
-                            onFetchLyrics()
-                        }
-                    },
-                    contentColor = contentColor,
-                    accentColor = accentColorRole,
-                    isDark = isDark,
-                    modifier = Modifier.semantics {
-                        contentDescription = lyricsToggleDescription
+                PlayerChipOrder.forEach { chip ->
+                    when (chip) {
+                        PlayerChipKind.LYRICS -> PillChip(
+                            icon = painterResource(id = R.drawable.ic_lyrics),
+                            label = stringResource(R.string.player_chip_lyrics),
+                            isSelected = isLyricsModeEnabled,
+                            onClick = {
+                                val turningOn = !isLyricsModeEnabled
+                                onLyricsModeChanged(turningOn)
+                                if (turningOn && parsedLyrics == null && syncedLyrics.isNullOrEmpty() &&
+                                    plainLyrics.isNullOrBlank() && !isLyricsLoading
+                                ) {
+                                    onFetchLyrics()
+                                }
+                            },
+                            contentColor = contentColor,
+                            accentColor = accentColorRole,
+                            isDark = isDark,
+                            modifier = Modifier.semantics {
+                                contentDescription = lyricsToggleDescription
+                            }
+                        )
+                        PlayerChipKind.LIKE -> PillChip(
+                            icon = painterResource(
+                                id = if (uiState.isCurrentSongFavorite) R.drawable.ic_thumbup else R.drawable.ic_outline_thumbup
+                            ),
+                            label = stringResource(R.string.player_chip_like),
+                            isSelected = uiState.isCurrentSongFavorite,
+                            onClick = onFavoriteClick,
+                            contentColor = contentColor,
+                            accentColor = accentColorRole,
+                            isDark = isDark
+                        )
+                        PlayerChipKind.QUEUE -> PillChip(
+                            icon = painterResource(id = R.drawable.ic_queue_music),
+                            label = stringResource(R.string.player_chip_queue),
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.setQueueExpanded(true)
+                            },
+                            contentColor = contentColor,
+                            accentColor = accentColorRole,
+                            isDark = isDark
+                        )
+                        PlayerChipKind.EQUALIZER -> PillChip(
+                            icon = Icons.Rounded.Equalizer,
+                            label = stringResource(R.string.player_chip_equalizer),
+                            onClick = onOpenEffects,
+                            contentColor = contentColor,
+                            accentColor = accentColorRole,
+                            isDark = isDark
+                        )
+                        PlayerChipKind.EDIT_TAGS -> PillChip(
+                            icon = Icons.Rounded.Edit,
+                            label = stringResource(R.string.player_chip_edit_tags),
+                            enabled = currentSong != null,
+                            onClick = { currentSong?.let(onEditCurrentSong) },
+                            contentColor = contentColor,
+                            accentColor = accentColorRole,
+                            isDark = isDark
+                        )
                     }
-                )
-                PillChip(
-                    icon = painterResource(
-                        id = if (uiState.isCurrentSongFavorite) R.drawable.ic_thumbup else R.drawable.ic_outline_thumbup
-                    ),
-                    label = stringResource(R.string.player_chip_like),
-                    isSelected = uiState.isCurrentSongFavorite,
-                    onClick = onFavoriteClick,
-                    contentColor = contentColor,
-                    accentColor = accentColorRole,
-                    isDark = isDark
-                )
-                PillChip(
-                    icon = painterResource(id = R.drawable.ic_haptic),
-                    label = stringResource(R.string.player_chip_haptics),
-                    isSelected = uiState.isHapticsEnabled,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onHapticChipClick()
-                    },
-                    contentColor = contentColor,
-                    accentColor = accentColorRole,
-                    isDark = isDark
-                )
-                PillChip(
-                    icon = painterResource(id = R.drawable.ic_queue_music),
-                    label = stringResource(R.string.player_chip_queue),
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        viewModel.setQueueExpanded(true)
-                    },
-                    contentColor = contentColor,
-                    accentColor = accentColorRole,
-                    isDark = isDark
-                )
+                }
             }
 
             Spacer(modifier = Modifier.height(smallGap))
@@ -775,10 +898,9 @@ private fun TranslateActionButton(
                                 trackColor = accentColor.copy(alpha = 0.16f)
                             )
                         }
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_translate),
-                            contentDescription = null,
+                        TranslatingIcon(
                             tint = tint,
+                            reducedMotion = reducedMotion,
                             modifier = Modifier.size(buttonSize * 0.42f)
                         )
                     }

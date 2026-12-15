@@ -5,7 +5,9 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -13,6 +15,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -38,7 +41,11 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -118,24 +125,46 @@ internal fun PillChip(
     accentColor: Color,
     isDark: Boolean,
     isSelected: Boolean = false,
-    supportingLabel: String? = null,
     enabled: Boolean = true,
     isLoading: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val backgroundColor = if (isSelected) {
-        accentColor
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val tintColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else contentColor
+    // S21: every chip keeps the same single-line height and container; selection
+    // is an accent content colour plus an outline rather than repainting the pill.
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val tintColor = Color(
+        PlayerChipPalette.contentColor(
+            container = containerColor.toArgb(),
+            content = contentColor.toArgb(),
+            accent = accentColor.toArgb(),
+            selected = isSelected
+        )
+    )
+    val outlineColor = PlayerChipPalette.outlineColor(
+        container = containerColor.toArgb(),
+        accent = accentColor.toArgb(),
+        selected = isSelected
+    )?.let { Color(it) }
+    val selectedDescription = stringResource(R.string.player_chip_selected)
+    val notSelectedDescription = stringResource(R.string.player_chip_not_selected)
 
     Box(
         modifier = modifier
             .height(36.dp)
             .clip(CircleShape)
-            .background(backgroundColor)
-            .clickable(enabled = enabled && !isLoading, onClick = onClick),
+            .background(containerColor)
+            .then(
+                if (outlineColor != null) {
+                    Modifier.border(1.5.dp, outlineColor, CircleShape)
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(enabled = enabled && !isLoading, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                selected = isSelected
+                stateDescription = if (isSelected) selectedDescription else notSelectedDescription
+            },
         contentAlignment = Alignment.CenterStart
     ) {
         Row(
@@ -154,7 +183,7 @@ internal fun PillChip(
                     is ImageVector -> {
                         Icon(
                             imageVector = icon,
-                            contentDescription = label,
+                            contentDescription = null,
                             tint = tintColor,
                             modifier = Modifier.size(18.dp)
                         )
@@ -162,7 +191,7 @@ internal fun PillChip(
                     is Painter -> {
                         Icon(
                             painter = icon,
-                            contentDescription = label,
+                            contentDescription = null,
                             tint = tintColor,
                             modifier = Modifier.size(18.dp)
                         )
@@ -174,16 +203,9 @@ internal fun PillChip(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
-                color = tintColor
+                color = tintColor,
+                maxLines = 1
             )
-            if (!supportingLabel.isNullOrBlank()) {
-                Text(
-                    text = supportingLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 11.sp,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     }
 }
@@ -413,26 +435,51 @@ internal fun TranslatingStatusPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (reducedMotion) {
-            CircularProgressIndicator(
-                progress = { 0.62f },
-                modifier = Modifier.size(14.dp),
-                strokeWidth = 2.dp,
-                color = accentColor,
-                trackColor = accentColor.copy(alpha = 0.18f)
-            )
-        } else {
-            CircularProgressIndicator(
-                modifier = Modifier.size(14.dp),
-                strokeWidth = 2.dp,
-                color = accentColor,
-                trackColor = accentColor.copy(alpha = 0.18f)
-            )
-        }
+        TranslatingIcon(
+            tint = accentColor,
+            reducedMotion = reducedMotion,
+            modifier = Modifier.size(16.dp)
+        )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = contentColor
         )
     }
+}
+
+/**
+ * S20 — while translating, the translate glyph gently pulses; under reduced
+ * motion it stays perfectly still.
+ */
+@Composable
+internal fun TranslatingIcon(
+    tint: Color,
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val pulse = if (reducedMotion) {
+        null
+    } else {
+        val transition = rememberInfiniteTransition(label = "TranslatingIconPulse")
+        transition.animateFloat(
+            initialValue = 0.86f,
+            targetValue = 1.12f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "TranslatingIconScale"
+        )
+    }
+    Icon(
+        painter = painterResource(id = R.drawable.ic_translate),
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier.graphicsLayer {
+            val scale = pulse?.value ?: 1f
+            scaleX = scale
+            scaleY = scale
+        }
+    )
 }

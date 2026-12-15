@@ -48,6 +48,13 @@
     <string name="player_chip_haptics">Vibración musical</string>
     <string name="player_chip_queue">Cola</string>
     <string name="player_chip_share">Compartir</string>
+    <string name="player_chip_equalizer">Ecualizador</string>
+    <string name="player_chip_edit_tags">Editar etiquetas</string>
+    <string name="player_chip_selected">Seleccionado</string>
+    <string name="player_chip_not_selected">No seleccionado</string>
+    <string name="player_more_options">Más opciones</string>
+    <string name="player_menu_sleep_timer">Temporizador</string>
+    <string name="player_menu_app_details">Detalles de la app</string>
     <string name="player_hide_lyrics">Ocultar letras y ver portada</string>
     <string name="player_show_lyrics">Mostrar letras</string>
     <string name="player_share_text">Escuchando %1$s de %2$s en SonicFlow</string>
@@ -60,8 +67,8 @@
 
     <!-- Lyrics -->
     <string name="lyrics_status_untimed">sin sincronizar</string>
-    <string name="lyrics_status_synced">sincronizadas</string>
-    <string name="lyrics_status_loading">cargando…</string>
+    <string name="lyrics_status_synced">Sincronizadas</string>
+    <string name="lyrics_status_loading">Cargando…</string>
     <string name="lyrics_status_static">Sin sincronizar · scroll manual</string>
     <string name="lyrics_retry">Reintentar</string>
     <string name="lyrics_not_found">No se encontraron letras</string>
@@ -79,7 +86,7 @@
     <string name="lyrics_translate_showing">Viendo traducción · Original</string>
     <string name="lyrics_translate_show_again">Ver traducción</string>
     <string name="lyrics_translate_show_original">Ver solo la letra original</string>
-    <string name="lyrics_translate_busy">traduciendo…</string>
+    <string name="lyrics_translate_busy">Traduciendo…</string>
     <string name="lyrics_translate_already">Ya está en español</string>
     <string name="lyrics_translate_failed">No se pudo traducir</string>
     <string name="lyrics_translated_line_synced">Traducida · solo por línea</string>
@@ -289,6 +296,8 @@
     <string name="setting_audio_focus">Controlar el enfoque de audio</string>
     <string name="settings_haptics_title">Vibración</string>
     <string name="settings_haptics_not_supported">La vibración no es compatible con este dispositivo</string>
+    <string name="settings_haptics_enabled_title">Vibración musical</string>
+    <string name="settings_haptics_enabled_subtitle">Vibrar con la música</string>
     <string name="setting_vibration_strength">Intensidad de vibración</string>
     <string name="settings_header_playback">Reproducción</string>
     <string name="setting_crossfade">Fundido cruzado</string>

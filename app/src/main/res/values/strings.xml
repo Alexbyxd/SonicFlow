@@ -48,6 +48,13 @@
     <string name="player_chip_haptics">Music Haptics</string>
     <string name="player_chip_queue">Queue</string>
     <string name="player_chip_share">Share</string>
+    <string name="player_chip_equalizer">Equalizer</string>
+    <string name="player_chip_edit_tags">Edit tags</string>
+    <string name="player_chip_selected">Selected</string>
+    <string name="player_chip_not_selected">Not selected</string>
+    <string name="player_more_options">More options</string>
+    <string name="player_menu_sleep_timer">Sleep timer</string>
+    <string name="player_menu_app_details">App details</string>
     <string name="player_hide_lyrics">Hide lyrics and show cover</string>
     <string name="player_show_lyrics">Show lyrics</string>
     <string name="player_share_text">Listening to %1$s by %2$s on SonicFlow</string>
@@ -60,8 +67,8 @@
 
     <!-- Lyrics -->
     <string name="lyrics_status_untimed">unsynced</string>
-    <string name="lyrics_status_synced">synced</string>
-    <string name="lyrics_status_loading">loading…</string>
+    <string name="lyrics_status_synced">Synced</string>
+    <string name="lyrics_status_loading">Loading…</string>
     <string name="lyrics_status_static">Unsynced · manual scroll</string>
     <string name="lyrics_retry">Retry</string>
     <string name="lyrics_not_found">Lyrics not found</string>
@@ -79,7 +86,7 @@
     <string name="lyrics_translate_showing">Viewing translation · Original</string>
     <string name="lyrics_translate_show_again">View translation</string>
     <string name="lyrics_translate_show_original">Show original only</string>
-    <string name="lyrics_translate_busy">translating…</string>
+    <string name="lyrics_translate_busy">Translating…</string>
     <string name="lyrics_translate_already">Already in English</string>
     <string name="lyrics_translate_failed">Couldn\'t translate</string>
     <string name="lyrics_translated_line_synced">Translated · line-synced only</string>
@@ -289,6 +296,8 @@
     <string name="setting_audio_focus">Handle Audio Focus</string>
     <string name="settings_haptics_title">Vibrations</string>
     <string name="settings_haptics_not_supported">Haptics not supported on this device</string>
+    <string name="settings_haptics_enabled_title">Music haptics</string>
+    <string name="settings_haptics_enabled_subtitle">Vibrate with the music</string>
     <string name="setting_vibration_strength">Vibration Strength</string>
     <string name="settings_header_playback">Playback</string>
     <string name="setting_crossfade">Crossfade</string>

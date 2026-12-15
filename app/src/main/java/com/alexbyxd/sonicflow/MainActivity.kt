@@ -196,6 +196,7 @@ class MainActivity : AppCompatActivity() {
                 val isPlayerExpanded by playerViewModel.isPlayerExpanded.collectAsStateWithLifecycle()
 
                 var editingSong by remember { mutableStateOf<SongItem?>(null) }
+                var openAboutInSettings by remember { mutableStateOf(false) }
 
                 Scaffold(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -454,7 +455,9 @@ class MainActivity : AppCompatActivity() {
                                                     launchSingleTop = true
                                                 }
                                             }
-                                        }
+                                        },
+                                        openAboutRequest = openAboutInSettings,
+                                        onOpenAboutHandled = { openAboutInSettings = false }
                                     )
                                 }
                                 composable("tag_editor") {
@@ -471,7 +474,30 @@ class MainActivity : AppCompatActivity() {
                         }
 
                         PlayerBottomSheetCompose(
-                            viewModel = playerViewModel
+                            viewModel = playerViewModel,
+                            onOpenEffects = {
+                                if (currentNavController.currentDestination?.route != "effects") {
+                                    currentNavController.navigate("effects") {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
+                            onEditCurrentSong = { song ->
+                                editingSong = song
+                                currentNavController.navigate("tag_editor")
+                            },
+                            onOpenAbout = {
+                                openAboutInSettings = true
+                                if (currentNavController.currentDestination?.route != "settings") {
+                                    currentNavController.navigate("settings") {
+                                        popUpTo(currentNavController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            }
                         )
                     }
                 }
