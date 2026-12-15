@@ -97,3 +97,25 @@ Commit `812946dc` · lineage `review-48ba10268b4ae637` · 645 líneas · lentes:
 - **R3-001** · *"The `isToday` branch takes precedence over `hasPlays`, so a today entry with zero plays renders a filled gradient ring and play icon instead of the empty/no-plays state. This contradicts the legend and visually reports a listened day when no plays occurred."*
 - **R3-002** · *"The equalizer phase restarts from 2π to 0, but `waveB` depends on `phase * 0.7f`. Its argument therefore jumps by 1.4π at every wrap, causing a visible discontinuity in the bars every 2.6-second animation cycle."*
 - **R3-003** · *"The pulse layer requests a 30–38 dp size inside a fixed 32 dp parent. Because `Modifier.size` is constrained by the parent maximum, the pulse stops growing at 32 dp and loses most of its intended expansion."*
+
+## Slice 6 — `feat(home): recap albums, loop and new artists cards`
+
+Commit `347fa214` (antes de rebase `347fa214`) · lineage `review-16785de69be8d458` · 487 líneas · lentes: readability, reliability.
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:84-95` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:214-232` | WARNING | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:390-395` | SUGGESTION | Pendiente de decidir |
+| R2-004 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:427-473` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:75-76` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:348` | WARNING | Pendiente de decidir |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:61` | SUGGESTION | Pendiente de decidir |
+
+- **R2-001** · *"TopAlbumsCard constructs a throwaway SongItem using positional sentinel values (-1L, empty artist, null fields, 0L durations) and then mutates artworkUrl solely to feed SongArtworkImage. This obscures which fields the artwork path actually depends on and couples album cover rendering to unrelated SongItem shape; a future SongItem field change can silently alter cover behavior. Prefer a dedicated artwork model or named factory."*
+- **R2-002** · *"LoopColumn's `accent` boolean changes both styling and data presentation: non-accent columns hardcode the label \"1×\", while the bar width below always uses song.playCount and maxCount is computed across both loop and once lists. This splits the once-only invariant between model data and a UI literal. If a once entry ever has playCount != 1, label and bar disagree; if the invariant is guaranteed, the hardcoded label and onceSongs max calculation are duplicated. Use song.playCount consistently or separate visual accent from count formatting."*
+- **R2-003** · *"relativeTimeLabel uses a raw string key and an `else` branch that treats every unknown key as days-ago. A new or renamed time bucket will compile but silently render a days-ago label instead of being rejected or explicitly handled. Use an enum/sealed time representation or an explicit unknown-key path."*
+- **R2-004** · *"ListenAgainCard attaches the same onPlay(song) action to both the entire row and the inner play button. This creates nested duplicate click targets and exposes the same action twice semantically; future playback handling can drift between the two handlers. Keep one click target or centralize the interaction on a single surface."*
+- **R3-001** · *"The card caps albums with take(10) before skipping entries whose nullable name is null. A null-named entry among the first ten therefore reduces the visible card count even when named albums exist later in the list. Filter named albums before applying the cap, or iterate until ten displayable albums have been emitted."*
+- **R3-002** · *"The avatar initial uses take(1), which takes one UTF-16 code unit and can split a surrogate pair for an artist name beginning with an emoji or astral Unicode character. The avatar can then render a replacement glyph instead of the first character; extract the initial by Unicode code point."*
+- **R3-003** · *"The new card logic has no accompanying externally observable assertions in the candidate. Its cap/null filtering, empty-list output, reduced-motion behavior, and current-song highlighting branches are therefore unproved by tests; add the cheapest Compose-level assertions for those externally visible states."*
