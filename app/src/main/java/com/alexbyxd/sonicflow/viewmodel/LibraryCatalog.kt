@@ -1,0 +1,161 @@
+package com.alexbyxd.sonicflow.viewmodel
+
+import java.util.Locale
+
+/**
+ * T9 / S32 — pure Kotlin library catalogue logic. It carries no Android or
+ * Compose dependencies so album grouping, artist grouping, cross-tab search,
+ * playlist duration totals and duration formatting can be tested on the JVM.
+ */
+data class CatalogSong(
+    val id: Long,
+    val title: String,
+    val artist: String,
+    val albumId: Long,
+    val durationMs: Long,
+    val dateAdded: Long
+)
+
+data class CatalogAlbum(
+    val albumId: Long,
+    val name: String,
+    val artist: String,
+    val songs: List<CatalogSong>,
+    val coverSongId: Long?
+) {
+    val songCount: Int get() = songs.size
+    val totalDurationMs: Long get() = LibraryCatalog.totalDurationMs(songs)
+}
+
+data class CatalogArtist(
+    val name: String,
+    val songs: List<CatalogSong>,
+    val coverSongId: Long?
+) {
+    val songCount: Int get() = songs.size
+}
+
+data class CatalogSearchHit(
+    val song: CatalogSong,
+    /** Album name resolved from MediaStore, or null when it could not be resolved. */
+    val albumName: String?
+)
+
+data class DurationParts(
+    val hours: Long,
+    val minutes: Long,
+    val seconds: Long
+)
+
+object LibraryCatalog {
+
+    /**
+     * Groups songs by albumId using names resolved externally (MediaStore
+     * Audio.Albums lives in the ViewModel). Albums without a non-blank name or
+     * with an invalid id are skipped so the grid never shows untitled sleeves.
+     */
+    fun groupAlbums(songs: List<CatalogSong>, albumNames: Map<Long, String>): List<CatalogAlbum> =
+        songs
+            .filter { it.albumId > 0L }
+            .groupBy { it.albumId }
+            .mapNotNull { (albumId, albumSongs) ->
+                val name = albumNames[albumId]?.trim().orEmpty()
+                if (name.isEmpty()) return@mapNotNull null
+                val sortedSongs = albumSongs.sortedWith(
+                    compareBy<CatalogSong> { it.title.lowercase(Locale.ROOT) }.thenBy { it.id }
+                )
+                val dominantArtist = albumSongs
+                    .map { it.artist.trim() }
+                    .filter { it.isNotEmpty() }
+                    .groupingBy { it }
+                    .eachCount()
+                    .entries
+                    .sortedWith(
+                        compareByDescending<Map.Entry<String, Int>> { it.value }
+                            .thenBy { it.key.lowercase(Locale.ROOT) }
+                    )
+                    .firstOrNull()
+                    ?.key
+                    .orEmpty()
+                CatalogAlbum(
+                    albumId = albumId,
+                    name = name,
+                    artist = dominantArtist,
+                    songs = sortedSongs,
+                    coverSongId = sortedSongs.firstOrNull()?.id
+                )
+            }
+            .sortedWith(compareBy<CatalogAlbum> { it.name.lowercase(Locale.ROOT) }.thenBy { it.albumId })
+
+    /** Groups songs by trimmed artist name, skipping empty artists. */
+    fun groupArtists(songs: List<CatalogSong>): List<CatalogArtist> =
+        songs
+            .filter { it.artist.isNotBlank() }
+            .groupBy { it.artist.trim() }
+            .map { (artist, artistSongs) ->
+                val sortedSongs = artistSongs.sortedWith(
+                    compareBy<CatalogSong> { it.title.lowercase(Locale.ROOT) }.thenBy { it.id }
+                )
+                CatalogArtist(
+                    name = artist,
+                    songs = sortedSongs,
+                    coverSongId = sortedSongs.firstOrNull()?.id
+                )
+            }
+            .sortedWith(compareBy<CatalogArtist> { it.name.lowercase(Locale.ROOT) }.thenBy { it.name })
+
+    /**
+     * Real-time library search across all three tabs: matches title, artist and
+     * resolved album name case-insensitively. A blank query returns no hits so
+     * the caller can restore the active tab content.
+     */
+    fun search(
+        songs: List<CatalogSong>,
+        albumNames: Map<Long, String>,
+        query: String
+    ): List<CatalogSearchHit> {
+        val term = query.trim()
+        if (term.isEmpty()) return emptyList()
+        return songs
+            .mapNotNull { song ->
+                val albumName = albumNames[song.albumId]
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                val matches = song.title.contains(term, ignoreCase = true) ||
+                    song.artist.contains(term, ignoreCase = true) ||
+                    (albumName != null && albumName.contains(term, ignoreCase = true))
+                if (matches) CatalogSearchHit(song, albumName) else null
+            }
+            .sortedWith(
+                compareBy<CatalogSearchHit> { it.song.title.lowercase(Locale.ROOT) }
+                    .thenBy { it.song.artist.lowercase(Locale.ROOT) }
+                    .thenBy { it.song.id }
+            )
+    }
+
+    /** Sum of song durations, clamping any negative value to zero. */
+    fun totalDurationMs(songs: List<CatalogSong>): Long =
+        songs.sumOf { it.durationMs.coerceAtLeast(0L) }
+
+    fun playlistDurationMs(durations: List<Long>): Long =
+        durations.sumOf { it.coerceAtLeast(0L) }
+
+    fun durationParts(durationMs: Long): DurationParts {
+        val totalSeconds = durationMs.coerceAtLeast(0L) / 1000L
+        return DurationParts(
+            hours = totalSeconds / 3600L,
+            minutes = (totalSeconds % 3600L) / 60L,
+            seconds = totalSeconds % 60L
+        )
+    }
+
+    /** Clock format for song rows: `m:ss` or `h:mm:ss`. */
+    fun formatDurationMs(durationMs: Long): String {
+        val parts = durationParts(durationMs)
+        return if (parts.hours > 0L) {
+            String.format(Locale.ROOT, "%d:%02d:%02d", parts.hours, parts.minutes, parts.seconds)
+        } else {
+            String.format(Locale.ROOT, "%d:%02d", parts.minutes, parts.seconds)
+        }
+    }
+}
