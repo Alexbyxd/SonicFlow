@@ -7,6 +7,38 @@ import org.junit.Test
 class MlKitTranslationSourceTest {
 
     @Test
+    fun `a missing model reports the download window so the UI can show it`() {
+        val engine = FakeMlKitTranslationEngine(downloaded = mutableSetOf("es")).apply {
+            identifyHandler = { "en" }
+            translateHandler = { text, _, _ -> "ES:$text" }
+        }
+        val source = MlKitTranslationSource(engine)
+        val events = mutableListOf<Boolean>()
+        source.setModelDownloadListener { events += it }
+
+        val outcome = source.translate("Midnight static", "es")
+
+        assertTrue(outcome is SourceTranslationOutcome.Translated)
+        assertEquals(listOf(true, false), events)
+    }
+
+    @Test
+    fun `a failed download still closes the download window`() {
+        val engine = FakeMlKitTranslationEngine(downloaded = mutableSetOf("es")).apply {
+            identifyHandler = { "en" }
+            downloadSucceeds = false
+        }
+        val source = MlKitTranslationSource(engine)
+        val events = mutableListOf<Boolean>()
+        source.setModelDownloadListener { events += it }
+
+        val outcome = source.translate("Midnight static", "es")
+
+        assertTrue(outcome is SourceTranslationOutcome.Failure)
+        assertEquals(listOf(true, false), events)
+    }
+
+    @Test
     fun `a successful translation keeps the line count and maps es-419 onto ML Kit Spanish`() {
         val engine = FakeMlKitTranslationEngine().apply {
             identifyHandler = { "en" }

@@ -852,7 +852,10 @@ class PlayerSharedViewModel @Inject constructor(
             val result = translationProvider.translate(
                 songKey = song.id.toString(),
                 lyrics = source,
-                targetLanguage = targetLanguage
+                targetLanguage = targetLanguage,
+                onModelDownload = { downloading ->
+                    lyricsController.setModelDownloading(downloading)
+                }
             )
             if (result is com.alexbyxd.sonicflow.data.lyrics.translate.LyricsTranslationResult.Failure) {
                 Log.w(TAG, "Lyrics translation failed: ${result.reason} ${result.detail ?: ""}")

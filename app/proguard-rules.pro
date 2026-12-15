@@ -72,3 +72,14 @@
 -dontwarn java.beans.**
 -dontwarn org.mozilla.javascript.**
 -dontwarn javax.script.**
+
+# ============ ML Kit (translate + language-id) ============
+# ML Kit instantiates its ComponentRegistrar classes reflectively from
+# MlKitInitProvider. The consumer rules the ML Kit AARs ship don't cover them,
+# so without these keeps R8 strips the no-arg constructor and every ML Kit call
+# fails instantly at runtime (release builds only), silently falling back to
+# MyMemory and never downloading the on-device models.
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.internal.mlkit_**

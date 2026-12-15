@@ -67,9 +67,9 @@ android {
         }
 
         debug {
-            if (isReleaseSigningReady) {
-                signingConfig signingConfigs.release
-            }
+            // L27: the local Waydroid install is debug-signed with the default
+            // debug keystore, so the debug variant keeps that signature to
+            // install over it with `adb install -r` without wiping app data.
             debuggable true
         }
     }

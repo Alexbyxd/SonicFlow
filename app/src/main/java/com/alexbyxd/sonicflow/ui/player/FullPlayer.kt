@@ -316,6 +316,8 @@ fun FullPlayer(
         val isUntimedOriginal = parsedLyrics?.isUntimed == true ||
             (parsedLyrics == null && syncedLyrics.isNullOrEmpty())
         val translationNotice = when (translationState.status) {
+            LyricsTranslationStatus.DOWNLOADING_MODEL ->
+                stringResource(R.string.lyrics_translate_downloading_hint)
             LyricsTranslationStatus.TRANSLATING -> stringResource(R.string.lyrics_translate_busy)
             LyricsTranslationStatus.ALREADY_IN_LANGUAGE -> stringResource(R.string.lyrics_translate_already)
             LyricsTranslationStatus.FAILED -> stringResource(R.string.lyrics_translate_failed)
@@ -550,7 +552,8 @@ fun FullPlayer(
                         translatedLyrics = translatedLyrics,
                         isShowingTranslation = isShowingTranslation,
                         translationNotice = translationNotice,
-                        isTranslating = translationState.status == LyricsTranslationStatus.TRANSLATING,
+                        isTranslating = translationState.status == LyricsTranslationStatus.TRANSLATING ||
+                            translationState.status == LyricsTranslationStatus.DOWNLOADING_MODEL,
                         translationNoticeIsError = translationState.status == LyricsTranslationStatus.FAILED,
                         lyricStatusCaption = lyricStatusCaption,
                         modifier = Modifier.fillMaxSize()
@@ -821,19 +824,24 @@ private fun TranslateActionButton(
     val isActive = status == LyricsTranslationStatus.TRANSLATED && translationState.isShowingTranslation
     val containerColor = when {
         isActive -> accentColor
-        status == LyricsTranslationStatus.TRANSLATING -> accentColor.copy(alpha = 0.16f)
+        status == LyricsTranslationStatus.TRANSLATING ||
+            status == LyricsTranslationStatus.DOWNLOADING_MODEL -> accentColor.copy(alpha = 0.16f)
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val tint = when {
         isActive -> onAccentColor
         status == LyricsTranslationStatus.FAILED -> MaterialTheme.colorScheme.error
-        status == LyricsTranslationStatus.TRANSLATING -> accentColor
+        status == LyricsTranslationStatus.TRANSLATING ||
+            status == LyricsTranslationStatus.DOWNLOADING_MODEL -> accentColor
         else -> contentColor
     }
     val enabled = hasLyrics &&
         status != LyricsTranslationStatus.TRANSLATING &&
+        status != LyricsTranslationStatus.DOWNLOADING_MODEL &&
         status != LyricsTranslationStatus.ALREADY_IN_LANGUAGE
     val description = when (status) {
+        LyricsTranslationStatus.DOWNLOADING_MODEL ->
+            stringResource(R.string.lyrics_translate_downloading_model)
         LyricsTranslationStatus.TRANSLATING -> stringResource(R.string.lyrics_translate_busy)
         LyricsTranslationStatus.TRANSLATED -> stringResource(
             if (translationState.isShowingTranslation) {
@@ -847,7 +855,8 @@ private fun TranslateActionButton(
         LyricsTranslationStatus.IDLE -> stringResource(R.string.player_chip_translate)
     }
     val visual = when {
-        status == LyricsTranslationStatus.TRANSLATING -> TranslateButtonVisual.TRANSLATING
+        status == LyricsTranslationStatus.TRANSLATING ||
+            status == LyricsTranslationStatus.DOWNLOADING_MODEL -> TranslateButtonVisual.TRANSLATING
         status == LyricsTranslationStatus.ALREADY_IN_LANGUAGE -> TranslateButtonVisual.ALREADY_IN_LANGUAGE
         status == LyricsTranslationStatus.FAILED -> TranslateButtonVisual.FAILED
         status == LyricsTranslationStatus.TRANSLATED && translationState.isShowingTranslation ->
