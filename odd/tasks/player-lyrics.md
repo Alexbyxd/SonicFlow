@@ -177,3 +177,15 @@ Editar etiquetas abre el editor de tags de la canción actual.
 
 S24 — El botón de tres puntos del header pasa a ser un menú general: Fuentes de letras, Ecualizador, Temporizador,
 Editar etiquetas, Compartir y Detalles de la app.
+
+L20 — S25 (commit `67c63ce`): pedido del humano de que las píldoras tengan el fondo del color que sale de la
+portada con texto contrastado. `PlayerChipPalette.container` devuelve `primaryContainer` (normal) o `primary`
+(seleccionada); `content` devuelve `onPrimaryContainer`/`onPrimary` pasado por `ensureContrast` (4.5:1), y el
+contorno del seleccionado mantiene 3:1. Verificado en Waydroid con "Yellow" (píldoras rojas, Letras en el acento
+fuerte).
+
+L21 — Estado al cerrar la sesión (2026-12-14): rama `feature/bilingual-lyrics` al día en remoto, 38 commits sobre
+master, **168 tests verdes**, `assess` con `reviewDue: false` (medio, under_budget). Builds: debug y release (R8)
+compilan; el release de prueba se firma con `sonicflow-test.jks` (gitignoreado, apuntado en `local.properties`) y
+por eso hay que desinstalar el debug antes de instalarlo. Teléfono desconectado por el humano; Waydroid sigue vivo
+en 192.168.240.112:5555.
