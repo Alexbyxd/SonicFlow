@@ -131,13 +131,20 @@ internal fun PillChip(
 ) {
     // S21: every chip keeps the same single-line height and container; selection
     // is an accent content colour plus an outline rather than repainting the pill.
-    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val containerColor = if (isSelected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val baseContent = if (isSelected) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
     val tintColor = Color(
-        PlayerChipPalette.contentColor(
+        PlayerChipPalette.contentOn(
             container = containerColor.toArgb(),
-            content = contentColor.toArgb(),
-            accent = accentColor.toArgb(),
-            selected = isSelected
+            base = baseContent.toArgb()
         )
     )
     val outlineColor = PlayerChipPalette.outlineColor(

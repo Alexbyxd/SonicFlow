@@ -70,15 +70,23 @@ object PlayerChipPalette {
     const val MinimumContentContrast: Double = 4.5
     const val MinimumOutlineContrast: Double = 3.0
 
-    fun container(roles: AlbumColorRoles, selected: Boolean): Int = roles.surfaceContainerHigh
+    /**
+     * S25: the pill background comes from the artwork palette itself — the soft
+     * cover container by default and the full cover accent when selected — and
+     * the content colour is the matching on-colour, contrast-checked below.
+     */
+    fun container(roles: AlbumColorRoles, selected: Boolean): Int =
+        if (selected) roles.primary else roles.primaryContainer
 
     fun content(roles: AlbumColorRoles, selected: Boolean): Int =
-        contentColor(
+        contentOn(
             container = container(roles, selected),
-            content = roles.onSurface,
-            accent = roles.primary,
-            selected = selected
+            base = if (selected) roles.onPrimary else roles.onPrimaryContainer
         )
+
+    /** Contrast-adjusts [base] against [container]; shared by the Compose bridge. */
+    fun contentOn(container: Int, base: Int): Int =
+        ensureContrast(base, container, MinimumContentContrast)
 
     fun outline(roles: AlbumColorRoles, selected: Boolean): Int? =
         outlineColor(

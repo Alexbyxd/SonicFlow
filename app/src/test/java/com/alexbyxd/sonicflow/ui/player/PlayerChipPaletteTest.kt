@@ -26,39 +26,43 @@ class PlayerChipPaletteTest {
     }
 
     @Test
-    fun `selection never repaints the chip container`() {
+    fun `the pill background comes from the cover palette`() {
         for (roles in schemes) {
-            assertEquals(
-                roles.surfaceContainerHigh,
-                PlayerChipPalette.container(roles, selected = false)
-            )
-            assertEquals(
-                PlayerChipPalette.container(roles, selected = false),
-                PlayerChipPalette.container(roles, selected = true)
+            assertEquals(roles.primaryContainer, PlayerChipPalette.container(roles, selected = false))
+            assertEquals(roles.primary, PlayerChipPalette.container(roles, selected = true))
+            // The two states stay distinguishable, so selection is visible.
+            assertTrue(
+                "selected and unselected containers collapsed",
+                PlayerChipPalette.container(roles, selected = false) !=
+                    PlayerChipPalette.container(roles, selected = true)
             )
         }
     }
 
     @Test
-    fun `selected and unselected content and the selected outline stay readable`() {
+    fun `content and outline stay readable on the cover container`() {
         for (roles in schemes) {
-            val container = PlayerChipPalette.container(roles, selected = false)
+            val unselectedContainer = PlayerChipPalette.container(roles, selected = false)
+            val selectedContainer = PlayerChipPalette.container(roles, selected = true)
             val unselected = PlayerChipPalette.content(roles, selected = false)
             val selected = PlayerChipPalette.content(roles, selected = true)
             val outline = PlayerChipPalette.outline(roles, selected = true)
 
             assertTrue(
-                "unselected content contrast ${contrastRatio(unselected, container)}",
-                contrastRatio(unselected, container) >= PlayerChipPalette.MinimumContentContrast - 0.01
+                "unselected content contrast ${contrastRatio(unselected, unselectedContainer)}",
+                contrastRatio(unselected, unselectedContainer) >=
+                    PlayerChipPalette.MinimumContentContrast - 0.01
             )
             assertTrue(
-                "selected content contrast ${contrastRatio(selected, container)}",
-                contrastRatio(selected, container) >= PlayerChipPalette.MinimumContentContrast - 0.01
+                "selected content contrast ${contrastRatio(selected, selectedContainer)}",
+                contrastRatio(selected, selectedContainer) >=
+                    PlayerChipPalette.MinimumContentContrast - 0.01
             )
             assertTrue(outline != null)
             assertTrue(
-                "selected outline contrast ${contrastRatio(outline!!, container)}",
-                contrastRatio(outline, container) >= PlayerChipPalette.MinimumOutlineContrast - 0.01
+                "selected outline contrast ${contrastRatio(outline!!, selectedContainer)}",
+                contrastRatio(outline, selectedContainer) >=
+                    PlayerChipPalette.MinimumOutlineContrast - 0.01
             )
             assertNull(PlayerChipPalette.outline(roles, selected = false))
         }
@@ -67,14 +71,12 @@ class PlayerChipPaletteTest {
     @Test
     fun `the compose bridge applies the same contrast rule`() {
         for (roles in schemes) {
-            val container = roles.surfaceContainerHigh
+            val container = roles.primary
             assertEquals(
                 PlayerChipPalette.content(roles, selected = true),
-                PlayerChipPalette.contentColor(
+                PlayerChipPalette.contentOn(
                     container = container,
-                    content = roles.onSurface,
-                    accent = roles.primary,
-                    selected = true
+                    base = roles.onPrimary
                 )
             )
             assertEquals(
