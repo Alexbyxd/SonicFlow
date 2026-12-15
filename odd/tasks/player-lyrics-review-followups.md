@@ -119,3 +119,23 @@ Commit `347fa214` (antes de rebase `347fa214`) · lineage `review-16785de69be8d4
 - **R3-001** · *"The card caps albums with take(10) before skipping entries whose nullable name is null. A null-named entry among the first ten therefore reduces the visible card count even when named albums exist later in the list. Filter named albums before applying the cap, or iterate until ten displayable albums have been emitted."*
 - **R3-002** · *"The avatar initial uses take(1), which takes one UTF-16 code unit and can split a surrogate pair for an artist name beginning with an emoji or astral Unicode character. The avatar can then render a replacement glyph instead of the first character; extract the initial by Unicode code point."*
 - **R3-003** · *"The new card logic has no accompanying externally observable assertions in the candidate. Its cap/null filtering, empty-list output, reduced-motion behavior, and current-song highlighting branches are therefore unproved by tests; add the cheapest Compose-level assertions for those externally visible states."*
+
+## Slice 7 — `feat(home): move the listening recap to Inicio`
+
+Commit `0fb54450` · lineage `review-ee9e601fe679cfdc` · 536 líneas · lentes: readability, reliability. **Review ESCALADO** (`stop` terminal, no aprobado): R3-001 severo (CRITICAL) con causalidad desconocida → decisión del maintainer.
+
+| ID | Lente | Ubicación | Severidad | Causalidad | Estado |
+| --- | --- | --- | --- | --- | --- |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:65-68` | **CRITICAL** | unknown (escalado) | Pendiente de decidir (bloquea la aprobación del slice) |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:29` | WARNING | introduced | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:212` | WARNING | introduced | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:57-61` | WARNING | introduced | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:43-46` | WARNING | introduced | Pendiente de decidir |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:212` | WARNING | introduced | Pendiente de decidir |
+
+- **R3-001** (escalado, CRITICAL) · *"HomeScreen still accepts the explicit onOpenLibrary callback, but the new body only emits HomeRecapContent and never invokes or forwards it; the replacement empty-recap state has no open-library action. Caller-supplied navigation is silently ignored, and the baseline empty-home route to the library is lost."* — **verificado contra la base**: en `e9a8719` `HomeScreen` llamaba `onOpenLibrary` en `HomeEmptyState` (botón de abrir biblioteca, línea 247) y `MainActivity` sigue pasándolo; el candidato conserva el parámetro (línea 29) y nunca lo usa. El revisor lo marcó `unknown` y por eso escaló en vez de corregir.
+- **R2-001** · *"HomeScreen still exposes onOpenLibrary, but the rewritten body never invokes it. Callers appear to wire library navigation that is now silently dropped, leaving a dead callback contract."*
+- **R2-002** · *"The recap-header Surface is clickable but its onClick handler is empty. This creates an interactive control with button semantics that silently performs no action, obscuring whether the control is unfinished or intentionally decorative."*
+- **R2-003** · *"The recap stream uses null as its initial collected value and immediately renders that null as the no-stats empty state. Loading and genuinely empty data are therefore conflated, allowing the empty-state copy to appear while recap data is still pending and preventing the UI from expressing those states differently."*
+- **R3-002** · *"The bottom-navigation hide/show decision compares each individual consumed.y delta against a fixed 10 px threshold without accumulating motion. A slow drag whose per-dispatch deltas remain within the threshold never calls either animation, so the new behavior fails for realistic slow scrolling."*
+- **R3-003** · *"The header renders an enabled clickable Surface with recap-stats content description but an empty onClick handler. Tapping it exposes button feedback and semantics while performing no action."*
