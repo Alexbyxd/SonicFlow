@@ -41,7 +41,7 @@ internal fun RecapCard(
 ) {
     val colors = MaterialTheme.colorScheme
     var visible by remember { mutableStateOf(reducedMotion) }
-    LaunchedEffect(reducedMotion) {
+    LaunchedEffect(reducedMotion, index) {
         if (reducedMotion) {
             visible = true
         } else {

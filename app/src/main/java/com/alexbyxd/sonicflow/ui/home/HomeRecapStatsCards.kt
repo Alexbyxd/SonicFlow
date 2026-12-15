@@ -199,7 +199,7 @@ private fun DayRing(day: RecapDay, reducedMotion: Boolean) {
     val darkAccent2 = accentForWhiteText(colors.tertiary, colors.background, colors.scrim)
 
     when {
-        day.isToday -> {
+        day.isToday && day.hasPlays -> {
             val pulse = if (reducedMotion) {
                 0f
             } else {
@@ -217,9 +217,16 @@ private fun DayRing(day: RecapDay, reducedMotion: Boolean) {
             }
             Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                 if (!reducedMotion) {
+                    // The halo grows 30 dp -> 38 dp. A layout size would be clamped by the
+                    // 32 dp parent, so the growth is a draw-time scale.
                     Box(
                         modifier = Modifier
-                            .size((30 + pulse * 8).dp)
+                            .size(30.dp)
+                            .graphicsLayer {
+                                val scale = 1f + pulse * (8f / 30f)
+                                scaleX = scale
+                                scaleY = scale
+                            }
                             .clip(CircleShape)
                             .background(colors.primary.copy(alpha = 0.18f - pulse * 0.08f))
                     )
@@ -495,7 +502,9 @@ private fun HeroEqualizerBackground(modifier: Modifier, reducedMotion: Boolean) 
         val barWidth = ((size.width - gap * (bars - 1)) / bars).coerceAtLeast(1f)
         for (i in 0 until bars) {
             val waveA = (sin(i * 0.9f + phase) + 1f) / 2f
-            val waveB = (sin(i * 1.7f - phase * 0.7f) + 1f) / 2f
+            // Integer harmonics only: phase wraps 2*PI -> 0 every cycle, and a fractional
+            // multiplier would make this bar jump at the wrap.
+            val waveB = (sin(i * 1.7f - phase) + 1f) / 2f
             val factor = (0.24f + 0.3f * waveA + 0.24f * waveB).coerceIn(0.18f, 0.9f)
             val height = size.height * factor
             val x = i * (barWidth + gap)

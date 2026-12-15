@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -149,13 +150,21 @@ internal fun HomeRecapContent(
                 item { LoopOnceCard(data, reducedMotion, cardIndex = 4) }
                 item { NewArtistsCard(data, selectedPeriod, reducedMotion, cardIndex = 5) }
                 item {
+                    val queue = remember(data.recentSongs) {
+                        data.recentSongs.mapNotNull(::recentSongItem)
+                    }
                     ListenAgainCard(
                         data = data,
                         currentSong = currentSong,
                         reducedMotion = reducedMotion,
                         cardIndex = 6,
                         onPlay = { song ->
-                            recentSongItem(song)?.let { viewModel.playSong(it) }
+                            val mediaId = song.songId.toLongOrNull()
+                            val tapped = queue.firstOrNull { it.id == mediaId }
+                            if (tapped != null) {
+                                viewModel.setSongList(queue)
+                                viewModel.playSong(tapped)
+                            }
                         }
                     )
                 }
@@ -221,7 +230,6 @@ private fun RecapHeader(period: RecapPeriod) {
             )
         }
         Surface(
-            onClick = {},
             shape = CircleShape,
             color = colors.surfaceContainerHigh,
             tonalElevation = 2.dp,
