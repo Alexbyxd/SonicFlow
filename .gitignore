@@ -15,7 +15,17 @@
 local.properties
 *.jks
 *.keystore
-spatialflow.jks.b64
+sonicflow.jks.b64
 /app/release/
 build_log.txt
 build_errors*.txt
+
+# --- basura heredada del proyecto original / estado de IDE y tooling ---
+.idea/
+.kotlin/
+log_dump.txt
+response.json
+scratch.kts
+build_log.txt
+build_errors*.txt
+AppScreenShot/

@@ -27,7 +27,7 @@
 -keep class android.provider.MediaStore$Audio$Media { *; }
 
 # ============ Custom Views ============
--keep class com.codetrio.spatialflow.ui.custom.** { *; }
+-keep class com.alexbyxd.sonicflow.ui.custom.** { *; }
 
 # ============ Palette ============
 -keep class androidx.palette.graphics.** { *; }
@@ -41,7 +41,7 @@
 
 # ============ Lyrics & JSON Models ============
 # Keep lyrics data classes (Gson needs field names to match JSON)
--keep class com.codetrio.spatialflow.data.lyrics.** { *; }
+-keep class com.alexbyxd.sonicflow.data.lyrics.** { *; }
 -keepattributes *Annotation*
 -keepattributes Signature
 
@@ -61,15 +61,8 @@
 -keep class org.jaudiotagger.** { *; }
 -dontwarn org.jaudiotagger.**
 
-# ============ InnerTube & Models ============
--keep class com.codetrio.spatialflow.data.innertube.** { *; }
--keep class com.codetrio.spatialflow.model.** { *; }
-
-# ============ NewPipe Extractor & Jsoup ============
--keep class org.schabi.newpipe.extractor.** { *; }
--dontwarn org.schabi.newpipe.extractor.**
--keep class org.jsoup.** { *; }
--dontwarn org.jsoup.**
+# ============ App Models ============
+-keep class com.alexbyxd.sonicflow.model.** { *; }
 
 # ============ FFmpegKit ============
 -keep class com.arthenica.ffmpegkit.** { *; }
