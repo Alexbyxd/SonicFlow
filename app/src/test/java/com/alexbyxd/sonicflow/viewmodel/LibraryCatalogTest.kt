@@ -118,6 +118,22 @@ class LibraryCatalogTest {
     }
 
     @Test
+    fun `dominant album artist breaks a case-only tie by raw name so input order does not matter`() {
+        val albumNames = mapOf(10L to "Shared Album")
+        val zedFirst = listOf(
+            song(1, "One", "Zed", albumId = 10),
+            song(2, "Two", "ZED", albumId = 10)
+        )
+        val zedUpperFirst = zedFirst.reversed()
+
+        val fromLowerFirst = LibraryCatalog.groupAlbums(zedFirst, albumNames).single()
+        val fromUpperFirst = LibraryCatalog.groupAlbums(zedUpperFirst, albumNames).single()
+
+        assertEquals("ZED", fromLowerFirst.artist)
+        assertEquals(fromLowerFirst.artist, fromUpperFirst.artist)
+    }
+
+    @Test
     fun `playlist duration totals sum songs and split hours and minutes`() {
         val durations = listOf(185_000L, 240_000L, -10_000L)
         assertEquals(425_000L, LibraryCatalog.playlistDurationMs(durations))

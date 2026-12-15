@@ -64,28 +64,36 @@ object LibraryCatalog {
                 val sortedSongs = albumSongs.sortedWith(
                     compareBy<CatalogSong> { it.title.lowercase(Locale.ROOT) }.thenBy { it.id }
                 )
-                val dominantArtist = albumSongs
-                    .map { it.artist.trim() }
-                    .filter { it.isNotEmpty() }
-                    .groupingBy { it }
-                    .eachCount()
-                    .entries
-                    .sortedWith(
-                        compareByDescending<Map.Entry<String, Int>> { it.value }
-                            .thenBy { it.key.lowercase(Locale.ROOT) }
-                    )
-                    .firstOrNull()
-                    ?.key
-                    .orEmpty()
                 CatalogAlbum(
                     albumId = albumId,
                     name = name,
-                    artist = dominantArtist,
+                    artist = dominantArtist(albumSongs),
                     songs = sortedSongs,
                     coverSongId = sortedSongs.firstOrNull()?.id
                 )
             }
             .sortedWith(compareBy<CatalogAlbum> { it.name.lowercase(Locale.ROOT) }.thenBy { it.albumId })
+
+    /**
+     * Album artist policy: most songs wins, then the case-insensitive name, and finally
+     * the raw name so two spellings that differ only by case ("Zed" / "ZED") resolve the
+     * same way whatever order the songs arrive in.
+     */
+    private fun dominantArtist(albumSongs: List<CatalogSong>): String =
+        albumSongs
+            .map { it.artist.trim() }
+            .filter { it.isNotEmpty() }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, Int>> { it.value }
+                    .thenBy { it.key.lowercase(Locale.ROOT) }
+                    .thenBy { it.key }
+            )
+            .firstOrNull()
+            ?.key
+            .orEmpty()
 
     /** Groups songs by trimmed artist name, skipping empty artists. */
     fun groupArtists(songs: List<CatalogSong>): List<CatalogArtist> =
