@@ -4,7 +4,8 @@ Hallazgos **informativos, no bloqueantes** que devolvió el review nativo RDD en
 Ninguno abrió corrección ni reabre su review. El humano decidió guardarlos para más adelante
 definir cuáles se arreglan y cuáles no.
 
-- Estado: **Pendiente de decidir** (por slice y por hallazgo).
+- Estado: **Pase 1 aplicado** (commits `c47bab0`, `ba77553`, `f0d238f`); el resto sigue pendiente de decidir, por slice y por hallazgo.
+- Detalle del Pase 1 y su alcance: `odd/tasks/player-lyrics-pase1-fixes.md`.
 - Los textos de `Claim` son la cita textual del revisor, sin editar.
 - Los slices se revisaron uno por uno; cada uno tiene su lineage y su commit (el hash puede
   cambiar si se rebasea la rama). Los slices con findings niveles: `WARNING` y `SUGGESTION`.
@@ -16,7 +17,7 @@ Commit `afe2c07` · lineage `review-c65db721403c3097` · 400 líneas · lentes: 
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R3-001 | reliability | `app/src/test/java/com/alexbyxd/sonicflow/data/lyrics/translate/MlKitTranslationSourceTest.kt:11` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/test/java/com/alexbyxd/sonicflow/data/lyrics/translate/MlKitTranslationSourceTest.kt:11` | WARNING | No reproduce (falso positivo verificado) |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/PlayerSharedViewModel.kt:856-858` | WARNING | Pendiente de decidir |
 | R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/data/lyrics/translate/MlKitTranslationEngineImpl.kt:35-45` | WARNING | Pendiente de decidir |
 
@@ -62,7 +63,7 @@ Commit `fa325d66` · lineage `review-3874d7f57538968f` · 193 líneas · lentes:
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:178-192` | WARNING | Pendiente de decidir |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:154-164` | WARNING | Pendiente de decidir |
-| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:44-51` | WARNING | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:44-51` | WARNING | Corregido en `ba77553` |
 | R2-004 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:133-142` | SUGGESTION | Pendiente de decidir |
 | R2-005 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:143-146` | SUGGESTION | Pendiente de decidir |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:192` | WARNING | Pendiente de decidir |
@@ -87,9 +88,9 @@ Commit `812946dc` · lineage `review-48ba10268b4ae637` · 645 líneas · lentes:
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:519` | WARNING | Pendiente de decidir |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:459-469` | SUGGESTION | Pendiente de decidir |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:620` | SUGGESTION | Pendiente de decidir |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:202-242` | WARNING | Pendiente de decidir |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:479-499` | WARNING | Pendiente de decidir |
-| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:218-224` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:202-242` | WARNING | Corregido en `ba77553` |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:479-499` | WARNING | Corregido en `ba77553` |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:218-224` | SUGGESTION | Corregido en `ba77553` |
 
 - **R2-001** · *"`positive = growthPercent >= 0` conflates zero growth with positive growth, so a realistic zero-change value is rendered with `ArrowUpward` and positive styling. The misleading name hides that the zero case is treated as an increase."*
 - **R2-002** · *"`artistSongItem` fabricates a `SongItem` using opaque sentinel values (`-1L`, `0L`), duplicates the artist name into title and artist, and injects the current epoch time. This obscures which fields are meaningful to the artwork consumer and makes future coupling to those synthetic fields risky."*
@@ -108,8 +109,8 @@ Commit `347fa214` (antes de rebase `347fa214`) · lineage `review-16785de69be8d4
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:214-232` | WARNING | Pendiente de decidir |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:390-395` | SUGGESTION | Pendiente de decidir |
 | R2-004 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:427-473` | SUGGESTION | Pendiente de decidir |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:75-76` | WARNING | Pendiente de decidir |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:348` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:75-76` | WARNING | Corregido en `ba77553` |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:348` | WARNING | Corregido en `ba77553` |
 | R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:61` | SUGGESTION | Pendiente de decidir |
 
 - **R2-001** · *"TopAlbumsCard constructs a throwaway SongItem using positional sentinel values (-1L, empty artist, null fields, 0L durations) and then mutates artworkUrl solely to feed SongArtworkImage. This obscures which fields the artwork path actually depends on and couples album cover rendering to unrelated SongItem shape; a future SongItem field change can silently alter cover behavior. Prefer a dedicated artwork model or named factory."*
@@ -128,10 +129,10 @@ Commit `0fb54450` · lineage `review-ee9e601fe679cfdc` · 536 líneas · lentes:
 | --- | --- | --- | --- | --- | --- |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:65-68` | **CRITICAL** | unknown (escalado) | Pendiente de decidir (bloquea la aprobación del slice) |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:29` | WARNING | introduced | Pendiente de decidir |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:212` | WARNING | introduced | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:212` | WARNING | introduced | Corregido en `ba77553` |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:57-61` | WARNING | introduced | Pendiente de decidir |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:43-46` | WARNING | introduced | Pendiente de decidir |
-| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:212` | WARNING | introduced | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:43-46` | WARNING | introduced | Corregido en `ba77553` |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:212` | WARNING | introduced | Corregido en `ba77553` |
 
 - **R3-001** (escalado, CRITICAL) · *"HomeScreen still accepts the explicit onOpenLibrary callback, but the new body only emits HomeRecapContent and never invokes or forwards it; the replacement empty-recap state has no open-library action. Caller-supplied navigation is silently ignored, and the baseline empty-home route to the library is lost."* — **verificado contra la base**: en `e9a8719` `HomeScreen` llamaba `onOpenLibrary` en `HomeEmptyState` (botón de abrir biblioteca, línea 247) y `MainActivity` sigue pasándolo; el candidato conserva el parámetro (línea 29) y nunca lo usa. El revisor lo marcó `unknown` y por eso escaló en vez de corregir.
 - **R2-001** · *"HomeScreen still exposes onOpenLibrary, but the rewritten body never invokes it. Callers appear to wire library navigation that is now silently dropped, leaving a dead callback contract."*
@@ -146,10 +147,10 @@ R3-001 (CRITICAL, escalado) **corregido**: `HomeRecapContent` recibe `onOpenLibr
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:224` | WARNING | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:224` | WARNING | Corregido en `ba77553` |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:43-46` | SUGGESTION | Pendiente de decidir |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:157-159` | WARNING | Pendiente de decidir |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:223-224` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:157-159` | WARNING | Corregido en `ba77553` |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:223-224` | WARNING | Corregido en `ba77553` |
 
 - **R2-001** · *"The stats badge is rendered as an enabled clickable Surface with an empty onClick handler. It exposes a tappable control and a stats content description but performs no action, so its apparent behavior is dead and misleading."*
 - **R2-002** · *"The nested-scroll callback hides and shows bottom navigation using unnamed -10f and 10f thresholds. The literals do not explain their units or scroll intent, making the threshold behavior opaque and fragile when scroll handling is adjusted."*
@@ -162,10 +163,10 @@ Commit `7378026c` · lineage `review-6b0ef5295d092783` · 301 líneas · lentes:
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:67-79` | WARNING | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:67-79` | WARNING | Corregido en `c47bab0` |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:121-123` | SUGGESTION | Pendiente de decidir |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:10-17` | SUGGESTION | Pendiente de decidir |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:74-75` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:74-75` | WARNING | Corregido en `c47bab0` |
 
 - **R2-001** · *"The album-artist selection policy is hidden in a multi-stage comparator chain and lacks a deterministic final tie-break for case variants. When two trimmed names such as \"Zed\" and \"ZED\" have equal counts, their lowercase keys compare equal, so the selected spelling depends on the input song order. Document and extract the policy and add an explicit raw-name tie-breaker; the existing album test has only one artist per album and does not expose this behavior."*
 - **R2-002** · *"Album-id validity is expressed only as the inline `albumId > 0L` filter in `groupAlbums`, while search resolves `albumNames[song.albumId]` for every id. Consequently an invalid id can still match and return an album name in search if the external map contains that key, making the catalog rules inconsistent and dependent on caller-provided map hygiene. Centralize or explicitly document the validity rule."*
@@ -192,9 +193,9 @@ Commit `4a0c62f` · lineage `review-3dc03415d12ecf90` · 252 líneas (1 path) ·
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:108` | WARNING | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:108` | WARNING | Corregido en `f0d238f` |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:174` | WARNING | Pendiente de decidir |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:108` | SUGGESTION | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:108` | SUGGESTION | Corregido en `f0d238f` |
 | R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:143` | SUGGESTION | Pendiente de decidir |
 
 - **R2-001** · *"The search field uses inconsistent predicates for emptiness: the placeholder is shown only when `query.isEmpty()`, while the result hint and clear action are shown only when `query.isNotBlank()`. A whitespace-only query satisfies neither branch, leaving a visually blank field with no result count and no clear affordance, which obscures the active query state."*
@@ -211,8 +212,8 @@ Commit `c9dd8c7` · lineage `review-8f745718a3036ab4` · 472 líneas (1 path) ·
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:110-185` | SUGGESTION | Pendiente de decidir |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:207-208` | SUGGESTION | Pendiente de decidir |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:286-295` | SUGGESTION | Pendiente de decidir |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:451` | WARNING | Pendiente de decidir |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:442` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:451` | WARNING | Corregido en `f0d238f` |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:442` | SUGGESTION | Corregido en `f0d238f` |
 
 - **R2-001** · *"The album and artist branches duplicate the empty-state container and the entire LazyVerticalGrid configuration, including columns, padding, spacing, and bottom inset. Extracting shared empty/grid helpers would prevent these two rendering paths from silently drifting when layout constants change."*
 - **R2-002** · *"The AlbumView-to-string-resource mapping is repeated in the header and inside AlbumViewSwitch. Centralizing the label alongside AlbumView would prevent a future enum value or copy change from being rendered inconsistently between the title and selector."*
@@ -232,7 +233,7 @@ Commit `bab1dc6` · lineage `review-eaa40473e83f1516` · 622 líneas (1 path) ·
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:236-247` | WARNING | Pendiente de decidir |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:141-154` | WARNING | Pendiente de decidir |
 | R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:278-280` | WARNING | Pendiente de decidir |
-| R3-004 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:366-374` | WARNING | Pendiente de decidir |
+| R3-004 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:366-374` | WARNING | Corregido en `f0d238f` |
 
 - **R2-001** · *"LibraryFileListRow.Song declares and populates localCount, but no consumer reads it; only localIndex is used. This dead row payload falsely suggests count-dependent row behavior and should be removed or actually used."*
 - **R2-002** · *"The DATE_ADDED grouping hides a clock-dependent rolling-day policy behind inline epoch arithmetic and hard-coded thresholds for resources named today, yesterday, this week, this month, and this year. Because the clock is read inside remember keyed only by the song list, sort order, and context, the group boundaries are neither named nor recomputed as time passes, so headers can remain stale and calendar-named buckets can be misleading. Extract or document the grouping policy and compute it from an explicit clock/calendar with an appropriate key."*
@@ -248,7 +249,7 @@ Commit `cfae1cc` · lineage `review-16300cf5ac3727c5` · 607 líneas (1 path) ·
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:217-222` | WARNING | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:217-222` | WARNING | Corregido en `f0d238f` |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:212` | SUGGESTION | Pendiente de decidir |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:83-87` | WARNING | Pendiente de decidir |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:81` | SUGGESTION | Pendiente de decidir |
