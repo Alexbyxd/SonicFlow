@@ -4,88 +4,36 @@
 
 package com.alexbyxd.sonicflow.ui.library
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
-import android.os.Build
-import androidx.annotation.RequiresApi
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Headset
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,48 +43,32 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.palette.graphics.Palette
-import coil.imageLoader
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import coil.request.SuccessResult
 import com.alexbyxd.sonicflow.MainActivity
 import com.alexbyxd.sonicflow.R
-import com.alexbyxd.sonicflow.data.db.PlaylistEntity
 import com.alexbyxd.sonicflow.model.SongItem
-import com.alexbyxd.sonicflow.model.toSongItem
 import com.alexbyxd.sonicflow.ui.SongActionsBottomSheet
-import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
 import com.alexbyxd.sonicflow.ui.player.rememberReducedMotion
+import com.alexbyxd.sonicflow.viewmodel.CatalogSearchHit
+import com.alexbyxd.sonicflow.viewmodel.LibraryCatalog
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-private enum class LibraryTab(val labelRes: Int) {
-    PLAYLISTS(R.string.library_tab_playlists),
-    DEVICE_FILES(R.string.library_tab_device_files)
-}
-
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     viewModel: PlayerSharedViewModel,
@@ -147,22 +79,21 @@ fun LibraryScreen(
     val fragmentActivity = remember(context) { getActivityFromContext(context) as? androidx.fragment.app.FragmentActivity }
     val fragmentManager = remember(fragmentActivity) { fragmentActivity?.supportFragmentManager }
 
-    val isPlayerExpanded by viewModel.isPlayerExpanded.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val reducedMotion = rememberReducedMotion()
+    val colors = MaterialTheme.colorScheme
 
-    var activeTab by remember { mutableStateOf(LibraryTab.DEVICE_FILES) }
+    var activeTab by remember { mutableStateOf(LibraryTab.ALBUMS) }
     var searchQuery by remember { mutableStateOf("") }
     var sortOrder by remember { mutableStateOf(SortOrder.A_Z) }
+    var albumView by remember { mutableStateOf(AlbumView.ALBUMS) }
     var isRefreshing by remember { mutableStateOf(false) }
 
     val localSongs by viewModel.localSongs.collectAsStateWithLifecycle(emptyList())
-    val favoriteIds by viewModel.favoriteSongIds.collectAsStateWithLifecycle(emptySet())
     val currentSong by viewModel.currentSong.collectAsStateWithLifecycle()
     val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
-    val reducedMotion = rememberReducedMotion()
-    val albumNames by viewModel.libraryAlbumNames.collectAsStateWithLifecycle(emptyMap())
-
     val localPlaylists by viewModel.localPlaylistsFlow.collectAsStateWithLifecycle(emptyList())
+    val albumNames by viewModel.libraryAlbumNames.collectAsStateWithLifecycle(emptyMap())
 
     // Trigger local files scan on first composition
     LaunchedEffect(Unit) {
@@ -171,12 +102,35 @@ fun LibraryScreen(
         }
     }
 
+    val catalogSongs = remember(localSongs) { localSongs.map { it.toCatalogSong() } }
+    val songsById = remember(localSongs) { localSongs.associateBy { it.id } }
+    val albums = remember(catalogSongs, albumNames) {
+        LibraryCatalog.groupAlbums(catalogSongs, albumNames)
+    }
+    val artists = remember(catalogSongs) { LibraryCatalog.groupArtists(catalogSongs) }
+    val searchHits = remember(catalogSongs, albumNames, searchQuery) {
+        LibraryCatalog.search(catalogSongs, albumNames, searchQuery)
+    }
+    val orderedSearchHits = remember(searchHits, activeTab, sortOrder) {
+        if (activeTab != LibraryTab.DEVICE_FILES) {
+            searchHits
+        } else {
+            val comparator: Comparator<CatalogSearchHit> = when (sortOrder) {
+                SortOrder.A_Z -> compareBy { it.song.title.lowercase() }
+                SortOrder.DATE_ADDED -> compareByDescending { it.song.dateAdded }
+                SortOrder.ARTIST -> compareBy { it.song.artist.lowercase() }
+                SortOrder.DURATION -> compareByDescending { it.song.durationMs }
+            }
+            searchHits.sortedWith(comparator)
+        }
+    }
+
     val nestedScrollConnection = remember(mainActivity) {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPostScroll(
                 consumed: androidx.compose.ui.geometry.Offset,
                 available: androidx.compose.ui.geometry.Offset,
-                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+                source: NestedScrollSource
             ): androidx.compose.ui.geometry.Offset {
                 if (mainActivity != null) {
                     if (consumed.y < -10f) {
@@ -187,6 +141,14 @@ fun LibraryScreen(
                 }
                 return super.onPostScroll(consumed, available, source)
             }
+        }
+    }
+
+    val onRefreshAction: () -> Unit = {
+        scope.launch {
+            isRefreshing = true
+            scanLocalFiles(context, viewModel)
+            isRefreshing = false
         }
     }
 
@@ -259,103 +221,252 @@ fun LibraryScreen(
     }
 
     Scaffold(
-        // snackbarHost = { SnackbarHost(hostState = snackbarHostState) }, // Replaced by global SnackbarController
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = colors.background
     ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .background(colors.background)
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Header Row (Hides in Device Files)
-                AnimatedVisibility(
-                    visible = activeTab != LibraryTab.DEVICE_FILES,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.tab_library),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                // Horizontal scroll chips row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LibraryTab.entries.forEach { tab ->
-                    val isSelected = activeTab == tab
-                    val tabLabel = stringResource(tab.labelRes)
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = {
-                            activeTab = tab
-                        },
-                        label = { Text(tabLabel, fontWeight = FontWeight.SemiBold) },
-                        shape = RoundedCornerShape(8.dp),
-                        border = null,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    )
-                }
+            currentSong?.let { playing ->
+                LibraryBackgroundCover(
+                    song = playing,
+                    artworkUrl = artworkUrls[playing.id]
+                )
             }
-
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .nestedScroll(nestedScrollConnection)
+                    .padding(paddingValues)
             ) {
-                when (activeTab) {
-                    LibraryTab.PLAYLISTS -> LibraryPlaylistsTab(
-                        viewModel = viewModel,
-                        artworkUrls = artworkUrls,
-                        reducedMotion = reducedMotion
-                    )
-                    LibraryTab.DEVICE_FILES -> DeviceFilesTabContent(
-                        context = context,
-                        viewModel = viewModel,
-                        localSongs = localSongs,
-                        albumNames = albumNames,
-                        sortOrder = sortOrder,
-                        onSortOrderChange = { sortOrder = it },
-                        isRefreshing = isRefreshing,
-                        onRefresh = {
-                            scope.launch {
-                                isRefreshing = true
-                                scanLocalFiles(context, viewModel)
-                                isRefreshing = false
+                LibraryHeader(
+                    songCount = localSongs.size,
+                    albumCount = albums.size,
+                    playlistCount = localPlaylists.size,
+                    onSortClick = {
+                        sortOrder = when (sortOrder) {
+                            SortOrder.A_Z -> SortOrder.DATE_ADDED
+                            SortOrder.DATE_ADDED -> SortOrder.ARTIST
+                            SortOrder.ARTIST -> SortOrder.DURATION
+                            SortOrder.DURATION -> SortOrder.A_Z
+                        }
+                    }
+                )
+                LibrarySearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    resultCount = orderedSearchHits.size
+                )
+                LibraryTabs(
+                    selected = activeTab,
+                    reducedMotion = reducedMotion,
+                    onSelect = { activeTab = it }
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                        .nestedScroll(nestedScrollConnection)
+                ) {
+                    if (searchQuery.isNotBlank()) {
+                        SearchResultsContent(
+                            hits = orderedSearchHits,
+                            songsById = songsById,
+                            artworkUrls = artworkUrls,
+                            currentSong = currentSong,
+                            onPlayHit = { hit ->
+                                val queue = orderedSearchHits.mapNotNull { songsById[it.song.id] }
+                                if (queue.isNotEmpty()) viewModel.setSongList(queue)
+                                songsById[hit.song.id]?.let { viewModel.playSong(it) }
                             }
-                        },
-                        currentSong = currentSong,
-                        artworkUrls = artworkUrls,
-                        reducedMotion = reducedMotion,
-                        onSongLongClick = onSongLongClick
-                    )
+                        )
+                    } else {
+                        when (activeTab) {
+                            LibraryTab.PLAYLISTS -> LibraryPlaylistsTab(
+                                viewModel = viewModel,
+                                artworkUrls = artworkUrls,
+                                reducedMotion = reducedMotion
+                            )
+
+                            LibraryTab.ALBUMS -> AlbumsTabContent(
+                                albums = albums,
+                                artists = artists,
+                                songsById = songsById,
+                                artworkUrls = artworkUrls,
+                                albumView = albumView,
+                                reducedMotion = reducedMotion,
+                                onAlbumViewChange = { albumView = it },
+                                onPlaySongs = { catalogSongsList ->
+                                    val items = catalogSongsList.mapNotNull { songsById[it.id] }
+                                    if (items.isNotEmpty()) {
+                                        viewModel.setSongList(items)
+                                        viewModel.playSong(items.first())
+                                    }
+                                }
+                            )
+
+                            LibraryTab.DEVICE_FILES -> DeviceFilesTabContent(
+                                context = context,
+                                viewModel = viewModel,
+                                localSongs = localSongs,
+                                albumNames = albumNames,
+                                sortOrder = sortOrder,
+                                onSortOrderChange = { sortOrder = it },
+                                isRefreshing = isRefreshing,
+                                onRefresh = onRefreshAction,
+                                currentSong = currentSong,
+                                artworkUrls = artworkUrls,
+                                reducedMotion = reducedMotion,
+                                onSongLongClick = onSongLongClick
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun LibraryHeader(
+    songCount: Int,
+    albumCount: Int,
+    playlistCount: Int,
+    onSortClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 16.dp, top = 22.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(16.dp)
+                        .height(2.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(colors.primary, Color.Transparent)
+                            )
+                        )
+                )
+                Text(
+                    text = stringResource(R.string.library_eyebrow).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.2.sp,
+                    color = colors.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.tab_library),
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 36.sp,
+                lineHeight = 38.sp,
+                letterSpacing = (-1).sp,
+                color = colors.onSurface
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            val songsText = pluralStringResource(R.plurals.playlist_song_count, songCount, songCount)
+            val albumsText = pluralStringResource(R.plurals.library_album_count, albumCount, albumCount)
+            val playlistsText = pluralStringResource(R.plurals.library_playlist_count, playlistCount, playlistCount)
+            Text(
+                text = "$songsText · $albumsText · $playlistsText",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant
+            )
+        }
+        Surface(
+            onClick = onSortClick,
+            shape = CircleShape,
+            color = colors.surfaceContainerHigh,
+            tonalElevation = 2.dp,
+            modifier = Modifier.size(44.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                    contentDescription = stringResource(R.string.library_action_sort_cd),
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryTabs(
+    selected: LibraryTab,
+    reducedMotion: Boolean,
+    onSelect: (LibraryTab) -> Unit
+) {
+    val tabs = LibraryTab.entries
+    val colors = MaterialTheme.colorScheme
+    val darkAccent = accentForWhiteText(colors.primary, colors.background, colors.scrim)
+    val darkAccent2 = accentForWhiteText(colors.tertiary, colors.background, colors.scrim)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 14.dp)
+            .height(46.dp)
+            .clip(CircleShape)
+            .background(colors.surfaceContainer.copy(alpha = 0.88f))
+            .padding(5.dp)
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val segmentWidth = maxWidth / tabs.size.toFloat()
+            val targetIndex = tabs.indexOf(selected).coerceAtLeast(0)
+            val animatedX by animateDpAsState(
+                targetValue = segmentWidth * targetIndex.toFloat(),
+                animationSpec = tween(
+                    durationMillis = if (reducedMotion) 0 else 420,
+                    easing = FastOutSlowInEasing
+                ),
+                label = "libraryTabThumb"
+            )
+            Box(
+                modifier = Modifier
+                    .offset(x = animatedX)
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(Brush.horizontalGradient(listOf(darkAccent, darkAccent2)))
+            )
+            Row(modifier = Modifier.fillMaxSize()) {
+                tabs.forEach { tab ->
+                    val isSelected = tab == selected
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .clickable { onSelect(tab) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(tab.labelRes),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) Color.White else colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
