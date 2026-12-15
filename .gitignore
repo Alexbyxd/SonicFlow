@@ -29,3 +29,6 @@ scratch.kts
 build_log.txt
 build_errors*.txt
 AppScreenShot/
+
+# Local Engram project scope, not shared
+.engram/
