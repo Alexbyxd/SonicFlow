@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -71,6 +72,21 @@ class PlayerSharedViewModel @Inject constructor(
         emptyList()
     )
 
+    // Song library state. Declared before the recap flow because the recap
+    // combines history events with the local song album ids.
+    private val _localSongs = MutableStateFlow<List<SongItem>>(emptyList())
+    val localSongs: StateFlow<List<SongItem>> = _localSongs.asStateFlow()
+
+    // Album names for the Biblioteca Álbumes tab. localSongs only carries the
+    // albumId, so names are resolved once from MediaStore.Audio.Albums through
+    // the same helper the recap uses.
+    val libraryAlbumNames: StateFlow<Map<Long, String>> = localSongs
+        .map { songs ->
+            val ids = songs.map { it.albumId }.filter { it > 0L }.distinct()
+            if (ids.isEmpty()) emptyMap() else withContext(Dispatchers.IO) { queryAlbumNames(ids) }
+        }
+        .stateIn(bgScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     // ========== PERSONAL LISTENING ANALYTICS & RECAP MODELS ==========
 
     data class TopSongStat(
@@ -93,65 +109,168 @@ class PlayerSharedViewModel @Inject constructor(
         val topSongs: List<TopSongStat>,
         val topArtists: List<TopArtistStat>,
         val peakMood: String,
-        val peakMoodDescription: String
+        val peakMoodDescription: String,
+        val period: RecapPeriod,
+        val minutesToday: Long,
+        val minutesWeek: Long,
+        val minutesMonth: Long,
+        val weekDays: List<RecapDay>,
+        val streakDays: Int,
+        val topArtist: RecapArtistStat?,
+        val hourHistogram: RecapHourHistogram,
+        val topAlbums: List<RecapAlbumStat>,
+        val loopSongs: List<RecapTrackStat>,
+        val onceSongs: List<RecapTrackStat>,
+        val newArtists: List<RecapNewArtist>,
+        val recentSongs: List<RecapRecentSong>
     )
 
-    // Reactive flow that live-aggregates history records
-    val listeningRecapFlow = playlistDao.getAllHistoryEventsFlow().map { events ->
-        if (events.isEmpty()) return@map null
-        
-        val totalPlayCount = events.size
-        val totalMs = events.sumOf { it.duration }
-        val totalMinutes = totalMs / 1000 / 60
-        
-        val topSongs = events.groupBy { it.songId }
-            .map { (songId, list) ->
-                val first = list.first()
-                TopSongStat(
-                    songId = songId,
-                    title = first.title,
-                    artist = first.artist,
-                    thumbnailUrl = first.thumbnailUrl,
-                    count = list.size
+    private val _recapPeriod = MutableStateFlow(RecapPeriod.MONTH)
+    val selectedRecapPeriod: StateFlow<RecapPeriod> = _recapPeriod.asStateFlow()
+
+    fun setRecapPeriod(period: RecapPeriod) {
+        _recapPeriod.value = period
+    }
+
+    // Reactive flow that live-aggregates history records off the main thread.
+    // Album names are not stored in the database, so the top albums are looked
+    // up in MediaStore.Audio.Albums on an IO thread and unresolved ones dropped.
+    val listeningRecapFlow = combine(
+        playlistDao.getAllHistoryEventsFlow(),
+        localSongs,
+        _recapPeriod
+    ) { events, songs, period -> Triple(events, songs, period) }
+        .map { (events, songs, period) ->
+            if (events.isEmpty()) return@map null
+
+            val albumIdsBySong = songs.associate { it.id.toString() to it.albumId }
+            val recapEvents = events.map { event ->
+                RecapEvent(
+                    songId = event.songId,
+                    title = event.title,
+                    artist = event.artist,
+                    durationMs = event.duration,
+                    timestamp = event.timestamp,
+                    hourOfDay = event.hourOfDay,
+                    thumbnailUrl = event.thumbnailUrl,
+                    albumId = albumIdsBySong[event.songId]?.takeIf { it > 0L }
                 )
             }
-            .sortedByDescending { it.count }
-            .take(10)
-            
-        val topArtists = events.groupBy { it.artist }
-            .map { (artist, list) ->
-                TopArtistStat(
-                    artist = artist,
-                    count = list.size,
-                    thumbnailUrl = list.firstOrNull { !it.thumbnailUrl.isNullOrEmpty() }?.thumbnailUrl
+
+            withContext(Dispatchers.Default) {
+                val aggregation = ListeningRecapAggregator.aggregate(recapEvents, period)
+                val resolvedAlbums = withContext(Dispatchers.IO) {
+                    resolveAlbumNames(aggregation.topAlbums)
+                }
+
+                val topSongs = (aggregation.loopSongs + aggregation.onceSongs)
+                    .sortedWith(
+                        compareByDescending<RecapTrackStat> { it.playCount }
+                            .thenByDescending { it.lastPlayedAt }
+                    )
+                    .map {
+                        TopSongStat(
+                            songId = it.songId,
+                            title = it.title,
+                            artist = it.artist,
+                            thumbnailUrl = it.thumbnailUrl,
+                            count = it.playCount
+                        )
+                    }
+
+                // R3-001: keep the top-5 artist shelf by grouping the history
+                val topArtists = recapEvents
+                    .groupBy { it.artist }
+                    .map { (artist, list) ->
+                        TopArtistStat(
+                            artist = artist,
+                            count = list.size,
+                            thumbnailUrl = list.firstOrNull { !it.thumbnailUrl.isNullOrEmpty() }?.thumbnailUrl
+                        )
+                    }
+                    .sortedByDescending { it.count }
+                    .take(5)
+
+                val peakHour = aggregation.hourHistogram.peakHour ?: 12
+                val (peakMood, peakMoodDescription) = when (peakHour) {
+                    in 5..11 -> "Morning Spark" to "You find your energy in morning melodies."
+                    in 12..16 -> "Afternoon Groove" to "Midday rhythms keep you focused and moving."
+                    in 17..21 -> "Evening Harmony" to "Winding down with perfect sunset soundtracks."
+                    else -> "Midnight Mystique" to "Late night is when your true music flow awakens."
+                }
+
+                ListeningRecap(
+                    totalPlayCount = aggregation.periodPlayCount,
+                    totalMinutes = aggregation.periodMinutes,
+                    topSongs = topSongs,
+                    topArtists = topArtists,
+                    peakMood = peakMood,
+                    peakMoodDescription = peakMoodDescription,
+                    period = aggregation.period,
+                    minutesToday = aggregation.minutesToday,
+                    minutesWeek = aggregation.minutesWeek,
+                    minutesMonth = aggregation.minutesMonth,
+                    weekDays = aggregation.weekDays,
+                    streakDays = aggregation.streakDays,
+                    topArtist = aggregation.topArtist,
+                    hourHistogram = aggregation.hourHistogram,
+                    topAlbums = resolvedAlbums,
+                    loopSongs = aggregation.loopSongs,
+                    onceSongs = aggregation.onceSongs,
+                    newArtists = aggregation.newArtists,
+                    recentSongs = aggregation.recentSongs
                 )
             }
-            .sortedByDescending { it.count }
-            .take(5)
-            
-        val hourCounts = events.groupBy { it.hourOfDay }.mapValues { it.value.size }
-        val peakHour = hourCounts.maxByOrNull { it.value }?.key ?: 12
-        
-        val (peakMood, peakMoodDescription) = when (peakHour) {
-            in 5..11 -> "Morning Spark" to "You find your energy in morning melodies."
-            in 12..16 -> "Afternoon Groove" to "Midday rhythms keep you focused and moving."
-            in 17..21 -> "Evening Harmony" to "Winding down with perfect sunset soundtracks."
-            else -> "Midnight Mystique" to "Late night is when your true music flow awakens."
         }
-        
-        ListeningRecap(
-            totalPlayCount = totalPlayCount,
-            totalMinutes = totalMinutes,
-            topSongs = topSongs,
-            topArtists = topArtists,
-            peakMood = peakMood,
-            peakMoodDescription = peakMoodDescription
+        .stateIn(
+            bgScope,
+            SharingStarted.WhileSubscribed(5000),
+            null
         )
-    }.stateIn(
-        bgScope,
-        SharingStarted.WhileSubscribed(5000),
-        null
-    )
+
+    /**
+     * Resolves album ids to album names using MediaStore.Audio.Albums.
+     * Runs from a Dispatchers.IO caller; albums without a readable name are
+     * omitted so the UI can skip the Top albums card entirely.
+     */
+    private fun resolveAlbumNames(albums: List<RecapAlbumStat>): List<RecapAlbumStat> {
+        if (albums.isEmpty()) return emptyList()
+        val names = queryAlbumNames(albums.map { it.albumId }.distinct())
+        return albums.mapNotNull { album ->
+            val name = names[album.albumId] ?: return@mapNotNull null
+            album.copy(name = name)
+        }
+    }
+
+    /** Queries MediaStore.Audio.Albums for the given ids, omitting unnamed entries. */
+    private fun queryAlbumNames(ids: List<Long>): Map<Long, String> {
+        if (ids.isEmpty()) return emptyMap()
+        val names = HashMap<Long, String>()
+        val selection = "${android.provider.MediaStore.Audio.Albums._ID} IN (${ids.joinToString(",") { "?" }})"
+        val args = ids.map { it.toString() }.toTypedArray()
+        runCatching {
+            application.contentResolver.query(
+                android.provider.MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
+                arrayOf(
+                    android.provider.MediaStore.Audio.Albums._ID,
+                    android.provider.MediaStore.Audio.Albums.ALBUM
+                ),
+                selection,
+                args,
+                null
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Albums._ID)
+                val albumCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Albums.ALBUM)
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(albumCol)?.trim()
+                    if (!name.isNullOrEmpty()) names[cursor.getLong(idCol)] = name
+                }
+            }
+        }.onFailure {
+            Log.w(TAG, "Could not resolve album names from MediaStore: ${it.message}")
+        }
+        return names
+    }
 
     private var trackHistoryJob: Job? = null
 
@@ -342,9 +461,6 @@ class PlayerSharedViewModel @Inject constructor(
     fun setQueueExpanded(expanded: Boolean) {
         _isQueueExpanded.value = expanded
     }
-
-    private val _localSongs = MutableStateFlow<List<SongItem>>(emptyList())
-    val localSongs: StateFlow<List<SongItem>> = _localSongs.asStateFlow()
 
     // Dynamic blend color extracted from album art — drives the activity-level mini player background
     private val _miniPlayerBlendColor = MutableStateFlow(0)
