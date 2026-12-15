@@ -1,0 +1,99 @@
+# Review findings del feature bilingual-lyrics (pendientes de decidir)
+
+Hallazgos **informativos, no bloqueantes** que devolvió el review nativo RDD en cada slice.
+Ninguno abrió corrección ni reabre su review. El humano decidió guardarlos para más adelante
+definir cuáles se arreglan y cuáles no.
+
+- Estado: **Pendiente de decidir** (por slice y por hallazgo).
+- Los textos de `Claim` son la cita textual del revisor, sin editar.
+- Los slices se revisaron uno por uno; cada uno tiene su lineage y su commit (el hash puede
+  cambiar si se rebasea la rama). Los slices con findings niveles: `WARNING` y `SUGGESTION`.
+- Slice 3: R3-001 CRITICAL fue corregido y validado en el propio slice (no está en esta lista).
+
+## Slice 1 — `feat(player): translate lyrics on-device and show the model download`
+
+Commit `afe2c07` · lineage `review-c65db721403c3097` · 400 líneas · lentes: risk, reliability (+ refuter).
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R3-001 | reliability | `app/src/test/java/com/alexbyxd/sonicflow/data/lyrics/translate/MlKitTranslationSourceTest.kt:11` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/PlayerSharedViewModel.kt:856-858` | WARNING | Pendiente de decidir |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/data/lyrics/translate/MlKitTranslationEngineImpl.kt:35-45` | WARNING | Pendiente de decidir |
+
+- **R3-001** · *"Both added ML Kit source tests construct FakeMlKitTranslationEngine with the Spanish model already present in the downloaded set, then translate to Spanish and assert a true/false download window. Because the model is reported present, download is skipped, no listener events are emitted, and the assertions cannot pass; the failed-download branch is also never exercised."*
+- **R3-002** · *"The model-download callback forwards only a Boolean to the shared controller, without the song or request identity used when completing a translation. setModelDownloading accepts callbacks whenever the current state is TRANSLATING or DOWNLOADING_MODEL, so on a rapid track switch a superseded request can flip the new request out of or into DOWNLOADING_MODEL, hiding the download notice while the new model is still downloading or showing it for the wrong request."*
+- **R3-003** · *"isModelDownloaded now catches every await failure and returns false, which callers interpret as a missing model and therefore attempt to download. A timed-out or failed model-status check can consequently trigger an unnecessary download attempt and delay fallback for up to the download timeout instead of surfacing the status-check failure; interrupted exceptions are also swallowed without restoring interrupt status."*
+
+## Slice 2 — `feat(recap): add the listening recap aggregator`
+
+Commit `7705a1b` · lineage `review-ef4c18bc84f0ba7b` · 655 líneas · lentes: readability, reliability.
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:184-188` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:318-329` | SUGGESTION | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:205-209` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:165-166` | SUGGESTION | Pendiente de decidir |
+| R3-002 | reliability | `app/src/test/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregatorTest.kt:13` | SUGGESTION | Pendiente de decidir |
+
+- **R2-001** · *"`buildHourHistogram` buckets by the separately supplied `RecapEvent.hourOfDay` (silently clamping it) instead of deriving the hour from `timestamp` and the `timeZone` used by every other temporal calculation. The API does not state that both must share a zone, so a caller can produce a histogram from one clock and day/week/month windows from another; this duplicated time representation obscures which zone governs the recap. Derive the hour inside the aggregator, or document and enforce the invariant rather than silently clamping invalid values."*
+- **R2-002** · *"`streakDays` has no documented contract for a play-free current day: `computeStreak` silently rewinds one day when today has no play, while any other gap ends the streak. The streak test only exercises a played-today case, so this non-obvious business rule can be changed accidentally or interpreted differently by callers. Document the rule and cover both today-empty/yesterday-active and two-day-gap cases, or encapsulate the rule in a named predicate."*
+- **R2-003** · *"Latest-with-valid-cover selection is duplicated across five builders using repeated sort-plus-`firstOrNull`, with implicit differences in fallback scope: the top artist falls back to all history, while albums, tracks, and recent songs only inspect the selected period. Because this policy is embedded inline, changes to cover precedence or tie handling must be synchronized manually and can silently diverge. Extract a named helper that accepts the event scope and documents the fallback."*
+- **R3-001** · *"onceSongs has no deterministic tie-breaker: songs sharing the same lastPlayedAt retain the encounter order produced by grouping and the input event order, so equivalent event sets ordered differently can expose different list ordering. Add a stable secondary key and a test with reversed equal-timestamp input."*
+- **R3-002** · *"Every aggregation test fixes the time zone to UTC, leaving the explicit timeZone API and its day, week, month, streak, and relative-time boundaries unproved for non-UTC offsets and DST transitions. Add externally observable assertions using a non-UTC zone around a DST change."*
+
+## Slice 3 — `feat(recap): expose the aggregated recap flow and album names`
+
+Commit `89797c7` (corregido) · lineage `review-dfb0cec037df3cac` · 224 líneas · lentes: resilience, reliability (+ refuter + validador dirigido). R3-001 CRITICAL corregido y aprobado por el validador; los dos siguientes son informativos.
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/PlayerSharedViewModel.kt:85-86` | WARNING | Pendiente de decidir |
+| R4-001 | resilience | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/PlayerSharedViewModel.kt:86` | WARNING | Pendiente de decidir |
+
+- **R3-002** · *"libraryAlbumNames sends every distinct local album id to one queryAlbumNames call. That helper builds a single IN clause with one bind parameter per id, so a large but valid library can exceed SQLite's bind-variable limit; the query then throws, runCatching swallows the failure, and album names are returned as an empty or partial map."*
+- **R4-001** · *"The new album-name flow passes every distinct album id in the local library to queryAlbumNames in one call; that helper builds a single bound IN clause, so a large library can exceed Android SQLite's host-parameter limit (for example 999 on older supported releases). The resulting query exception is caught, leaving the album-name map empty and silently dropping all unresolved recap albums until the flow is retriggered."*
+
+## Slice 4 — `refactor(home): share the recap primitives`
+
+Commit `fa325d66` · lineage `review-3874d7f57538968f` · 193 líneas · lentes: readability, reliability.
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:178-192` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:154-164` | WARNING | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:44-51` | WARNING | Pendiente de decidir |
+| R2-004 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:133-142` | SUGGESTION | Pendiente de decidir |
+| R2-005 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:143-146` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:192` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:183` | WARNING | Pendiente de decidir |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:163` | SUGGESTION | Pendiente de decidir |
+
+- **R2-001** · *"The KDoc promises the artboard's color-mix(accent 58%, dark) recipe and WCAG AA contrast for any cover palette, but the code blends only 0.38 toward `background`, starts the retry search at 0.55 toward a different color (`scrim`), and returns `scrim` without checking contrast; the unexplained 0.38, 0.55, and 0.05 constants and the doc/code mismatch obscure the intended color math and can yield a background that neither matches the documented recipe nor satisfies the documented contrast guarantee."*
+- **R2-002** · *"`recentSongItem` constructs `SongItem` with seven positional arguments, including unexplained literals `-1L`, `0L`, and a seconds-valued timestamp; the call site does not name which fields those represent, so a field reorder or timestamp-unit change would silently populate the wrong fields."*
+- **R2-003** · *"`LaunchedEffect(reducedMotion)` reads `index` in the stagger delay but keys only on `reducedMotion`; if the same composition slot is reused with a new index, the effect retains the old index and reveal state, so the stagger can be wrong on list updates."*
+- **R2-004** · *"In `animatedBarFraction`, `remember(key, reducedMotion)` already initializes `started` to `reducedMotion`, so the effect's `if (reducedMotion) started = true` branch and the subsequent `started = false` reset are no-ops; the redundant state writes obscure that only the post-delay `started = true` changes behavior."*
+- **R2-005** · *"The `0.06f` starting bar fraction is an unexplained visual constant: while `started` is false the bar animates toward 6% rather than zero, so bars never begin empty, and the reason for that non-zero baseline (and the 900ms duration) is not documented."*
+- **R3-001** · *"The final fallback returns scrim unconditionally even when scrim itself does not reach the 4.5 contrast threshold; a valid medium-dark tinted scrim can therefore leave white text below WCAG AA despite the function's guarantee. Fall back to a guaranteed dark color or verify the final value."*
+- **R3-002** · *"Contrast is calculated from uncomposited RGB luminance while blendColors interpolates alpha, so translucent accent, background, or scrim colors can pass the check even though their rendered composite over the screen surface fails. Require opaque inputs or composite against the actual backdrop before measuring."*
+- **R3-003** · *"`recentSongItem` embeds System.currentTimeMillis() divided by 1000, so the same RecapRecentSong maps to a different SongItem whenever the wall clock crosses a second boundary. This makes the mapper nondeterministic and can expose unstable equality values to Compose consumers; accept an explicit timestamp or establish it once."*
+
+## Slice 5 — `feat(home): recap activity, top artist and hour cards`
+
+Commit `812946dc` · lineage `review-48ba10268b4ae637` · 645 líneas · lentes: readability, reliability.
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:519` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:459-469` | SUGGESTION | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:620` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:202-242` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:479-499` | WARNING | Pendiente de decidir |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:218-224` | SUGGESTION | Pendiente de decidir |
+
+- **R2-001** · *"`positive = growthPercent >= 0` conflates zero growth with positive growth, so a realistic zero-change value is rendered with `ArrowUpward` and positive styling. The misleading name hides that the zero case is treated as an increase."*
+- **R2-002** · *"`artistSongItem` fabricates a `SongItem` using opaque sentinel values (`-1L`, `0L`), duplicates the artist name into title and artist, and injects the current epoch time. This obscures which fields are meaningful to the artwork consumer and makes future coupling to those synthetic fields risky."*
+- **R2-003** · *"The hour-axis labels are a hard-coded five-item list while the bars come from `hourHistogram.buckets`; the code neither states nor enforces the assumed 24-bucket layout, so changes to the histogram shape could silently desynchronize the labels, animation delay, and peak-hour indexing."*
+- **R3-001** · *"The `isToday` branch takes precedence over `hasPlays`, so a today entry with zero plays renders a filled gradient ring and play icon instead of the empty/no-plays state. This contradicts the legend and visually reports a listened day when no plays occurred."*
+- **R3-002** · *"The equalizer phase restarts from 2π to 0, but `waveB` depends on `phase * 0.7f`. Its argument therefore jumps by 1.4π at every wrap, causing a visible discontinuity in the bars every 2.6-second animation cycle."*
+- **R3-003** · *"The pulse layer requests a 30–38 dp size inside a fixed 32 dp parent. Because `Modifier.size` is constrained by the parent maximum, the pulse stops growing at 32 dp and loses most of its intended expansion."*
