@@ -185,3 +185,19 @@ Commit `0d233ba` · lineage `review-287d370337cb6fc8` · 286 líneas (2 paths) �
 - **R2-001** · *"The KDoc promises the artboard's `color-mix(accent 58%, dark)`, but `blendColors(accent, background, 0.38f)` yields 62% accent and 38% background; after failure, the code jumps to 0.55 toward a different `scrim` and never checks fractions 0.39-0.54. Neither the changed blend target nor the gap is documented, so the intended selected-tab color path is ambiguous and visual tuning can silently alter the contrast behavior."*
 - **R2-002** · *"`toCatalogSong`, `LibraryBackgroundCover`, `accentForWhiteText`, and `formatArtistAlbum` are newly added but have no call site in either changed path; `blendColors` is only reached from the uncalled `accentForWhiteText`. This leaves a large unexercised helper surface whose expected caller or feature cannot be inferred."*
 - **R3-001** · *"accentForWhiteText returns scrim unconditionally when no sampled candidate reaches 4.5:1. Because scrim is a parameter and neither its luminance nor alpha is verified, a lighter or translucent custom scrim can make the helper silently return a background that still fails its documented white-text contrast guarantee."*
+
+## Slice 9 partido — C2 `feat(library): add the real-time library search field`
+
+Commit `4a0c62f` · lineage `review-3dc03415d12ecf90` · 252 líneas (1 path) · lentes: readability, reliability. **Aprobado**.
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:108` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:174` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:108` | SUGGESTION | Pendiente de decidir |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:143` | SUGGESTION | Pendiente de decidir |
+
+- **R2-001** · *"The search field uses inconsistent predicates for emptiness: the placeholder is shown only when `query.isEmpty()`, while the result hint and clear action are shown only when `query.isNotBlank()`. A whitespace-only query satisfies neither branch, leaving a visually blank field with no result count and no clear affordance, which obscures the active query state."*
+- **R3-001** · *"The LazyColumn uses song.id as its sole stable key without enforcing or documenting uniqueness in hits. If a catalog search result list contains two hits for the same song id, Compose throws an IllegalArgumentException for duplicate keys before rendering any rows."*
+- **R3-002** · *"Placeholder visibility uses query.isEmpty() while result-count and clear-control visibility uses query.isNotBlank(). With a whitespace-only query, the placeholder disappears but neither the result status nor the clear affordance is shown, leaving an inconsistent boundary state."*
+- **R3-003** · *"The complete candidate adds no tests for the search field's clear/result-count branches or the results list's empty-state and row-click behavior. Externally observable Compose assertions are needed to prove those branches and the clear callback."*
