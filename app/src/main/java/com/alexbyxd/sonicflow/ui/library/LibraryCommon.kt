@@ -41,6 +41,12 @@ enum class SortOrder {
     DURATION
 }
 
+internal enum class LibraryTab(val labelRes: Int) {
+    PLAYLISTS(R.string.library_tab_playlists),
+    ALBUMS(R.string.library_tab_albums),
+    DEVICE_FILES(R.string.library_tab_files)
+}
+
 internal fun SongItem.toCatalogSong(): CatalogSong = CatalogSong(
     id = id,
     title = title,
