@@ -155,3 +155,19 @@ R3-001 (CRITICAL, escalado) **corregido**: `HomeRecapContent` recibe `onOpenLibr
 - **R2-002** · *"The nested-scroll callback hides and shows bottom navigation using unnamed -10f and 10f thresholds. The literals do not explain their units or scroll intent, making the threshold behavior opaque and fragile when scroll handling is adjusted."*
 - **R3-001** · *"The Listen Again playback callback calls playSong directly without establishing the playback queue, and silently drops entries that recentSongItem cannot resolve. The baseline Home playback helper called setSongList before playSong, so this path can make next/previous or auto-advance use a stale queue, or make a tap do nothing for a track no longer present locally."*
 - **R3-002** · *"The recap header exposes the stats icon as a clickable Surface, but its onClick is an empty lambda. Users and accessibility services see an actionable control whose activation has no observable effect."*
+
+## Slice 8 — `feat(library): add the library catalogue logic`
+
+Commit `7378026c` · lineage `review-6b0ef5295d092783` · 301 líneas · lentes: readability, reliability.
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:67-79` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:121-123` | SUGGESTION | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:10-17` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:74-75` | WARNING | Pendiente de decidir |
+
+- **R2-001** · *"The album-artist selection policy is hidden in a multi-stage comparator chain and lacks a deterministic final tie-break for case variants. When two trimmed names such as \"Zed\" and \"ZED\" have equal counts, their lowercase keys compare equal, so the selected spelling depends on the input song order. Document and extract the policy and add an explicit raw-name tie-breaker; the existing album test has only one artist per album and does not expose this behavior."*
+- **R2-002** · *"Album-id validity is expressed only as the inline `albumId > 0L` filter in `groupAlbums`, while search resolves `albumNames[song.albumId]` for every id. Consequently an invalid id can still match and return an album name in search if the external map contains that key, making the catalog rules inconsistent and dependent on caller-provided map hygiene. Centralize or explicitly document the validity rule."*
+- **R2-003** · *"`dateAdded` is carried by the public data class and participates in generated equality, hashing, and string output, but no catalog operation reads it and the tests only copy it through the helper. This dead state suggests date-added ordering or filtering is supported and can cause unrelated changes to affect song equality. Remove it until needed or document the intended contract."*
+- **R3-001** · *"Dominant-album-artist selection is input-order dependent when two artist labels have equal counts and differ only by case, because the comparator falls through to the case-folded name without a raw-name tie-breaker. Stable sorting then selects whichever variant appeared first in albumSongs, so reordering the same valid songs can change CatalogAlbum.artist."*
