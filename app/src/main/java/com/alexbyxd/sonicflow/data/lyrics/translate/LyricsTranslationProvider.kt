@@ -37,7 +37,8 @@ class LyricsTranslationProvider(
     fun translate(
         songKey: String,
         lyrics: ParsedLyrics,
-        targetLanguage: String
+        targetLanguage: String,
+        onModelDownload: (Boolean) -> Unit = {}
     ): LyricsTranslationResult {
         if (lyrics.isEmpty) {
             return LyricsTranslationResult.Failure(TranslationFailureReason.EMPTY_LYRICS)
@@ -70,9 +71,12 @@ class LyricsTranslationProvider(
         var lastFailure: LyricsTranslationResult.Failure? = null
         for (source in sources) {
             val outcome = try {
+                source.setModelDownloadListener(onModelDownload)
                 source.translate(sourceText, target)
             } catch (e: Exception) {
                 SourceTranslationOutcome.Failure(TranslationFailureReason.NETWORK, e.message)
+            } finally {
+                source.setModelDownloadListener {}
             }
             when (outcome) {
                 is SourceTranslationOutcome.AlreadyInLanguage -> {

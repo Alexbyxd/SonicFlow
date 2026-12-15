@@ -34,4 +34,12 @@ fun interface LyricsTranslationSource {
      * [targetLanguage], which may be a regional tag such as `es-419`.
      */
     fun translate(text: String, targetLanguage: String): SourceTranslationOutcome
+
+    /**
+     * S28: sources that must download an on-device model report the window so
+     * the UI can tell the user a download is happening: `true` when it starts,
+     * `false` when it ends (successfully or not). Sources that never download
+     * keep this no-op.
+     */
+    fun setModelDownloadListener(listener: (Boolean) -> Unit) {}
 }

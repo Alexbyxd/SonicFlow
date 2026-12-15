@@ -290,6 +290,16 @@ class MainActivity : AppCompatActivity() {
                     val currentDestination = navBackStackEntry?.destination
                     val showBottomBar = currentDestination?.route in listOf("home", "library", "settings")
 
+                    // S27: scrolling inside a route hides the bottom bar, but the
+                    // flag is process-wide and Home has no nested-scroll callback,
+                    // so landing on another route used to keep the bar translated
+                    // off-screen forever — and the mini player docked at the very
+                    // bottom with the song list flowing behind it. Changing route
+                    // always brings the bar back.
+                    LaunchedEffect(currentDestination?.route) {
+                        showBottomNavWithAnimation()
+                    }
+
                     val playerExpansionFractionState = playerViewModel.playerExpansionFraction.collectAsState()
 
                     // Base padding target not considering expansion

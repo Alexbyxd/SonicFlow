@@ -29,6 +29,12 @@ class MlKitTranslationSource(
     private val engine: MlKitTranslationEngine
 ) : LyricsTranslationSource {
 
+    private var modelDownloadListener: (Boolean) -> Unit = {}
+
+    override fun setModelDownloadListener(listener: (Boolean) -> Unit) {
+        modelDownloadListener = listener
+    }
+
     /**
      * Language tags ML Kit can translate to, so callers know when it is not
      * covered and a fallback source is needed.
@@ -132,10 +138,20 @@ class MlKitTranslationSource(
         false
     }
 
-    private fun download(languageTag: String): Boolean = try {
-        engine.downloadModel(languageTag)
-    } catch (_: Exception) {
-        false
+    /**
+     * S28: the download window is reported to the listener around the engine
+     * call, so the UI can show a notice while the model is being fetched. The
+     * window always closes, even when the engine throws.
+     */
+    private fun download(languageTag: String): Boolean {
+        modelDownloadListener(true)
+        return try {
+            engine.downloadModel(languageTag)
+        } catch (_: Exception) {
+            false
+        } finally {
+            modelDownloadListener(false)
+        }
     }
 
         /**

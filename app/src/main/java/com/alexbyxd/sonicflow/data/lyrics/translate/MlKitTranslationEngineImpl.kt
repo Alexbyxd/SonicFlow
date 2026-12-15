@@ -1,5 +1,6 @@
 package com.alexbyxd.sonicflow.data.lyrics.translate
 
+import android.util.Log
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.common.model.DownloadConditions
@@ -31,12 +32,17 @@ class MlKitTranslationEngineImpl(
         TranslateLanguage.getAllLanguages().toSet()
 
     override fun isModelDownloaded(languageTag: String): Boolean {
-        val model = TranslateRemoteModel.Builder(languageTag).build()
-        return Tasks.await(
-            modelManager.isModelDownloaded(model),
-            timeoutSeconds,
-            TimeUnit.SECONDS
-        ) == true
+        return try {
+            val model = TranslateRemoteModel.Builder(languageTag).build()
+            Tasks.await(
+                modelManager.isModelDownloaded(model),
+                timeoutSeconds,
+                TimeUnit.SECONDS
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "isModelDownloaded($languageTag) failed", e)
+            false
+        }
     }
 
     override fun downloadModel(languageTag: String): Boolean {
@@ -53,7 +59,8 @@ class MlKitTranslationEngineImpl(
                 timeoutSeconds,
                 TimeUnit.SECONDS
             ) == true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "downloadModel($languageTag) failed", e)
             false
         }
     }
@@ -67,7 +74,8 @@ class MlKitTranslationEngineImpl(
                 TimeUnit.SECONDS
             )
             language.takeIf { it.isNotBlank() && it != "und" }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "identifyLanguage failed", e)
             null
         } finally {
             identifier.close()
@@ -94,6 +102,10 @@ class MlKitTranslationEngineImpl(
             if (e.message.orEmpty().contains("same language", ignoreCase = true)) {
                 throw MlKitSameLanguageException()
             }
+            Log.w(TAG, "translate($sourceLanguage->$targetLanguage) failed", e)
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "translate($sourceLanguage->$targetLanguage) failed", e)
             throw e
         } finally {
             translator.close()
@@ -101,6 +113,8 @@ class MlKitTranslationEngineImpl(
     }
 
     companion object {
+        private const val TAG = "MlKitTranslation"
+
         const val DEFAULT_TIMEOUT_SECONDS = 30L
         const val DEFAULT_DOWNLOAD_TIMEOUT_SECONDS = 180L
     }

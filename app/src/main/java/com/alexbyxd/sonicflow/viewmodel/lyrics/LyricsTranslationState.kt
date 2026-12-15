@@ -5,6 +5,9 @@ import com.alexbyxd.sonicflow.data.lyrics.translate.TranslationFailureReason
 enum class LyricsTranslationStatus {
     IDLE,
     TRANSLATING,
+
+    /** S28: the on-device model is being downloaded before translating. */
+    DOWNLOADING_MODEL,
     TRANSLATED,
     ALREADY_IN_LANGUAGE,
     FAILED

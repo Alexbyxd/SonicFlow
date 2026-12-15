@@ -172,6 +172,7 @@ class PlayerLyricsStateController(private val logTag: String) {
         val current = _translationState.value
         when (current.status) {
             LyricsTranslationStatus.TRANSLATING,
+            LyricsTranslationStatus.DOWNLOADING_MODEL,
             LyricsTranslationStatus.ALREADY_IN_LANGUAGE -> return null
             LyricsTranslationStatus.TRANSLATED -> {
                 if (_translatedLyrics.value != null) {
@@ -189,6 +190,27 @@ class PlayerLyricsStateController(private val logTag: String) {
             status = LyricsTranslationStatus.TRANSLATING
         )
         return source
+    }
+
+    /**
+     * S28: mirrors the model download window reported by the translation
+     * source so the player can show that a one-time download is happening.
+     * Ignored when no translation is in flight.
+     */
+    fun setModelDownloading(downloading: Boolean) {
+        val current = _translationState.value
+        if (current.status != LyricsTranslationStatus.TRANSLATING &&
+            current.status != LyricsTranslationStatus.DOWNLOADING_MODEL
+        ) {
+            return
+        }
+        val target = if (downloading) {
+            LyricsTranslationStatus.DOWNLOADING_MODEL
+        } else {
+            LyricsTranslationStatus.TRANSLATING
+        }
+        if (current.status == target) return
+        _translationState.value = current.copy(status = target)
     }
 
     fun finishTranslation(songId: Long, result: LyricsTranslationResult) {

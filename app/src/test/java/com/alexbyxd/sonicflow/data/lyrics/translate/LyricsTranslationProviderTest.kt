@@ -30,6 +30,36 @@ class LyricsTranslationProviderTest {
         { listOf(MyMemoryTranslationSource(http)) }
 
     @Test
+    fun `the provider forwards the model download window of the source that downloads`() {
+        val events = mutableListOf<Boolean>()
+        val source = object : LyricsTranslationSource {
+            private var listener: (Boolean) -> Unit = {}
+            override fun setModelDownloadListener(listener: (Boolean) -> Unit) {
+                this.listener = listener
+            }
+            override fun translate(text: String, targetLanguage: String): SourceTranslationOutcome {
+                listener(true)
+                listener(false)
+                return SourceTranslationOutcome.Translated(
+                    text = "Estática de medianoche\nEn la radio",
+                    sourceLanguage = "en"
+                )
+            }
+        }
+        val provider = LyricsTranslationProvider(sourcesProvider = { listOf(source) })
+
+        val result = provider.translate(
+            "song-download-window",
+            sourceLyrics(),
+            "es-419",
+            onModelDownload = { events += it }
+        )
+
+        assertTrue(result is LyricsTranslationResult.Translated)
+        assertEquals(listOf(true, false), events)
+    }
+
+    @Test
     fun `ML Kit is tried first and MyMemory takes over when the ML Kit model is unavailable`() {
         val engine = FakeMlKitTranslationEngine(downloaded = mutableSetOf("es")).apply {
             identifyHandler = { "en" }

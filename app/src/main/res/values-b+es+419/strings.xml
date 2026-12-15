@@ -87,6 +87,8 @@
     <string name="lyrics_translate_show_again">Ver traducción</string>
     <string name="lyrics_translate_show_original">Ver solo la letra original</string>
     <string name="lyrics_translate_busy">Traduciendo…</string>
+    <string name="lyrics_translate_downloading_model">Descargando modelo…</string>
+    <string name="lyrics_translate_downloading_hint">Descargando el idioma para traducir sin conexión · una sola vez</string>
     <string name="lyrics_translate_already">Ya está en español</string>
     <string name="lyrics_translate_failed">No se pudo traducir</string>
     <string name="lyrics_translated_line_synced">Traducida · solo por línea</string>
@@ -145,11 +147,41 @@
     <string name="library_tab_playlists">Listas</string>
     <string name="library_tab_recap">Resumen</string>
     <string name="library_tab_device_files">Archivos del dispositivo</string>
+    <string name="library_eyebrow">Tu música</string>
+    <string name="library_tab_albums">Álbumes</string>
+    <string name="library_tab_artists">Artistas</string>
+    <string name="library_tab_files">Archivos</string>
+    <string name="library_action_sort_cd">Ordenar y filtrar la biblioteca</string>
+    <string name="library_search_cd">Buscar en la biblioteca</string>
+    <string name="library_search_clear_cd">Borrar búsqueda</string>
+    <string name="library_search_no_results">Sin resultados</string>
+    <string name="library_search_empty">Nada por acá. Probá con otro título, artista o álbum.</string>
+    <plurals name="library_search_result_count">
+        <item quantity="one">%1$d resultado</item>
+        <item quantity="other">%1$d resultados</item>
+    </plurals>
+    <plurals name="library_album_count">
+        <item quantity="one">%1$d álbum</item>
+        <item quantity="other">%1$d álbumes</item>
+    </plurals>
+    <plurals name="library_playlist_count">
+        <item quantity="one">%1$d lista</item>
+        <item quantity="other">%1$d listas</item>
+    </plurals>
+    <string name="library_playlists_section_title">Tus listas</string>
+    <string name="library_playlists_new">Nueva</string>
+    <string name="library_playlist_open_cd">Abrir lista %1$s</string>
+    <string name="library_album_play_cd">Reproducir el álbum %1$s</string>
+    <string name="library_artist_play_cd">Reproducir canciones de %1$s</string>
+    <string name="library_album_switch_cd">Ver por álbum o artista</string>
+    <string name="library_albums_empty">Aún no hay álbumes con un nombre legible.</string>
+    <string name="library_artists_empty">Aún no hay artistas.</string>
+    <string name="library_cover_cd">Portada</string>
     <string name="sort_a_z">A a Z</string>
     <string name="sort_date_added">Fecha de agregado</string>
     <string name="sort_artist">Artista</string>
     <string name="sort_duration">Duración</string>
-    <string name="library_search_placeholder">Buscar canciones locales…</string>
+    <string name="library_search_placeholder">Buscar en la biblioteca…</string>
     <string name="library_group_today">Hoy</string>
     <string name="library_group_yesterday">Ayer</string>
     <string name="library_group_this_week">Esta semana</string>
@@ -219,6 +251,10 @@
         <item quantity="other">Reproducida %1$d veces</item>
     </plurals>
     <string name="recap_cover">Portada</string>
+    <plurals name="recap_play_count_bare">
+        <item quantity="one">reproducción</item>
+        <item quantity="other">reproducciones</item>
+    </plurals>
     <plurals name="recap_play_count">
         <item quantity="one">%1$d reproducción</item>
         <item quantity="other">%1$d reproducciones</item>
@@ -228,6 +264,65 @@
         <item quantity="one">%1$d canción reproducida</item>
         <item quantity="other">%1$d canciones reproducidas</item>
     </plurals>
+
+
+    <!-- Library recap tab (T7 / S29) -->
+    <string name="recap_subtitle_today">Tu música de hoy</string>
+    <string name="recap_subtitle_week">Tu música de esta semana</string>
+    <string name="recap_subtitle_month">Tu música de este mes</string>
+    <string name="recap_stats_cd">Ver estadísticas avanzadas</string>
+    <string name="recap_period_week">Semana</string>
+    <string name="recap_period_month">Mes</string>
+    <string name="recap_activity_title">Tu actividad</string>
+    <string name="recap_min_today">min hoy</string>
+    <string name="recap_min_week">min semana</string>
+    <string name="recap_min_month">min mes</string>
+    <string-array name="recap_week_day_letters">
+        <item>L</item>
+        <item>M</item>
+        <item>M</item>
+        <item>J</item>
+        <item>V</item>
+        <item>S</item>
+        <item>D</item>
+    </string-array>
+    <string name="recap_week_strip_cd">Actividad de la semana</string>
+    <string name="recap_day_listened_cd">Escuchaste</string>
+    <string name="recap_day_empty_cd">Sin reproducciones</string>
+    <string name="recap_legend_listened">escuchaste</string>
+    <string name="recap_legend_no_plays">sin reproducciones</string>
+    <plurals name="recap_streak_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <string name="recap_streak_suffix">seguidos escuchando</string>
+    <string name="recap_top_artist_today">Tu artista de hoy</string>
+    <string name="recap_top_artist_week">Tu artista de la semana</string>
+    <string name="recap_top_artist_month">Tu artista del mes</string>
+    <string name="recap_most_played_artist">Artista más escuchado</string>
+    <string name="recap_growth_vs_previous">%1$d %% vs. período anterior</string>
+    <plurals name="recap_distinct_songs">
+        <item quantity="one">%1$d canción distinta</item>
+        <item quantity="other">%1$d canciones distintas</item>
+    </plurals>
+    <string name="recap_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="recap_when_title">Cuándo escuchás</string>
+    <string name="recap_peak_hour">Tu hora pico es %1$s, con %2$d reproducciones.</string>
+    <string name="recap_top_albums_title">Top álbumes</string>
+    <string name="recap_loop_card_title">En loop o una sola vez</string>
+    <string name="recap_loop_title">En loop</string>
+    <string name="recap_once_title">Una sola vez</string>
+    <string name="recap_new_artists_today">Artistas nuevos hoy</string>
+    <string name="recap_new_artists_week">Artistas nuevos esta semana</string>
+    <string name="recap_new_artists_month">Artistas nuevos este mes</string>
+    <string name="recap_new_badge">Nuevo</string>
+    <string name="recap_new_artist_empty">Aún no hay artistas nuevos en este período.</string>
+    <string name="recap_time_today">hoy</string>
+    <string name="recap_time_yesterday">ayer</string>
+    <string name="recap_time_days_ago">hace %1$d días</string>
+    <string name="recap_listen_again_title">Volver a escuchar</string>
+    <string name="recap_play_song">Reproducir %1$s</string>
+    <string name="recap_no_period_data">Aún no hay reproducciones en este período.</string>
 
     <!-- Effects -->
     <string name="effects_title">Efectos de audio</string>
