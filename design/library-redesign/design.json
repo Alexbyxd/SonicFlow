@@ -1,0 +1,14 @@
+{
+  "title": "Biblioteca · rediseño de los tres tabs",
+  "brief": "Rediseñar la pantalla de Biblioteca de SonicFlow con tres tabs: Listas, un tab central nuevo (propuesta: Álbumes con interruptor Álbumes/Artistas) y Archivos del dispositivo, manteniendo el patrón visual del Resumen (header con eyebrow y acción, buscador, tabs con píldora deslizante, tarjetas con profundidad y animaciones que respetan movement reducido).",
+  "feature": "odd/tasks/player-lyrics.md",
+  "artboards": [
+    {
+      "file": "01-biblioteca.html",
+      "title": "Biblioteca con Listas · Álbumes · Archivos",
+      "tradeoff": "Un tab central de Álbumes en grilla de dos columnas con interruptor a Artistas: completa lo que faltaba frente a Listas y Archivos, y el buscador superior sirve a los tres tabs. A cambio, la grilla muestra pocos álbumes a la vez y las listas pierden la vista de canciones individuales.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

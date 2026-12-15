@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "mxbuupjv",
+      "file": "01-biblioteca.html",
+      "selector": "body > main > div:nth-of-type(3) > div:nth-of-type(3)",
+      "excerpt": "ARCHIVOS DEL DISPOSITIVO A a Z Fecha de agregado Artista Duración Música86 canciones 4,2 GB Descargas143 canciones 7,8 GB WhatsApp Audio37 canciones 512 MB A Song Nobody Knows.flac4:12 · 38 MB",
+      "comment": "ten en cuenta que en los archivos no muestran nada de carpetas solo las canciones",
+      "createdAt": "2026-12-15T03:03:57.140Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:06:25.005Z",
+      "resolvedAt": "2026-12-15T03:08:49.106Z",
+      "resolution": "Archivos muestra sólo canciones (sin carpetas) con portada, título, artista, duración y play; la portada de la canción que suena va de fondo del tab a baja opacidad con velo; el buscador tiene estado pintado (anillo y glow del acento, caret y contador de resultados) al enfocarlo."
+    },
+    {
+      "id": "dmf95uj3",
+      "file": "01-biblioteca.html",
+      "selector": "body > main > div:nth-of-type(3) > div:nth-of-type(3)",
+      "excerpt": "ARCHIVOS DEL DISPOSITIVO A a Z Fecha de agregado Artista Duración Música86 canciones 4,2 GB Descargas143 canciones 7,8 GB WhatsApp Audio37 canciones 512 MB A Song Nobody Knows.flac4:12 · 38 MB",
+      "comment": "el fondo debe ser la portada de la cancion con opacidad",
+      "createdAt": "2026-12-15T03:04:58.993Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:06:25.005Z",
+      "resolvedAt": "2026-12-15T03:08:49.106Z",
+      "resolution": "Archivos muestra sólo canciones (sin carpetas) con portada, título, artista, duración y play; la portada de la canción que suena va de fondo del tab a baja opacidad con velo; el buscador tiene estado pintado (anillo y glow del acento, caret y contador de resultados) al enfocarlo."
+    },
+    {
+      "id": "ao9uj1lf",
+      "file": "01-biblioteca.html",
+      "selector": "body > main > div:nth-of-type(3) > div:nth-of-type(1)",
+      "excerpt": "Buscar en la biblioteca…",
+      "comment": "quiero ver tambien como se pinta el buscador",
+      "createdAt": "2026-12-15T03:06:00.532Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:06:25.005Z",
+      "resolvedAt": "2026-12-15T03:08:49.106Z",
+      "resolution": "Archivos muestra sólo canciones (sin carpetas) con portada, título, artista, duración y play; la portada de la canción que suena va de fondo del tab a baja opacidad con velo; el buscador tiene estado pintado (anillo y glow del acento, caret y contador de resultados) al enfocarlo."
+    },
+    {
+      "id": "p5w044rn",
+      "file": "01-biblioteca.html",
+      "selector": "#search",
+      "excerpt": "Buscar en la biblioteca…",
+      "comment": "debe  aparecer resultados en tiempo real",
+      "createdAt": "2026-12-15T03:11:38.040Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:13:17.708Z",
+      "resolvedAt": "2026-12-15T03:14:23.440Z",
+      "resolution": "Buscador real con resultados en tiempo real (filtra título/artista/álbum y muestra contador); la portada de la canción que suena ahora es el fondo de toda la pantalla a baja opacidad, visible desde cualquier tab; tres portadas de prueba en el mini player que cambian la paleta completa."
+    },
+    {
+      "id": "i70o6lk3",
+      "file": "01-biblioteca.html",
+      "selector": "body > main > div:nth-of-type(3)",
+      "excerpt": "TU MÚSICA Biblioteca 412 canciones · 28 álbumes · 6 listas Buscar en la biblioteca… Listas Álbumes Archivos ÁLBUMES Álbumes Artistas ▶ cursed body ded reception · 9 canciones ▶ i don't wanna leave kaiiser · 7 canciones ▶ darkness Two Bitz · 12 canciones ▶ Abrázame Ángela Aguilar · 11 canciones ▶ End",
+      "comment": "dijimos que el fondo debe ser de la portada con opacidad agrega esto para que lo pueda ver",
+      "createdAt": "2026-12-15T03:12:43.559Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:13:17.708Z",
+      "resolvedAt": "2026-12-15T03:14:23.440Z",
+      "resolution": "Buscador real con resultados en tiempo real (filtra título/artista/álbum y muestra contador); la portada de la canción que suena ahora es el fondo de toda la pantalla a baja opacidad, visible desde cualquier tab; tres portadas de prueba en el mini player que cambian la paleta completa."
+    },
+    {
+      "id": "7xupcy12",
+      "file": "01-biblioteca.html",
+      "selector": "#tabs > button:nth-of-type(2)",
+      "excerpt": "Álbumes",
+      "comment": "ya que esto cambiara de acuerdo a la portada dame la opcion de 3 colores para ver como cambia",
+      "createdAt": "2026-12-15T03:13:15.690Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:13:17.708Z",
+      "resolvedAt": "2026-12-15T03:14:23.440Z",
+      "resolution": "Buscador real con resultados en tiempo real (filtra título/artista/álbum y muestra contador); la portada de la canción que suena ahora es el fondo de toda la pantalla a baja opacidad, visible desde cualquier tab; tres portadas de prueba en el mini player que cambian la paleta completa."
+    },
+    {
+      "id": "jqpgtmrd",
+      "file": "01-biblioteca.html",
+      "selector": "body > main > div:nth-of-type(4) > div:nth-of-type(4) > section:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1)",
+      "excerpt": "▶ cursed body ded reception · 9 canciones",
+      "comment": "se ve muy simple y muy comun quiero que lo diseñes de otra manera mas caro",
+      "createdAt": "2026-12-15T03:20:05.602Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:21:14.126Z",
+      "resolvedAt": "2026-12-15T03:22:34.400Z",
+      "resolution": "Álbumes con funda + vinilo que asoma al hover, barrido de brillo, contador de canciones y play con glow; listas con collage más grande, nombre en dos líneas y conteos en chips separados; canciones con número de ranking, portada con halo y ecualizador en la que suena."
+    },
+    {
+      "id": "1z3yzcux",
+      "file": "01-biblioteca.html",
+      "selector": "body > main > div:nth-of-type(4) > div:nth-of-type(4) > section:nth-of-type(1) > div:nth-of-type(2)",
+      "excerpt": "Para el gym38 canciones · 2 h 14 min",
+      "comment": "distribuye bien todo en una fila se acorta mucho dvidilo si es posible",
+      "createdAt": "2026-12-15T03:20:43.823Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:21:14.126Z",
+      "resolvedAt": "2026-12-15T03:22:34.400Z",
+      "resolution": "Álbumes con funda + vinilo que asoma al hover, barrido de brillo, contador de canciones y play con glow; listas con collage más grande, nombre en dos líneas y conteos en chips separados; canciones con número de ranking, portada con halo y ecualizador en la que suena."
+    },
+    {
+      "id": "2ayjcpvi",
+      "file": "01-biblioteca.html",
+      "selector": "body > main > div:nth-of-type(4) > div:nth-of-type(4) > section:nth-of-type(3) > div:nth-of-type(5)",
+      "excerpt": "A Song Nobody Knows Colde 4:12 ▶",
+      "comment": "lo mismo se ve muy simple y comun, haz algo que destaque",
+      "createdAt": "2026-12-15T03:21:12.201Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:21:14.126Z",
+      "resolvedAt": "2026-12-15T03:22:34.400Z",
+      "resolution": "Álbumes con funda + vinilo que asoma al hover, barrido de brillo, contador de canciones y play con glow; listas con collage más grande, nombre en dos líneas y conteos en chips separados; canciones con número de ranking, portada con halo y ecualizador en la que suena."
+    },
+    {
+      "id": "qznyj93c",
+      "file": "01-biblioteca.html",
+      "selector": "body > main > div:nth-of-type(4) > div:nth-of-type(4) > section:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+      "excerpt": "",
+      "comment": "ten en ci+uenta que es para mobile y no hay hover en mobile como mostraria esa animacion?",
+      "createdAt": "2026-12-15T03:24:14.918Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:24:51.350Z",
+      "resolvedAt": "2026-12-15T03:25:24.032Z",
+      "resolution": "En táctil el vinilo asoma y gira en reposo, el brillo barre en loop y el play queda siempre visible, con :active haciendo el gesto completo (más un botón \"Ver sin hover\" para simularlo); los resultados del buscador ahora van en dos líneas con elipsis por campo."
+    },
+    {
+      "id": "1rf8d0na",
+      "file": "01-biblioteca.html",
+      "selector": "#results > div",
+      "excerpt": "cursed bodyded reception · cursed body 3:42",
+      "comment": "de igual manera se ve en una sola linea ajustalo",
+      "createdAt": "2026-12-15T03:24:32.344Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:24:51.350Z",
+      "resolvedAt": "2026-12-15T03:25:24.032Z",
+      "resolution": "En táctil el vinilo asoma y gira en reposo, el brillo barre en loop y el play queda siempre visible, con :active haciendo el gesto completo (más un botón \"Ver sin hover\" para simularlo); los resultados del buscador ahora van en dos líneas con elipsis por campo."
+    },
+    {
+      "id": "0kdri2v1",
+      "file": "01-biblioteca.html",
+      "selector": "body > main > div:nth-of-type(4) > div:nth-of-type(4) > section:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+      "excerpt": "",
+      "comment": "es que el disco se ve medio cortado se ve mal, arreglalo",
+      "createdAt": "2026-12-15T03:27:28.231Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T03:27:46.830Z",
+      "resolvedAt": "2026-12-15T03:28:22.242Z",
+      "resolution": "El disco quedó entero dentro de la funda (72 % del ancho, con margen derecho) y ahora gira sobre sí mismo en lugar de trasladarse, así no se corta nunca contra el borde."
+    }
+  ]
+}
