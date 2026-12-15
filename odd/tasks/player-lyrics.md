@@ -31,6 +31,9 @@ S8 — El reproductor debe ser **adaptativo**: hoy, con una ventana de 528×571 
 | T4 | S6 | i18n: textos a recursos, `values-es` (es-419) por defecto, selector de idioma | |
 | T5 | S7 | Traducción de letras bajo demanda con caché y endpoint configurable | |
 | T6 | S1..S8 | Verificación: tests del parser, build y recorrido visual en el emulador | |
+| T7 | S29 | Tab Resumen de Biblioteca según `design/library-recap/01-resumen.html` | |
+| T8 | S30 | Mover el Resumen completo de Biblioteca a Inicio como vista principal | |
+| T9 | S32 | Rediseño de Biblioteca: Listas · Álbumes · Archivos según `design/library-redesign/01-biblioteca.html` | |
 
 ## Log
 
@@ -189,3 +192,98 @@ master, **168 tests verdes**, `assess` con `reviewDue: false` (medio, under_budg
 compilan; el release de prueba se firma con `sonicflow-test.jks` (gitignoreado, apuntado en `local.properties`) y
 por eso hay que desinstalar el debug antes de instalarlo. Teléfono desconectado por el humano; Waydroid sigue vivo
 en 192.168.240.112:5555.
+
+L22 — Reporte del humano probando en el Redmi con la build release instalada por ADB: «cuando queria usar el modelo pero offline dice no puede traducir y da error» y «es que si estoy con wifi, directamente manda a por default al mymemory osea ni descarga el modelo».
+
+S26 — El motor ML Kit tiene que funcionar en la build **release con R8**: la traducción nunca puede caer a MyMemory por un componente que R8 rompió, y si una fuente falla su motivo real tiene que quedar en el log en vez de perderse.
+
+Causa (logcat del teléfono, `zlvoqoskauovnn8h`, Android 17, app `com.alexbyxd.sonicflow` release con `minifyEnabled true`):
+
+```
+W/ComponentDiscovery(23398): z62: Could not instantiate com.google.mlkit.nl.languageid.internal.LanguageIdRegistrar
+W/ComponentDiscovery(23398): z62: Could not instantiate com.google.mlkit.nl.languageid.bundled.internal.ThickLanguageIdRegistrar
+W/ComponentDiscovery(23398): z62: Could not instantiate com.google.mlkit.nl.translate.NaturalLanguageTranslateRegistrar
+W/ComponentDiscovery(23398): z62: Could not instantiate com.google.mlkit.common.internal.CommonComponentRegistrar
+    at com.google.mlkit.common.internal.MlKitInitProvider.onCreate(SourceFile:21)
+    Caused by: java.lang.NoSuchMethodException: com.google.mlkit.nl.translate.NaturalLanguageTranslateRegistrar.<init> []
+```
+
+ML Kit descubre sus componentes por reflexión desde `MlKitInitProvider` y `app/proguard-rules.pro` no tenía ninguna regla de ML Kit (los `proguard.txt` de los AAR no cubren los registrars). R8 les borraba el constructor sin argumentos, así que ningún componente se instanciaba y **toda** llamada a ML Kit fallaba al instante: en el log, toque del chip `21:07:14.678` y fallo `21:07:14.707` = **29 ms**, imposible para un `Tasks.await` contra Play Services. `MlKitTranslationEngineImpl` se tragaba la excepción (`catch (_: Exception) { false/null }`) y el provider pisa el fallo anterior con el de MyMemory, así que en logcat sólo quedaba `Lyrics translation failed: NETWORK` (MyMemory, sin red) y la UI mostraba "No se pudo traducir". Play Services está presente y sano en el teléfono (26.48.32), y el hilo estaba bien: la cadena corre en `Dispatchers.IO` (`PlayerSharedViewModel.kt:851`), no en Main.
+
+Arreglo: `-keep class com.google.mlkit.**` y `-keep class com.google.android.gms.internal.mlkit_**` en `app/proguard-rules.pro`, más `Log.w` con el throwable en cada `catch` de `MlKitTranslationEngineImpl` (`isModelDownloaded`, `downloadModel`, `identifyLanguage`, `translate`) para que el motivo no vuelva a ser invisible. Release reconstruida e instalada con `adb install -r` (misma firma, datos conservados): al arrancar ya no aparece ningún `ComponentDiscovery: Could not instantiate`. 168 tests verdes.
+
+Pendiente de verificación en el teléfono: con Wi-Fi tocar "Traducir" una vez para que baje el modelo (el `downloadModel` pide Wi-Fi por `requireWifi()`), después apagar los datos y traducir offline; ahí se ve si el modelo on-device traduce de verdad.
+
+L23 — Pedido del humano con captura del Inicio: «Mira en la parte del inicio no aparece el menu porque?» y «a esto me refiero que se pierde el menu y se queda flotando en ocsiones». Además pidió: un aviso dentro de la app cuando se descarga un modelo de idioma, y propuestas para el tab de resumen de biblioteca.
+
+S27 — La barra de navegación inferior tiene que volver a verse al cambiar de ruta: Inicio no puede quedar sin menú, y el mini player no puede quedar flotando sobre la lista de canciones con la barra oculta.
+
+Causa (evidencia): `isBottomNavVisible` es un estado global del proceso (`MainActivity.kt:114`) que sólo apagan los callbacks de nested-scroll de `LibraryScreen.kt:199-213`, `EffectsScreen.kt:263-276` y `SettingsFragment.kt:1016-1024`, y **ningún caller lo volvía a `true` al navegar**; `HomeScreen` no tiene `nestedScroll`, así que la barra quedaba con `translationY = totalSlideDistPx` y `alpha = 0` para siempre. En cadena, `PlayerBottomSheetCompose.kt:794-813` posiciona la píldora con `effectiveBottomNavHeight = (bottomNavHeight - bottomNavTranslationY).coerceAtLeast(0f)`, que da 0 con la barra oculta, mientras el padding inferior del contenido también es 0 (`MainActivity.kt:296-300`): la píldora queda a 8 dp del borde y las filas pasan por debajo. Nota: la distancia de deslizamiento usa `80.dp` fijo (`MainActivity.kt:211-213`) mientras la altura medida de la barra es `navBarHeight + bottomPadding` (64 dp con `dynamicNavStyle`).
+
+Arreglo: `LaunchedEffect(currentDestination?.route) { showBottomNavWithAnimation() }` en el contenido del Scaffold (`MainActivity.kt`). Release reconstruida e instalada.
+
+Pendiente de decisión del humano: dónde va el aviso de descarga del modelo (S28) y qué tarjetas entran en el tab Resumen (S29).
+
+L24 — El humano eligió: aviso de descarga **D** (chip + banner) y para el Resumen los puntos **1, 2, 3, 4, 6, 7 y 8**, pidiendo mockup antes de implementar: «(para esto primero mostrame el mockup)». También pidió liberar los daemons de compilación antes de implementar.
+
+S28 — Aviso de descarga del modelo: el chip de traducir dice "Descargando modelo…" con el ícono animado y el bloque de letras muestra la píldora "Descargando el idioma para traducir sin conexión · una sola vez"; con movimiento reducido queda estático. El resto del camino (traduciendo / traducida / error) no cambia.
+
+Implementación: `LyricsTranslationStatus.DOWNLOADING_MODEL`; `LyricsTranslationSource.setModelDownloadListener` (default no-op, así las fuentes HTTP no cambian); `MlKitTranslationSource.download()` avisa `true`/`false` en un `finally` alrededor del motor; el provider reenvía el aviso por `onModelDownload` y lo limpia por fuente; `PlayerLyricsStateController.setModelDownloading` sólo actúa con una traducción en vuelo. 3 tests nuevos (ventana de descarga, ventana que cierra aunque el motor falle, reenvío desde el provider): **171 tests, 0 fallos**. Release instalada.
+
+S29 — Mockup del tab Resumen en `design/library-recap/01-resumen.html` (canvas abierto): tarjetas numeradas 1 actividad y racha, 2 gráfico por hora, 3 top álbumes, 4 volver a escuchar, 6 artistas nuevos, 7 loop contra una sola vez, 8 destacado tipo Wrapped. Animaciones de entrada y conteo, respeta `prefers-reduced-motion`. Falta que el humano elija qué tarjetas quedan.
+
+L25 — Reglas keep de ML Kit (S26) verificadas en el teléfono: release reinstalada y sin `ComponentDiscovery: Could not instantiate`. Falta la prueba de descarga real del modelo con Wi-Fi y la traducción offline.
+
+L26 — Handoff del diseño aprobado: el humano eligió el artboard `design/library-recap/01-resumen.html` (tarjetas 1, 2, 3, 4, 6, 7 y 8) y pidió implementarlo en el stack real. Se abre T7 en este documento.
+
+S29 — El tab Resumen de Biblioteca implementa `design/library-recap/01-resumen.html` con los colores del tema derivado de la portada (no hay paleta propia de la pantalla):
+- Header: eyebrow "Biblioteca", título "Resumen", subtítulo del período y botón de acción a la derecha.
+- Segmentado Hoy / Semana / Mes con píldora deslizante; el seleccionado usa el acento oscurecido con texto blanco para tener contraste AA en cualquier paleta; el período filtra todas las tarjetas.
+- Tarjeta 1 Actividad: minutos de hoy, de la semana y del mes; tira de los 7 días de la semana con un ícono por estado (check en los días con reproducciones, play pulsante en hoy, guion en los días sin reproducciones), leyenda y racha de días seguidos.
+- Tarjeta 8 Destacado: "Tu artista del mes" (o del período) con portada y anillo cónico girando, reproducciones y horas del período, chips con la variación contra el período anterior y la cantidad de canciones distintas, y un ecualizador grande de fondo a baja opacidad.
+- Tarjeta 2 Cuándo escuchás: histograma de 24 barras por hora con la hora pico resaltada y el texto "Tu hora pico es HH:00, con N reproducciones."
+- Tarjeta 3 Top álbumes: fila horizontal con los álbumes más escuchados del período.
+- Tarjeta 7 En loop o una sola vez: dos columnas con barras comparativas (loop = 2 o más reproducciones; una sola vez = exactamente 1).
+- Tarjeta 6 Artistas nuevos este mes: artistas cuya primera reproducción cae dentro del período.
+- Tarjeta 4 Volver a escuchar: últimas canciones distintas con el tiempo relativo ("hoy", "ayer", "hace N días") y botón de play que reproduce.
+- Sin historial se conserva el estado vacío actual. Con movimiento reducido no hay animaciones ni conteos. Todos los textos van en `values/` (inglés) y `values-b+es+419/` (español).
+- Las etiquetas numeradas doradas del mockup eran ayudas para elegir tarjetas: no van en la app.
+
+Datos disponibles (sin migración): `history_events` guarda `songId, title, artist, duration, timestamp, hourOfDay`; los favoritos son un set de ids sin fecha; `localSongs` trae `albumId` pero no el nombre del álbum (se resuelve por MediaStore); no hay skips ni columna de álbum en el historial.
+
+L27 — Decisión del humano: «no usaremos r8 lo compilaremos para aqui local en waydroid». La verificación de aquí en más se hace con build **debug** (sin R8) instalada en Waydroid; el teléfono queda fuera del circuito por ahora. Consecuencia conocida: Waydroid no tiene Play Services, así que el camino ML Kit on-device sólo se puede probar en el teléfono; en Waydroid sólo se ejerce el respaldo MyMemory.
+
+L28 — T7 implementado (worker `gentle-ai-worker`): `ListeningRecapAggregator` puro y testeable en JVM (ventanas hoy/semana/mes, estados de los 7 días, racha, artista top con variación contra el período anterior, histograma de 24 h y pico, top álbumes, loop vs una sola vez, artistas nuevos, recientes con tiempo relativo), wiring en `PlayerSharedViewModel` con agregación fuera del hilo principal y nombres de álbum resueltos por MediaStore `Audio.Albums`, `RecapTabContent` reescrito según el artboard (header, segmentado con píldora deslizante, siete tarjetas, movimiento reducido con `rememberReducedMotion()`), strings en `values/` y `values-b+es+419/`, 10 tests nuevos. **181 tests, 0 fallos**; `assembleDebug` OK.
+
+Verificación en Waydroid (build **debug**, sin R8, según L27): para instalar encima sin borrar los datos del emulador hubo que sacar la firma de release de la variante `debug` en `app/build.gradle` (el Waydroid estaba firmado con el debug keystore por defecto; la debug salía firmada con `sonicflow-test.jks` y `adb install -r` daba `INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Recorrido visual con datos reales del emulador: header "BIBLIOTECA / Resumen / Tu música de este mes" con botón de acción, segmentado Hoy/Semana/Mes con la píldora en Mes, actividad 2/44/45 min con la tira semanal (check en L, play en el día de hoy, guion en los días vacíos), leyenda y "3 días seguidos escuchando"; destacado "SonicFlow QA · 62 reproducciones · 5 min" con "100 % vs. período anterior" y fondo de ecualizador; histograma con "Tu hora pico es 15:00, con 29 reproducciones"; top álbumes con conteos; loop vs una sola vez (el lado "una sola vez" muestra su estado vacío); artistas nuevos con badge NUEVO y tiempo relativo; "Volver a escuchar" con botones de reproducir. Pendiente: commit del work unit.
+
+L29 — Corrección del humano: «me referia que toda esa informacion debia ir a la pagina de inicio, haremos esto primero: 1. lleva todo esta tabs de resumen a inicio debe ser la vista princiapal. 2. en biblioteca, en el tabs de listas, resumen (que en aca sera otro diferente y me diras tu que poner), y archivos de dispositivo, quiero un rediseño en canvas siguiendo el mismo patron de lo que hicimos».
+
+S30 — Todo el Resumen (segmentado Hoy/Semana/Mes y las siete tarjetas) pasa a **Inicio**, que queda como la vista principal de la app; el header usa eyebrow "Inicio" y título "Resumen". El Inicio viejo (lista "Reproducidas recientemente" y favoritos) deja de ser la vista principal: lo reciente ya vive en la tarjeta "Volver a escuchar". Biblioteca deja de mostrar el Resumen: por ahora quedan sólo Listas y Archivos del dispositivo, hasta que salga del canvas el rediseño de la biblioteca completa (con un tab central nuevo, todavía a definir).
+
+S31 (pendiente) — Rediseño de Biblioteca en canvas: tab Listas, un tab central nuevo (propuesta a elección del humano) y Archivos del dispositivo.
+
+L30 — Canvas de Biblioteca: `design/library-redesign/01-biblioteca.html` (artboard único, 390×844, con los tres tabs interactivos) + `design.json`. Propuesta de tab central: **Álbumes** en grilla de dos columnas con interruptor Álbumes/Artistas; header con eyebrow "Tu música", título "Biblioteca", subtítulo de conteos y botón de orden; buscador arriba que sirve a los tres tabs; tabs con píldora deslizante (misma pieza que el Resumen de Inicio); Listas con collage de portada y botón "+ Nueva"; Archivos con chips de orden y filas de carpeta con tamaño. Canvas: http://127.0.0.1:45911/JWWkZ3SGb7DZrUixUEvY9_2OhsD2GSlh/d/library-redesign/
+
+L31 — T8 verificado en Waydroid (build debug, sin R8): Inicio abre con "INICIO / Resumen / Tu música de este mes", segmentado Hoy/Semana/Mes en Mes, tarjeta de actividad con la tira semanal (check en L, play en hoy, guion en el resto), "3 días seguidos escuchando" y el destacado con el ecualizador de fondo; Biblioteca quedó con **Listas** y **Archivos del dispositivo** solamente. Al revisar la captura apareció un detalle: el destacado mostraba el conteo dos veces ("62 62 reproducciones · 5 min") porque el plural `recap_play_count` ya trae el número. Arreglado con el plural nuevo `recap_play_count_bare` ("play/plays", "reproducción/reproducciones") para acompañar al conteo animado; release de prueba no aplica, se instaló la debug. 181 tests verdes.
+
+L32 — Handoff aprobado: el humano pidió implementar `design/library-redesign/01-biblioteca.html` (tab central **Álbumes** con interruptor Álbumes/Artistas). Se abre T9.
+
+S32 — Biblioteca rediseñada con el patrón visual del Resumen de Inicio:
+- Header con eyebrow "Tu música", título "Biblioteca", subtítulo de conteos (canciones · álbumes · listas) y botón redondo de orden/filtro a la derecha.
+- Buscador arriba con resultados en tiempo real: filtra la biblioteca por título, artista y álbum mientras se escribe, con contador y estado sin resultados; los resultados se muestran en dos líneas (título / artista · álbum) con la duración a la derecha.
+- Tabs Listas · Álbumes · Archivos con la misma píldora deslizante (acento oscurecido y texto blanco para contraste AA).
+- Listas: tarjetas con collage de portada, nombre en hasta dos líneas, conteos en chips separados (canciones y duración total) y botón de chevron; el alta de lista sigue disponible.
+- Álbumes: grilla de dos columnas con funda y disco que asoma (gira en reposo, sin depender del hover), píldora con la cantidad de canciones, botón de play, nombre y artista en color de acento; interruptor Álbumes / Artistas (los artistas como grilla circular con cantidad de canciones).
+- Archivos del dispositivo: chips de orden (A–Z, Fecha de agregado, Artista, Duración) y filas de canción con número, portada, título, artista · álbum, duración y play; la canción que suena se destaca con el nombre en acento, halo en la portada y ecualizador de barras animado.
+- La portada de la canción que suena va de fondo de la pantalla con baja opacidad, detrás de un velo que mantiene la legibilidad.
+- Con movimiento reducido no hay animaciones (ni giro del disco ni ecualizador). Todos los textos en `values/` (inglés) y `values-b+es+419/` (español).
+- Nombres de álbum: `localSongs` trae `albumId` pero no el nombre; se resuelve por MediaStore `Audio.Albums` como ya hace el Resumen.
+
+L33 — T9 implementado (worker `gentle-ai-worker`): `LibraryCatalog` puro (agrupación de álbumes y artistas, búsqueda cruzada, totales de duración de listas, formateo) con 5 tests JVM nuevos; `libraryAlbumNames` en `PlayerSharedViewModel` reutilizando la resolución de MediaStore que ya usaba el Resumen; `LibraryScreen.kt` rehecha con la spec S32 (header con conteos y botón, buscador en tiempo real, tabs con píldora, listas con chips de conteo, grilla de álbumes con disco girando en reposo + interruptor Álbumes/Artistas, filas de archivos con ranking y ecualizador en la que suena, portada de fondo con velo y movimiento reducido). **186 tests, 0 fallos**; `assembleDebug` OK.
+
+Verificado en Waydroid (debug): header "TU MÚSICA / Biblioteca / 11 canciones · 5 álbumes · 0 listas", buscador, tabs con la píldora en Álbumes, interruptor Álbumes/Artistas, grilla de dos columnas con la píldora de cantidad de canciones y el disco asomando, botón de play por álbum; en Listas las tarjetas con chips y el estado vacío "Crea una lista para empezar"; en Archivos los chips de orden, las secciones por letra, las filas con número, portada, "Artista · Álbum", duración y play; la portada de la canción que suena se ve de fondo con opacidad en los tres tabs. El buscador filtra en vivo (probado con "a": aparecen Prueba Karaoke, Prueba Sin Tiempos, Prueba Sincronizada y Yellow). Pendiente: commit del work unit.
+
+L34 — Tres defectos reportados con capturas del teléfono sobre T9: (1) las portadas de Álbumes se veían corridas y cortadas; (2) la fila de la canción que suena quedaba con texto ilegible y sin el contraste del mockup; (3) el buscador no dejaba leer lo escrito. Causa común de (2) y (3): `blendColors(from, to, fraction)` interpola **hacia** `to`, así que `blendColors(primary, surfaceContainer, 0.20f)` daba 80 % de acento (fondo lila claro) con texto claro encima; se invirtieron los argumentos en el buscador enfocado (16 %), el interruptor Álbumes/Artistas (30 %) y la fila que suena (20 % / 8 %). Causa de (1): la funda tenía `clip` y la portada se corría −12 % en reposo para dejar ver el disco; ahora la portada queda centrada y a sangre (desplazamiento 0 y escala 1 en reposo, sólo se corre al tocar) y el disco asoma 9 dp por fuera del borde derecho de la funda, sin recorte. Verificado en Waydroid: portadas centradas, fila "Another Track" legible con ecualizador y halo, buscador enfocado con "cur" visible, anillo del acento, "Sin resultados" y estado vacío.
+
+L35 — Corte de commits para subir: `5344d04` feat(player): translate lyrics on-device and show the model download (S26 keep rules + logs de ML Kit, S28 aviso de descarga, S27 barra de navegación, firma debug para Waydroid) y `62031ad` feat(home): listening recap as the main view and redesigned library (S30 Resumen en Inicio, S32 Biblioteca con Listas/Álbumes/Archivos, agregadores y catálogo con tests, `design/library-recap` y `design/library-redesign`, este documento hasta L34). El trabajo de la sesión supera el slice de ~400 líneas por commit: se entrega como dos commits revisables por dominio (traducción/reproductor y home/biblioteca). 186 tests verdes, `assembleDebug` OK.
