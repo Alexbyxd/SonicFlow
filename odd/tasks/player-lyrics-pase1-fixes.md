@@ -37,7 +37,7 @@ broken tests plus user-visible defects. Read this file up to `## Log` before wor
 - T2 | S2, S3 | inline, `ba77553` | `artworkInitial` + `BottomNavScrollGate` helpers with unit tests — done
 - T3 | S2, S3 | inline, `ba77553` | home recap UI defects (DayRing, equalizer, pulse, TopAlbumsCard, RecapHeader, Listen Again queue, RecapCard key, HomeScreen gate) — done
 - T4 | S2, S3 | inline, `f0d238f` | library UI defects (search emptiness, playlist duration, files queue, ArtistTile label) — done
-- T5 | S4, S5 | inline, `docs(odd)` commit | full unit suite + assemble, update the follow-ups doc, record evidence — done, pending independent verification
+- T5 | S4, S5 | inline, `docs(odd)` commit | full unit suite + assemble, update the follow-ups doc, record evidence — done, verified
 
 ## Log
 
@@ -64,3 +64,13 @@ broken tests plus user-visible defects. Read this file up to `## Log` before wor
   own small slice.
 - L8 (high risk): Task Size item 6 applies — the Compose-only fixes have no test that would
   catch a regression — so independent verification and the native review are due.
+- L9 (evidence, independent verification): `gentle-ai-verify` on `3532459..54d37e7` returned met
+  for S1-S5 with path:line evidence for each S2 ID, no regressions, and no edits made. It ran
+  `./gradlew :app:testDebugUnitTest :app:assembleDebug` in a scratch copy: exit 0, BUILD
+  SUCCESSFUL, 28 suites / 194 tests / 0 failures / 0 errors / 0 skipped (`LibraryCatalogTest` 6,
+  `ArtworkInitialsTest` 3, `BottomNavScrollGateTest` 4, `MlKitTranslationSourceTest` 13).
+- L10 (assess): `gentle_review assess` on the committed range `3532459..54d37e7` returned risk
+  medium, 347 changed lines, `reviewDue: false` (under budget), `independentVerifier: false`.
+  No native review transaction was opened, so no lineage exists for this slice.
+- L11 (open): item 6 stays open by nature — the Compose-only fixes have no automated UI tests
+  because the repo has no `androidTest`/Compose test infrastructure.
