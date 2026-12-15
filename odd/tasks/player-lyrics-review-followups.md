@@ -201,3 +201,21 @@ Commit `4a0c62f` · lineage `review-3dc03415d12ecf90` · 252 líneas (1 path) ·
 - **R3-001** · *"The LazyColumn uses song.id as its sole stable key without enforcing or documenting uniqueness in hits. If a catalog search result list contains two hits for the same song id, Compose throws an IllegalArgumentException for duplicate keys before rendering any rows."*
 - **R3-002** · *"Placeholder visibility uses query.isEmpty() while result-count and clear-control visibility uses query.isNotBlank(). With a whitespace-only query, the placeholder disappears but neither the result status nor the clear affordance is shown, leaving an inconsistent boundary state."*
 - **R3-003** · *"The complete candidate adds no tests for the search field's clear/result-count branches or the results list's empty-state and row-click behavior. Externally observable Compose assertions are needed to prove those branches and the clear callback."*
+
+## Slice 9 partido — C3 `feat(library): add the Albums and Artists tab`
+
+Commit `c9dd8c7` · lineage `review-8f745718a3036ab4` · 472 líneas (1 path) · lentes: readability, reliability. **Aprobado**.
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:110-185` | SUGGESTION | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:207-208` | SUGGESTION | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:286-295` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:451` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:442` | SUGGESTION | Pendiente de decidir |
+
+- **R2-001** · *"The album and artist branches duplicate the empty-state container and the entire LazyVerticalGrid configuration, including columns, padding, spacing, and bottom inset. Extracting shared empty/grid helpers would prevent these two rendering paths from silently drifting when layout constants change."*
+- **R2-002** · *"The AlbumView-to-string-resource mapping is repeated in the header and inside AlbumViewSwitch. Centralizing the label alongside AlbumView would prevent a future enum value or copy change from being rendered inconsistently between the title and selector."*
+- **R2-003** · *"Vinyl geometry and press animation are expressed through inline unnamed fractions and tuning values (for example 0.30f, 9.dp, 0.70f, and 1.03f), while related timing and rotation values appear earlier in AlbumTile. Naming these values by their visual role would make the intended layout and motion behavior easier to adjust and verify."*
+- **R3-001** · *"ArtistTile renders artist.name verbatim, so a CatalogArtist with a blank name produces an unlabeled title and a blank artist value in the play content description, even though AlbumTile normalizes blank artist metadata to artist_unknown and the artwork placeholder falls back to \"?\""*
+- **R3-002** · *"The fallback initial uses take(1), which counts UTF-16 code units rather than code points or grapheme clusters; artwork-less artist names beginning with a supplementary Unicode character can therefore produce an isolated surrogate and an incorrect replacement glyph."*
