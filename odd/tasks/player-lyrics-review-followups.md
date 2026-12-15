@@ -241,3 +241,19 @@ Commit `bab1dc6` · lineage `review-eaa40473e83f1516` · 622 líneas (1 path) ·
 - **R3-002** · *"DATE_ADDED buckets are calculated from System.currentTimeMillis() inside remember(localSongs, sortOrder, context), whose keys do not change as time passes. If the screen remains composed across midnight or day boundaries, the Today/Yesterday/This Week labels remain stale until the songs, sort order, context, or composition changes."*
 - **R3-003** · *"isPlaying is derived solely from currentSong identity, with no playback-state input. A current song that is paused or buffering is consequently presented and animated as playing, including the indefinitely running equalizer/halo when reducedMotion is false."*
 - **R3-004** · *"Both row selection and the play button send the unsorted localSongs list to setSongList even though the displayed rows are built from the sortOrder-dependent sorted list. After selecting A-Z, date, artist, or duration sorting, the playback queue order can therefore disagree with the order shown to the user."*
+
+## Slice 9 partido — C5 `feat(library): add the playlist cards tab`
+
+Commit `cfae1cc` · lineage `review-16300cf5ac3727c5` · 607 líneas (1 path) · lentes: readability, reliability. **Aprobado**.
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:217-222` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:212` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:83-87` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:81` | SUGGESTION | Pendiente de decidir |
+
+- **R2-001** · *"The playlist card derives its duration from the raw songEntities collection but derives its count and collage from the filtered songs collection produced by mapNotNull { it.toSongItem() }. Any entity rejected by conversion can therefore contribute to the duration while being omitted from the count and artwork, splitting one card's displayed state across two populations and obscuring its intended composition."*
+- **R2-002** · *"reducedMotion is threaded from LibraryPlaylistsTab through the PlaylistCard call into this parameter, but PlaylistCard never reads it and the entry composable has no other use for it. The dead plumbing falsely advertises reduced-motion support and should either control the card's motion behavior or be removed."*
+- **R3-001** · *"Create-dialog visibility, the in-progress playlist name, and the selected playlist are held only in `remember`. A configuration change or process recreation therefore closes the dialog or detail sheet and discards any partially entered playlist name; restore these through saveable flags and a playlist identifier rather than a live entity."*
+- **R3-002** · *"The playlist flow is collected with `emptyList()` as both the initial and genuine-empty value. Before the asynchronous database emission arrives, the tab displays the true-empty prompt and zero-playlist state even when persisted playlists exist. A distinct loading state would prevent this transient false-empty presentation."*
