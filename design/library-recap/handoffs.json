@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-resumen.html",
+  "handoffs": {
+    "01-resumen.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-15T02:25:52.640Z",
+      "startedAt": "2026-12-15T02:26:09.456Z",
+      "implementedAt": "2026-12-15T02:52:22.183Z",
+      "feature": "odd/tasks/player-lyrics.md",
+      "note": "Tab Resumen implementado en Compose (LibraryScreen.kt) con agregador ListeningRecapAggregator, strings es-419/en y 10 tests. Verificado en Waydroid con build debug: header, segmentado, actividad con tira semanal, destacado, histograma, top álbumes, loop vs una sola vez, artistas nuevos y volver a escuchar."
+    }
+  }
+}
