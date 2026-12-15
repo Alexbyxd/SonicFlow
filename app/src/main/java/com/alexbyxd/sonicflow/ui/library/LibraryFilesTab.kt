@@ -186,6 +186,10 @@ internal fun DeviceFilesTabContent(
         rows
     }
 
+    val playbackQueue = remember(sortedAndGrouped) {
+        sortedAndGrouped.filterIsInstance<LibraryFileListRow.Song>().map { it.song }
+    }
+
     PullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = onRefresh,
@@ -363,12 +367,12 @@ internal fun DeviceFilesTabContent(
                                         isPlaying = isPlaying,
                                         reducedMotion = reducedMotion,
                                         onClick = {
-                                            viewModel.setSongList(localSongs)
+                                            viewModel.setSongList(playbackQueue)
                                             viewModel.playSong(item)
                                         },
                                         onLongClick = { onSongLongClick(item) },
                                         onPlay = {
-                                            viewModel.setSongList(localSongs)
+                                            viewModel.setSongList(playbackQueue)
                                             viewModel.playSong(item)
                                         }
                                     )

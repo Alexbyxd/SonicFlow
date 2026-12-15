@@ -218,8 +218,8 @@ private fun PlaylistCard(
     val songEntities by viewModel.getSongsForLocalPlaylist(playlist.id)
         .collectAsStateWithLifecycle(emptyList())
     val songs = remember(songEntities) { songEntities.mapNotNull { it.toSongItem() } }
-    val totalDurationMs = remember(songEntities) {
-        LibraryCatalog.playlistDurationMs(songEntities.map { it.duration })
+    val totalDurationMs = remember(songs) {
+        LibraryCatalog.playlistDurationMs(songs.map { it.duration })
     }
 
     Row(

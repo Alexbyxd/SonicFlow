@@ -105,7 +105,7 @@ internal fun LibrarySearchField(
                     .onFocusChanged { focused = it.isFocused }
             )
         }
-        if (query.isNotBlank()) {
+        if (query.isNotEmpty()) {
             val hint = if (resultCount == 0) {
                 stringResource(R.string.library_search_no_results)
             } else {
