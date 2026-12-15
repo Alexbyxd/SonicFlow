@@ -160,3 +160,20 @@ mismas mejoras que ya estaban en el árbol dan 0,17 % de janky en release contra
 de rendimiento debe hacerse siempre sobre release. El release de prueba se firmó con un keystore temporal
 (`sonicflow-test.jks`, gitignoreado, en `local.properties`) y por eso hubo que desinstalar el debug: se perdió el
 historial/playlists de la app, la biblioteca de música no se toca.
+
+L19 — Mejoras de interfaz del reproductor pedidas por el humano (el teléfono queda desconectado, se trabaja en local):
+
+S20 — El estado de traducción dice "Traduciendo…" con mayúscula y el ícono de traducir animado (pulso/rotación suave),
+estático con movimiento reducido — igual con "Traduciendo…" en inglés.
+
+S21 — La fila de chips se unifica: todos de una línea, mismo alto y mismo contenedor; el chip seleccionado se distingue
+sin cambiar todo el fondo. El estado de la letra (sincronizada / sin sincronizar / cargando) sale del chip y pasa a un
+subtítulo chico arriba del bloque de la letra.
+
+S22 — "Vibración musical" (haptics) sale de la fila de chips y queda sólo como opción en Ajustes, apagada por defecto.
+
+S23 — La fila de chips queda: Letras · Me gusta · Cola · Ecualizador · Editar etiquetas. Ecualizador abre efectos,
+Editar etiquetas abre el editor de tags de la canción actual.
+
+S24 — El botón de tres puntos del header pasa a ser un menú general: Fuentes de letras, Ecualizador, Temporizador,
+Editar etiquetas, Compartir y Detalles de la app.
