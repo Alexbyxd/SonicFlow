@@ -219,3 +219,25 @@ Commit `c9dd8c7` · lineage `review-8f745718a3036ab4` · 472 líneas (1 path) ·
 - **R2-003** · *"Vinyl geometry and press animation are expressed through inline unnamed fractions and tuning values (for example 0.30f, 9.dp, 0.70f, and 1.03f), while related timing and rotation values appear earlier in AlbumTile. Naming these values by their visual role would make the intended layout and motion behavior easier to adjust and verify."*
 - **R3-001** · *"ArtistTile renders artist.name verbatim, so a CatalogArtist with a blank name produces an unlabeled title and a blank artist value in the play content description, even though AlbumTile normalizes blank artist metadata to artist_unknown and the artwork placeholder falls back to \"?\""*
 - **R3-002** · *"The fallback initial uses take(1), which counts UTF-16 code units rather than code points or grapheme clusters; artwork-less artist names beginning with a supplementary Unicode character can therefore produce an isolated surrogate and an incorrect replacement glyph."*
+
+## Slice 9 partido — C4 `feat(library): add the redesigned device files tab`
+
+Commit `bab1dc6` · lineage `review-eaa40473e83f1516` · 622 líneas (1 path) · lentes: readability, reliability. **Aprobado**.
+
+| ID | Lente | Ubicación | Severidad | Estado |
+| --- | --- | --- | --- | --- |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:90-94` | SUGGESTION | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:141-154` | WARNING | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:365-373` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:236-247` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:141-154` | WARNING | Pendiente de decidir |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:278-280` | WARNING | Pendiente de decidir |
+| R3-004 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:366-374` | WARNING | Pendiente de decidir |
+
+- **R2-001** · *"LibraryFileListRow.Song declares and populates localCount, but no consumer reads it; only localIndex is used. This dead row payload falsely suggests count-dependent row behavior and should be removed or actually used."*
+- **R2-002** · *"The DATE_ADDED grouping hides a clock-dependent rolling-day policy behind inline epoch arithmetic and hard-coded thresholds for resources named today, yesterday, this week, this month, and this year. Because the clock is read inside remember keyed only by the song list, sort order, and context, the group boundaries are neither named nor recomputed as time passes, so headers can remain stale and calendar-named buckets can be misleading. Extract or document the grouping policy and compute it from an explicit clock/calendar with an appropriate key."*
+- **R2-003** · *"The row-click and play-button callbacks duplicate the same setSongList and playSong sequence. Keeping two separate lambdas allows the two playback entry points to diverge during later changes; define one action and reuse it or have the play control delegate to the row action."*
+- **R3-001** · *"When the library is empty, the only content below the header is a non-scrollable Box. PullToRefreshBox depends on nested-scroll events from a scrollable child, so pulling over this empty state cannot trigger onRefresh; the empty library therefore lacks the visible pull-to-refresh recovery path."*
+- **R3-002** · *"DATE_ADDED buckets are calculated from System.currentTimeMillis() inside remember(localSongs, sortOrder, context), whose keys do not change as time passes. If the screen remains composed across midnight or day boundaries, the Today/Yesterday/This Week labels remain stale until the songs, sort order, context, or composition changes."*
+- **R3-003** · *"isPlaying is derived solely from currentSong identity, with no playback-state input. A current song that is paused or buffering is consequently presented and animated as playing, including the indefinitely running equalizer/halo when reducedMotion is false."*
+- **R3-004** · *"Both row selection and the play button send the unsorted localSongs list to setSongList even though the displayed rows are built from the sortOrder-dependent sorted list. After selecting A-Z, date, artist, or duration sorting, the playback queue order can therefore disagree with the order shown to the user."*
