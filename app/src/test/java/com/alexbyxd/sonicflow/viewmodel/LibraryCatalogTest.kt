@@ -118,6 +118,21 @@ class LibraryCatalogTest {
     }
 
     @Test
+    fun `search returns one hit per song id preferring the resolved album name`() {
+        val loose = song(1, "Yellow", "Coldplay", albumId = 0)
+        val inAlbum = song(1, "Yellow", "Coldplay", albumId = 7)
+        val albumNames = mapOf(7L to "Parachutes")
+
+        val looseFirst = LibraryCatalog.search(listOf(loose, inAlbum), albumNames, "yellow")
+        assertEquals(listOf(1L), looseFirst.map { it.song.id })
+        assertEquals("Parachutes", looseFirst.single().albumName)
+
+        val albumFirst = LibraryCatalog.search(listOf(inAlbum, loose), albumNames, "yellow")
+        assertEquals(listOf(1L), albumFirst.map { it.song.id })
+        assertEquals("Parachutes", albumFirst.single().albumName)
+    }
+
+    @Test
     fun `dominant album artist breaks a case-only tie by raw name so input order does not matter`() {
         val albumNames = mapOf(10L to "Shared Album")
         val zedFirst = listOf(
