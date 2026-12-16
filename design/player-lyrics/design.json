@@ -1,0 +1,27 @@
+{
+  "title": "Reproductor con letras karaoke",
+  "brief": "Integrar letras en el reproductor de SonicFlow: sincronizadas con resaltado tipo karaoke, sin sincronizar con scroll manual, toggle para quedarse con portada y controles, animaciones suaves y colores tomados de la carátula. Interfaz por defecto en español latinoamericano, con traducción de letras bajo demanda.",
+  "artboards": [
+    {
+      "file": "01-karaoke-pantalla-completa.html",
+      "title": "Karaoke a pantalla completa",
+      "tradeoff": "Máxima inmersión: la letra es la pantalla y la portada queda como fondo desenfocado. Las acciones secundarias bajan a chips, así que se pierde el control directo del ecualizador y la cola.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "02-panel-de-letras.html",
+      "title": "Panel de letras",
+      "tradeoff": "Portada y letra conviven y el modo sin sincronizar se explica solo con un segmentado. A cambio, la letra ve menos líneas a la vez y la pantalla se siente más densa.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "03-letras-editoriales.html",
+      "title": "Letras editoriales",
+      "tradeoff": "Lectura cómoda y sobria, con portada mínima y la traducción como gesto discreto bajo la línea activa. Pierde el impacto visual de la carátula y el vínculo con el color de la portada.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

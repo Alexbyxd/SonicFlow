@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "01-karaoke-pantalla-completa.html",
+  "handoffs": {
+    "01-karaoke-pantalla-completa.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-14T15:34:02.071Z",
+      "startedAt": "2026-12-14T15:34:22.308Z",
+      "implementedAt": "2026-12-14T17:43:11.721Z",
+      "note": "Implementado: parser con timing explícito, reproductor adaptativo (verificado a 528x571 dp), karaoke dirección A con toggle a portada, español por defecto con selector y traducción de letras con MyMemory."
+    }
+  }
+}

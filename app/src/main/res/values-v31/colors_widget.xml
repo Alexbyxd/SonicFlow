@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Widget Specific Colors - Material You Dynamic (API 31+) -->
-    <color name="widget_background">@android:color/system_neutral1_900</color>
-    <color name="widget_on_background">@android:color/system_neutral1_100</color>
+    <!--
+      Widget Specific Colors.
+
+      These used to be the system (wallpaper) neutral palette on API 31+, which
+      made the widgets follow the wallpaper instead of the playing cover. The
+      card now keeps the app's fixed surface and the cover accent paints the
+      controls, the progress and the highlight (S2, S4).
+    -->
+    <color name="widget_background">#1D1B20</color> <!-- Surface Container High Dark -->
+    <color name="widget_on_background">#E6E1E5</color>
 </resources>

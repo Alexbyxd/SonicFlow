@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="es-419">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SonicFlow · Biblioteca rediseñada</title>
+<style>
+  :root{
+    --accent:#C24BE8;
+    --accent-2:#6C3BE8;
+    --accent-ink:#150A20;
+    --bg:#120E1A;
+    --surface:#1E1829;
+    --surface-2:#271F36;
+    --on:#F5F0FC;
+    --on-dim:#B9ACC9;
+    --focus:#8CD9FF;
+    --radius:26px;
+    --motion:420ms;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    display:grid;place-items:center;min-height:100vh;background:#07050A;color:var(--on);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  }
+  .phone{
+    position:relative;width:390px;height:844px;border-radius:30px;overflow:hidden;background:var(--bg);
+    box-shadow:0 30px 90px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.05) inset;
+  }
+  .mesh{
+    position:absolute;inset:-30% -20% auto -20%;height:56%;pointer-events:none;
+    background:
+      radial-gradient(60% 55% at 20% 16%, color-mix(in srgb,var(--accent) 62%, transparent) 0%, transparent 62%),
+      radial-gradient(55% 50% at 84% 6%, color-mix(in srgb,var(--accent-2) 55%, transparent) 0%, transparent 66%);
+    filter:blur(26px) saturate(1.15);
+  }
+  /* la portada de la canción que suena, de fondo de toda la pantalla con opacidad */
+  .cover-art{
+    position:absolute;top:-70px;left:-60px;right:-60px;height:460px;z-index:1;pointer-events:none;
+    opacity:.26;filter:blur(1.5px) saturate(1.15);transition:opacity 420ms ease;
+  }
+  .cover-art .ca{
+    position:absolute;inset:0;border-radius:44px;transform:rotate(-7deg) scale(1.12);
+    background:linear-gradient(140deg,var(--accent) 0%, var(--accent-2) 55%, #0B0612 100%);
+    box-shadow:0 30px 90px rgba(0,0,0,.55);
+    transition:background 700ms ease;
+  }
+  .cover-art .ca::before{ /* ventana del cassette */
+    content:"";position:absolute;left:16%;top:24%;width:46%;height:34%;border-radius:22px;
+    background:color-mix(in srgb, #0B0612 72%, var(--accent));
+    box-shadow:0 1px 0 rgba(255,255,255,.16) inset;
+  }
+  .cover-art .ca::after{ /* etiqueta */
+    content:"";position:absolute;right:14%;top:20%;width:32%;height:16%;border-radius:10px;
+    background:linear-gradient(90deg, color-mix(in srgb, var(--on) 70%, transparent), color-mix(in srgb, var(--accent) 60%, transparent));
+    opacity:.75;
+  }
+  .veil{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(10,8,14,.34) 0%,rgba(10,8,14,.72) 38%,var(--bg) 72%)}
+
+  .screen{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column}
+  header{padding:26px 20px 0}
+  .eyebrow{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--on-dim);font-weight:700}
+  .eyebrow::before{content:"";width:16px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--accent),transparent)}
+  .title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:10px}
+  h1{
+    font-size:34px;line-height:1.03;margin:0;letter-spacing:-.035em;font-weight:800;
+    background:linear-gradient(96deg,var(--on) 30%, color-mix(in srgb,var(--accent) 78%, white 20%) 92%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .subline{font-size:13px;color:var(--on-dim);margin:6px 0 0}
+  .head-action{
+    flex:none;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:var(--on);
+    background:color-mix(in srgb,var(--surface) 82%, transparent);
+    box-shadow:0 1px 0 rgba(255,255,255,.10) inset, 0 10px 26px rgba(0,0,0,.35);
+    transition:transform 320ms cubic-bezier(.22,1.4,.36,1), background 320ms ease;
+  }
+  .head-action:hover{transform:translateY(-2px);background:color-mix(in srgb,var(--accent) 26%, var(--surface))}
+  .head-action svg{width:20px;height:20px}
+
+  /* buscador */
+  .search{
+    margin:16px 20px 0;display:flex;align-items:center;gap:10px;cursor:text;
+    padding:12px 14px;border-radius:999px;background:color-mix(in srgb,var(--surface) 88%, transparent);
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset, 0 12px 28px rgba(0,0,0,.30);
+    color:var(--on-dim);font-size:13px;
+    transition:background 320ms ease, box-shadow 320ms ease, color 320ms ease;
+  }
+  .search svg{width:16px;height:16px;flex:none}
+  .search:focus-visible{outline:none}
+  /* estado pintado del buscador: anillo del acento + glow */
+  .search.focused{
+    background:color-mix(in srgb, var(--accent) 16%, var(--surface));
+    box-shadow:0 0 0 2px var(--accent), 0 14px 34px color-mix(in srgb,var(--accent) 34%, transparent);
+    color:var(--on);
+  }
+  .search.focused svg{color:var(--accent)}
+  .search input{
+    flex:1;min-width:0;border:0;outline:0;background:transparent;
+    font:inherit;font-size:13px;color:var(--on);caret-color:var(--accent);
+  }
+  .search input::placeholder{color:var(--on-dim)}
+  .search input::-webkit-search-cancel-button{display:none}
+  .search .qhint{
+    font-size:11px;font-weight:700;color:var(--accent);white-space:nowrap;
+    opacity:0;transition:opacity 240ms ease;
+  }
+  .search .qhint.on{opacity:1}
+
+  /* resultados en tiempo real */
+  .results{
+    margin:10px 20px 0;border-radius:20px;overflow:hidden;max-height:250px;overflow-y:auto;
+    background:color-mix(in srgb, var(--surface) 94%, transparent);
+    box-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 18px 44px rgba(0,0,0,.45);
+    scrollbar-width:none;
+  }
+  .results::-webkit-scrollbar{display:none}
+  .results[hidden]{display:none}
+  .res{
+    display:flex;align-items:center;gap:11px;padding:9px 12px;cursor:pointer;
+    transition:background 220ms ease;
+  }
+  .res:hover{background:color-mix(in srgb, var(--accent) 16%, transparent)}
+  .res .art{width:38px;height:38px;border-radius:11px;flex:none;
+    background:linear-gradient(140deg,#5B2BB5 0%,var(--accent) 62%,#2A1450 100%)}
+  .res .info{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+  .res .name{font-size:12.5px;font-weight:600;line-height:1.2;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .res .meta{font-size:11px;color:var(--on-dim);line-height:1.2;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .res .dur{margin-left:auto;font-size:11px;color:var(--on-dim);font-variant-numeric:tabular-nums}
+  .res-empty{padding:14px 14px;font-size:12px;color:var(--on-dim)}
+
+  /* tabs con píldora deslizante */
+  .tabs{
+    position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:0;
+    margin:14px 20px 0;padding:5px;border-radius:999px;
+    background:color-mix(in srgb,var(--surface) 88%, transparent);
+    box-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 10px 26px rgba(0,0,0,.30);
+    isolation:isolate;
+  }
+  .tabs .thumb{
+    position:absolute;top:5px;left:5px;bottom:5px;width:calc((100% - 10px)/3);border-radius:999px;z-index:-1;
+    background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 58%, #0E0718), color-mix(in srgb,var(--accent-2) 58%, #0E0718));
+    box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 40%, transparent), 0 1px 0 rgba(255,255,255,.16) inset;
+    transform:translateX(100%);
+    transition:transform 520ms cubic-bezier(.22,1.4,.36,1), background 600ms ease;
+  }
+  .tabs[data-i="0"] .thumb{transform:translateX(0)}
+  .tabs[data-i="1"] .thumb{transform:translateX(100%)}
+  .tabs[data-i="2"] .thumb{transform:translateX(200%)}
+  .tabs button{
+    border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:700;padding:11px 4px;border-radius:999px;
+    color:var(--on-dim);cursor:pointer;transition:color 320ms ease, transform 320ms ease;
+  }
+  .tabs button[aria-selected="true"]{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);transform:scale(1.02)}
+  .tabs button:focus-visible,.card:focus-visible,.tile:focus-visible,.play:focus-visible,.sort:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+
+  /* contenido con scroll */
+  .body{flex:1;overflow-y:auto;padding:18px 20px 130px;scrollbar-width:none}
+  .body::-webkit-scrollbar{display:none}
+  .panel{display:none}
+  .panel.active{display:block}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .panel-head h2{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--on-dim);font-weight:800;margin:0}
+
+  .reveal{opacity:0;transform:translateY(16px);filter:blur(5px);
+    transition:opacity 460ms cubic-bezier(.22,1,.36,1) var(--d,0ms), transform 460ms cubic-bezier(.22,1,.36,1) var(--d,0ms), filter 460ms cubic-bezier(.22,1,.36,1) var(--d,0ms);}
+  .panel.active .reveal{opacity:1;transform:none;filter:none}
+
+  .chip-btn{
+    border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700;color:var(--on);
+    display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;
+    background:color-mix(in srgb,var(--surface-2) 92%, transparent);
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset;
+    transition:transform 300ms cubic-bezier(.22,1.4,.36,1), background 300ms ease;
+  }
+  .chip-btn:hover{transform:translateY(-2px);background:color-mix(in srgb,var(--accent) 26%, var(--surface))}
+  .chip-btn.primary{color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 58%,#0E0718),color-mix(in srgb,var(--accent-2) 58%,#0E0718))}
+
+  /* ── Listas ─────────────────────── */
+  .playlist{
+    display:flex;align-items:center;gap:14px;padding:14px;border-radius:24px;margin-bottom:14px;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 96%, transparent),var(--surface));
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset, 0 18px 40px rgba(0,0,0,.34);
+    transition:transform 340ms cubic-bezier(.22,1,.36,1), box-shadow 340ms ease;cursor:pointer;
+  }
+  .playlist::before{ /* barra de acento que se enciende en hover */
+    content:"";position:absolute;left:0;top:22%;bottom:22%;width:3px;border-radius:0 3px 3px 0;
+    background:linear-gradient(180deg,var(--accent),var(--accent-2));opacity:0;
+    transition:opacity 300ms ease;
+  }
+  .playlist{position:relative}
+  .playlist:hover{transform:translateY(-3px);box-shadow:0 20px 46px color-mix(in srgb,var(--accent) 24%, rgba(0,0,0,.42))}
+  .playlist:hover::before{opacity:1}
+  .collage{width:72px;height:72px;border-radius:18px;flex:none;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;overflow:hidden;
+    box-shadow:0 10px 24px rgba(0,0,0,.42), 0 1px 0 rgba(255,255,255,.14) inset}
+  .collage i{display:block}
+  .collage i:nth-child(1){background:linear-gradient(140deg,#6C3BE8,#C24BE8)}
+  .collage i:nth-child(2){background:linear-gradient(140deg,#123C6B,#3BA9C9)}
+  .collage i:nth-child(3){background:linear-gradient(140deg,#7A3B16,#E0A23B)}
+  .collage i:nth-child(4){background:linear-gradient(140deg,#1F5E45,#57C08B)}
+  .collage.solo{grid-template-columns:1fr;grid-template-rows:1fr}
+  .playlist .info{min-width:0;display:flex;flex-direction:column;gap:9px;flex:1}
+  .playlist .name{font-size:15px;font-weight:700;line-height:1.2;letter-spacing:-.01em;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .playlist .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .playlist .tag{
+    font-size:10.5px;font-weight:700;letter-spacing:.02em;color:var(--on-dim);
+    padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--surface-2) 92%, transparent);
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset;white-space:nowrap;
+  }
+  .playlist .tag.accent{color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 58%,#0E0718),color-mix(in srgb,var(--accent-2) 58%,#0E0718))}
+  .playlist .go{
+    flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--on-dim);
+    background:color-mix(in srgb,var(--surface-2) 88%, transparent);
+    transition:background 300ms ease,color 300ms ease,transform 300ms cubic-bezier(.22,1.4,.36,1);
+  }
+  .playlist:hover .go{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:var(--accent-ink);transform:translateX(2px)}
+  .playlist .go svg{width:17px;height:17px}
+
+  /* ── Álbumes / Artistas ─────────── */
+  .switch{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:color-mix(in srgb,var(--surface-2) 92%, transparent)}
+  .switch button{
+    border:0;background:transparent;font:inherit;font-size:11.5px;font-weight:700;color:var(--on-dim);
+    padding:6px 12px;border-radius:999px;cursor:pointer;transition:background 300ms ease,color 300ms ease;
+  }
+  .switch button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 30%, var(--surface));color:var(--on)}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .tile{cursor:pointer;transition:transform 360ms cubic-bezier(.22,1,.36,1)}
+  .tile:hover{transform:translateY(-5px)}
+  .tile .sleeve{
+    position:relative;aspect-ratio:1;border-radius:22px;overflow:hidden;
+    box-shadow:0 16px 34px rgba(0,0,0,.46), 0 1px 0 rgba(255,255,255,.12) inset;
+    isolation:isolate;
+  }
+  .tile .art{
+    position:absolute;inset:0;z-index:2;
+    background:linear-gradient(140deg,#5B2BB5 0%,var(--accent) 60%,#2A1450 100%);
+    transition:transform 520ms cubic-bezier(.22,1,.36,1), background 700ms ease;
+  }
+  .tile .art::after{ /* brillo diagonal del vinilo que barre en hover */
+    content:"";position:absolute;inset:-1px;
+    background:linear-gradient(115deg,transparent 34%, rgba(255,255,255,.22) 48%, transparent 62%);
+    transform:translateX(-110%);transition:transform 900ms cubic-bezier(.22,1,.36,1);
+  }
+  .tile:hover .art::after{transform:translateX(110%)}
+  .tile .vinyl{
+    position:absolute;right:5%;top:13%;width:72%;aspect-ratio:1;border-radius:50%;z-index:1;
+    background:
+      radial-gradient(circle at 50% 50%, color-mix(in srgb,var(--accent) 85%, white 12%) 0 16%, transparent 17%),
+      repeating-radial-gradient(circle at 50% 50%, #16101F 0 3px, #221830 3px 6px);
+    box-shadow:0 14px 30px rgba(0,0,0,.5);
+    transition:transform 560ms cubic-bezier(.22,1,.36,1);
+  }
+  /* en mobile no hay hover: el disco entero asoma y gira solo en reposo */
+  .tile .art{transform:translateX(-12%) scale(.97)}
+  .tile .vinyl{animation:vinylSpin 16s linear infinite}
+  .tile .play{opacity:1;transform:none}
+  @keyframes vinylSpin{to{transform:rotate(360deg)}}
+  /* :active = el toque en mobile; :hover = el puntero en el canvas */
+  .tile:hover .art,.tile:active .art{transform:translateX(-21%) scale(.94)}
+  .tile:hover .vinyl,.tile:active .vinyl{transform:rotate(28deg) scale(1.03)}
+  .tile .art::after{animation:sheenLoop 5.5s cubic-bezier(.22,1,.36,1) infinite}
+  @keyframes sheenLoop{0%,70%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+  /* vista sin hover: simula el teléfono tocando una tarjeta */
+  .phone.noHover .tile:first-child .art{transform:translateX(-21%) scale(.94)}
+  .phone.noHover .tile:first-child .vinyl{transform:rotate(28deg) scale(1.03)}
+  .tile .count{
+    position:absolute;left:10px;top:10px;z-index:3;font-size:10px;font-weight:800;color:var(--on);
+    padding:3px 8px;border-radius:999px;background:rgba(12,8,18,.55);backdrop-filter:blur(8px);
+    box-shadow:0 1px 0 rgba(255,255,255,.12) inset;
+  }
+  .tile .play{
+    position:absolute;right:10px;bottom:10px;z-index:3;width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;
+    display:grid;place-items:center;color:var(--accent-ink);
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    box-shadow:0 10px 22px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.25) inset;
+    transform:translateY(6px) scale(.92);opacity:.85;
+    transition:opacity 300ms ease, transform 300ms cubic-bezier(.22,1.4,.36,1), box-shadow 300ms ease;
+  }
+  .tile:hover .play,.tile:focus-within .play{opacity:1;transform:none;box-shadow:0 12px 28px color-mix(in srgb,var(--accent) 55%, transparent)}
+  .tile .name{font-size:13.5px;font-weight:700;margin-top:11px;line-height:1.25;letter-spacing:-.01em}
+  .tile .meta{font-size:11px;color:var(--on-dim);margin-top:3px}
+  .tile .meta b{color:var(--accent);font-weight:700}
+  .tile:nth-child(2) .art{background:linear-gradient(140deg,#123C6B,#3BA9C9 65%,#0E2233)}
+  .tile:nth-child(3) .art{background:linear-gradient(140deg,#7A3B16,#E0A23B 65%,#2A1A08)}
+  .tile:nth-child(4) .art{background:linear-gradient(140deg,#1F5E45,#57C08B 65%,#0D2119)}
+  .tile:nth-child(5) .art{background:linear-gradient(140deg,#4A1F6B,#9A5BE8 65%,#1A0F2A)}
+  .tile:nth-child(6) .art{background:linear-gradient(140deg,#6B1F3A,#E85C8A 65%,#2A0F18)}
+
+  /* ── Archivos del dispositivo ───── */
+  .sorts{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;margin-bottom:14px}
+  .sorts::-webkit-scrollbar{display:none}
+  .sort{
+    flex:none;border:0;cursor:pointer;font:inherit;font-size:11.5px;font-weight:700;color:var(--on-dim);
+    padding:7px 13px;border-radius:999px;background:color-mix(in srgb,var(--surface-2) 88%, transparent);
+    transition:background 300ms ease,color 300ms ease;
+  }
+  .sort[aria-pressed="true"]{color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 58%,#0E0718),color-mix(in srgb,var(--accent-2) 58%,#0E0718))}
+  /* la portada de la canción que suena, de fondo del tab, a baja opacidad */
+  .panel[data-panel="2"]{position:relative;border-radius:24px;padding:14px 12px 8px;overflow:hidden;
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset}
+  .panel[data-panel="2"] .cover-bg{
+    position:absolute;inset:-40px;z-index:0;pointer-events:none;opacity:.22;filter:blur(16px) saturate(1.15);
+    background:
+      radial-gradient(70% 60% at 22% 18%, var(--accent) 0%, transparent 62%),
+      radial-gradient(60% 55% at 82% 26%, var(--accent-2) 0%, transparent 66%),
+      linear-gradient(150deg,#F0B429 0%, transparent 55%);
+    transition:background 700ms ease;
+  }
+  .panel[data-panel="2"] .cover-veil{
+    position:absolute;inset:0;z-index:0;pointer-events:none;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 55%, transparent) 0%, color-mix(in srgb,var(--bg) 88%, transparent) 60%, var(--bg) 100%);
+  }
+  .panel[data-panel="2"] > *:not(.cover-bg):not(.cover-veil){position:relative;z-index:1}
+  .panel[data-panel="2"] .panel-head{padding:2px 4px 0}
+  .panel[data-panel="2"] .count{font-size:11px;color:var(--on-dim);font-weight:700}
+
+  .song{
+    position:relative;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 6px;border-radius:20px;margin-bottom:6px;cursor:pointer;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 78%, transparent), color-mix(in srgb,var(--surface) 42%, transparent));
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset, 0 10px 26px rgba(0,0,0,.26);
+    transition:background 300ms ease, transform 300ms cubic-bezier(.22,1,.36,1), box-shadow 300ms ease;
+  }
+  .song:hover{transform:translateX(3px);box-shadow:0 14px 32px rgba(0,0,0,.36)}
+  .song .rank{
+    flex:none;width:20px;text-align:center;font-size:11px;font-weight:800;color:var(--on-dim);
+    font-variant-numeric:tabular-nums;
+  }
+  .song .art{
+    position:relative;width:52px;height:52px;border-radius:15px;flex:none;
+    box-shadow:0 10px 22px rgba(0,0,0,.44), 0 1px 0 rgba(255,255,255,.12) inset;
+    background:linear-gradient(140deg,#5B2BB5 0%,var(--accent) 62%,#2A1450 100%);
+    transition:background 700ms ease;
+  }
+  .song:nth-of-type(2) .art{background:linear-gradient(140deg,#123C6B,#3BA9C9 65%,#0E2233)}
+  .song:nth-of-type(3) .art{background:linear-gradient(140deg,#7A3B16,#E0A23B 65%,#2A1A08)}
+  .song:nth-of-type(4) .art{background:linear-gradient(140deg,#1F5E45,#57C08B 65%,#0D2119)}
+  .song:nth-of-type(5) .art{background:linear-gradient(140deg,#4A1F6B,#9A5BE8 65%,#1A0F2A)}
+  .song .info{min-width:0;flex:1}
+  .song .name{display:block;font-size:13.5px;font-weight:700;line-height:1.25;letter-spacing:-.01em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .song .meta{display:block;font-size:11px;color:var(--on-dim);margin-top:3px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .song .eq{display:flex;align-items:flex-end;gap:2px;height:14px;margin-right:2px}
+  .song .eq i{width:3px;border-radius:2px;background:linear-gradient(180deg,var(--accent),var(--accent-2));animation:eq 1s ease-in-out infinite}
+  .song .eq i:nth-child(1){height:60%}
+  .song .eq i:nth-child(2){height:100%;animation-delay:.16s}
+  .song .eq i:nth-child(3){height:45%;animation-delay:.32s}
+  @keyframes eq{50%{transform:scaleY(.4);transform-origin:bottom}}
+  .song .dur{font-size:11px;color:var(--on-dim);font-variant-numeric:tabular-nums;flex:none}
+  .song .play{
+    flex:none;width:34px;height:34px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;
+    background:color-mix(in srgb,var(--surface-2) 92%, transparent);color:var(--on);
+    transition:background 300ms ease, transform 300ms cubic-bezier(.22,1.4,.36,1), color 300ms ease;
+  }
+  .song:hover .play,.song .play:hover{
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));color:var(--accent-ink);transform:scale(1.1);
+  }
+  /* canción sonando: nombre en acento, portada con halo y ecualizador */
+  .song.playing{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 20%, var(--surface)), color-mix(in srgb,var(--accent) 8%, var(--surface)))}
+  .song.playing .name{color:var(--accent)}
+  .song.playing .art{box-shadow:0 0 0 2px var(--accent), 0 10px 26px color-mix(in srgb,var(--accent) 45%, transparent);animation:breathe 3s ease-in-out infinite}
+  @keyframes breathe{50%{box-shadow:0 0 0 2px var(--accent), 0 12px 32px color-mix(in srgb,var(--accent) 70%, transparent)}}
+
+  .empty{font-size:12px;color:var(--on-dim);padding:8px 0}
+
+  /* mini player */
+  .now{
+    position:absolute;left:14px;right:14px;bottom:14px;display:flex;align-items:center;gap:11px;
+    padding:10px 12px;border-radius:22px;
+    background:color-mix(in srgb, var(--surface) 88%, transparent);backdrop-filter:blur(14px);
+    box-shadow:0 18px 40px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.07) inset;
+  }
+  .now .disc{width:38px;height:38px;border-radius:12px;flex:none;background:linear-gradient(140deg,var(--accent),var(--accent-2))}
+  .now .meta b{display:block;font-size:12px}
+  .now .meta span{font-size:11px;color:var(--on-dim)}
+  .now .ctrl{margin-left:auto;display:flex;gap:10px;color:var(--on)}
+  .now .dots{margin-left:auto;display:flex;gap:8px}
+  .touch-demo{
+    position:absolute;right:16px;bottom:78px;z-index:5;border:0;cursor:pointer;font:inherit;
+    font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+    color:var(--accent-ink);padding:6px 12px;border-radius:999px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 45%, transparent);
+    transition:transform 300ms cubic-bezier(.22,1.4,.36,1);
+  }
+  .touch-demo:hover{transform:translateY(-2px)}
+  .cover-dot{
+    width:22px;height:22px;border-radius:50%;border:0;cursor:pointer;padding:0;
+    box-shadow:0 0 0 2px transparent;
+    transition:transform 300ms cubic-bezier(.22,1.4,.36,1), box-shadow 300ms ease;
+  }
+  .cover-dot:hover{transform:scale(1.15)}
+  .cover-dot[aria-pressed="true"]{box-shadow:0 0 0 2px var(--on)}
+  .cover-dot.c1{background:linear-gradient(140deg,#C24BE8,#6C3BE8)}
+  .cover-dot.c2{background:linear-gradient(140deg,#F0B429,#E03828)}
+  .cover-dot.c3{background:linear-gradient(140deg,#2FBF8F,#12708A)}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+    .reveal{opacity:1;transform:none;filter:none}
+    .tile .play{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+<main class="phone">
+  <div class="mesh" aria-hidden="true"></div>
+  <div class="cover-art" aria-hidden="true"><div class="ca"></div></div>
+  <div class="veil" aria-hidden="true"></div>
+
+  <div class="screen">
+    <header>
+      <div class="eyebrow">Tu música</div>
+      <div class="title-row">
+        <div>
+          <h1>Biblioteca</h1>
+          <p class="subline">412 canciones · 28 álbumes · 6 listas</p>
+        </div>
+        <button class="head-action" type="button" aria-label="Ordenar y filtrar la biblioteca">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 7h14"/><path d="M7 12h10"/><path d="M10 17h4"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="search" id="search" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>
+      </svg>
+      <input id="q" type="search" placeholder="Buscar en la biblioteca…" autocomplete="off" aria-label="Buscar en la biblioteca">
+      <span class="qhint" id="qhint"></span>
+    </div>
+    <div class="results" id="results" hidden aria-live="polite"></div>
+
+    <div class="tabs" id="tabs" data-i="1" role="tablist" aria-label="Secciones de la biblioteca">
+      <span class="thumb" aria-hidden="true"></span>
+      <button role="tab" aria-selected="false" data-tab="0">Listas</button>
+      <button role="tab" aria-selected="true" data-tab="1">Álbumes</button>
+      <button role="tab" aria-selected="false" data-tab="2">Archivos</button>
+    </div>
+
+    <div class="body">
+      <!-- LISTAS -->
+      <section class="panel" data-panel="0" aria-label="Listas">
+        <div class="panel-head">
+          <h2>Tus listas</h2>
+          <button class="chip-btn primary" type="button">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            Nueva
+          </button>
+        </div>
+        <div class="playlist reveal" style="--d:0ms">
+          <span class="collage" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="info">
+            <span class="name">Para el gym</span>
+            <span class="tags">
+              <span class="tag accent">38 canciones</span>
+              <span class="tag">2 h 14 min</span>
+            </span>
+          </span>
+          <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></span>
+        </div>
+        <div class="playlist reveal" style="--d:80ms">
+          <span class="collage" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="info">
+            <span class="name">Noche de lluvia</span>
+            <span class="tags">
+              <span class="tag accent">21 canciones</span>
+              <span class="tag">1 h 32 min</span>
+            </span>
+          </span>
+          <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></span>
+        </div>
+        <div class="playlist reveal" style="--d:160ms">
+          <span class="collage solo" aria-hidden="true"><i></i></span>
+          <span class="info">
+            <span class="name">Favoritas de siempre</span>
+            <span class="tags">
+              <span class="tag accent">54 canciones</span>
+              <span class="tag">3 h 05 min</span>
+            </span>
+          </span>
+          <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></span>
+        </div>
+        <p class="empty">Sin listas todavía: el botón "+ Nueva" queda solo en el encabezado.</p>
+      </section>
+
+      <!-- ÁLBUMES -->
+      <section class="panel active" data-panel="1" aria-label="Álbumes">
+        <div class="panel-head">
+          <h2>Álbumes</h2>
+          <div class="switch" role="group" aria-label="Ver por álbum o por artista">
+            <button type="button" aria-pressed="true">Álbumes</button>
+            <button type="button" aria-pressed="false">Artistas</button>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="tile reveal" style="--d:0ms">
+            <div class="sleeve">
+              <span class="vinyl" aria-hidden="true"></span>
+              <div class="art" aria-hidden="true"></div>
+              <span class="count">9 canciones</span>
+              <button class="play" type="button" aria-label="Reproducir el álbum cursed body">▶</button>
+            </div>
+            <div class="name">cursed body</div>
+            <div class="meta"><b>ded reception</b></div>
+          </div>
+          <div class="tile reveal" style="--d:70ms">
+            <div class="sleeve">
+              <span class="vinyl" aria-hidden="true"></span>
+              <div class="art" aria-hidden="true"></div>
+              <span class="count">7 canciones</span>
+              <button class="play" type="button" aria-label="Reproducir el álbum i don't wanna leave">▶</button>
+            </div>
+            <div class="name">i don't wanna leave</div>
+            <div class="meta"><b>kaiiser</b></div>
+          </div>
+          <div class="tile reveal" style="--d:140ms">
+            <div class="sleeve">
+              <span class="vinyl" aria-hidden="true"></span>
+              <div class="art" aria-hidden="true"></div>
+              <span class="count">12 canciones</span>
+              <button class="play" type="button" aria-label="Reproducir el álbum darkness">▶</button>
+            </div>
+            <div class="name">darkness</div>
+            <div class="meta"><b>Two Bitz</b></div>
+          </div>
+          <div class="tile reveal" style="--d:210ms">
+            <div class="sleeve">
+              <span class="vinyl" aria-hidden="true"></span>
+              <div class="art" aria-hidden="true"></div>
+              <span class="count">11 canciones</span>
+              <button class="play" type="button" aria-label="Reproducir el álbum Abrázame">▶</button>
+            </div>
+            <div class="name">Abrázame</div>
+            <div class="meta"><b>Ángela Aguilar</b></div>
+          </div>
+          <div class="tile reveal" style="--d:280ms">
+            <div class="sleeve">
+              <span class="vinyl" aria-hidden="true"></span>
+              <div class="art" aria-hidden="true"></div>
+              <span class="count">8 canciones</span>
+              <button class="play" type="button" aria-label="Reproducir el álbum End Of Time">▶</button>
+            </div>
+            <div class="name">End Of Time</div>
+            <div class="meta"><b>Bryant Barnes</b></div>
+          </div>
+          <div class="tile reveal" style="--d:350ms">
+            <div class="sleeve">
+              <span class="vinyl" aria-hidden="true"></span>
+              <div class="art" aria-hidden="true"></div>
+              <span class="count">6 canciones</span>
+              <button class="play" type="button" aria-label="Reproducir el álbum far from love">▶</button>
+            </div>
+            <div class="name">far from love</div>
+            <div class="meta"><b>jondre</b></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ARCHIVOS -->
+      <section class="panel" data-panel="2" aria-label="Archivos del dispositivo">
+        <div class="cover-bg" aria-hidden="true"></div>
+        <div class="cover-veil" aria-hidden="true"></div>
+        <div class="panel-head">
+          <h2>Archivos del dispositivo</h2>
+          <span class="count">412 canciones</span>
+        </div>
+        <div class="sorts" role="group" aria-label="Orden de los archivos">
+          <button class="sort" type="button" aria-pressed="true">A a Z</button>
+          <button class="sort" type="button" aria-pressed="false">Fecha de agregado</button>
+          <button class="sort" type="button" aria-pressed="false">Artista</button>
+          <button class="sort" type="button" aria-pressed="false">Duración</button>
+        </div>
+        <div class="song playing reveal" style="--d:0ms">
+          <span class="rank">01</span>
+          <span class="art" aria-hidden="true"></span>
+          <span class="info"><span class="name">A Song Nobody Knows</span><span class="meta">Colde · Colde</span></span>
+          <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="dur">4:12</span>
+          <button class="play" type="button" aria-label="Reproducir A Song Nobody Knows">▶</button>
+        </div>
+        <div class="song reveal" style="--d:60ms">
+          <span class="rank">02</span>
+          <span class="art" aria-hidden="true"></span>
+          <span class="info"><span class="name">Abrázame</span><span class="meta">Ángela Aguilar · Abrázame</span></span>
+          <span class="dur">3:20</span>
+          <button class="play" type="button" aria-label="Reproducir Abrázame">▶</button>
+        </div>
+        <div class="song reveal" style="--d:120ms">
+          <span class="rank">03</span>
+          <span class="art" aria-hidden="true"></span>
+          <span class="info"><span class="name">cursed body</span><span class="meta">ded reception · cursed body</span></span>
+          <span class="dur">3:42</span>
+          <button class="play" type="button" aria-label="Reproducir cursed body">▶</button>
+        </div>
+        <div class="song reveal" style="--d:180ms">
+          <span class="rank">04</span>
+          <span class="art" aria-hidden="true"></span>
+          <span class="info"><span class="name">darkness</span><span class="meta">Two Bitz · darkness</span></span>
+          <span class="dur">4:05</span>
+          <button class="play" type="button" aria-label="Reproducir darkness">▶</button>
+        </div>
+        <div class="song reveal" style="--d:240ms">
+          <span class="rank">05</span>
+          <span class="art" aria-hidden="true"></span>
+          <span class="info"><span class="name">Yellow</span><span class="meta">Coldplay · Parachutes</span></span>
+          <span class="dur">4:26</span>
+          <button class="play" type="button" aria-label="Reproducir Yellow">▶</button>
+        </div>
+      </section>
+    </div>
+
+    <button class="touch-demo" type="button" id="touchDemo" aria-pressed="false">Ver sin hover</button>
+    <div class="now">
+      <span class="disc" aria-hidden="true"></span>
+      <span class="meta"><b id="now-title">cursed body</b><span id="now-artist">ded reception</span></span>
+      <span class="dots" role="group" aria-label="Probar con otra portada">
+        <button class="cover-dot c1" type="button" aria-pressed="true" aria-label="Portada violeta (cursed body)"></button>
+        <button class="cover-dot c2" type="button" aria-pressed="false" aria-label="Portada dorada (Yellow)"></button>
+        <button class="cover-dot c3" type="button" aria-pressed="false" aria-label="Portada verde (darkness)"></button>
+      </span>
+    </div>
+  </div>
+</main>
+
+<script>
+  const tabs = document.getElementById('tabs');
+  const buttons = [...tabs.querySelectorAll('button')];
+  const panels = [...document.querySelectorAll('.panel')];
+  function select(i) {
+    tabs.dataset.i = String(i);
+    buttons.forEach((b, k) => b.setAttribute('aria-selected', String(k === i)));
+    panels.forEach((p, k) => p.classList.toggle('active', k === i));
+  }
+  buttons.forEach((b, i) => b.addEventListener('click', () => select(i)));
+  // búsqueda en tiempo real
+  const SONG_DB = [
+    { t: 'A Song Nobody Knows', a: 'Colde', al: 'Colde', d: '4:12' },
+    { t: 'Abrázame', a: 'Ángela Aguilar', al: 'Abrázame', d: '3:20' },
+    { t: 'cursed body', a: 'ded reception', al: 'cursed body', d: '3:42' },
+    { t: 'darkness', a: 'Two Bitz', al: 'darkness', d: '4:05' },
+    { t: 'far from love', a: 'jondre', al: 'far from love', d: '2:58' },
+    { t: "i don't wanna leave", a: 'kaiiser', al: "i don't wanna leave", d: '3:05' },
+    { t: 'End Of Time', a: 'Bryant Barnes', al: 'End Of Time', d: '3:31' },
+    { t: 'Yellow', a: 'Coldplay', al: 'Parachutes', d: '4:26' },
+    { t: 'do i know you?', a: 'Volecec', al: 'do i know you?', d: '2:47' },
+    { t: 'did i tell u that i miss u', a: 'Adore', al: 'Adore', d: '3:12' }
+  ];
+  const q = document.getElementById('q');
+  const qhint = document.getElementById('qhint');
+  const results = document.getElementById('results');
+
+  function renderResults(query) {
+    const term = query.trim().toLowerCase();
+    if (!term) {
+      results.hidden = true;
+      results.innerHTML = '';
+      qhint.classList.remove('on');
+      return;
+    }
+    const hits = SONG_DB.filter(s =>
+      s.t.toLowerCase().includes(term) || s.a.toLowerCase().includes(term) || s.al.toLowerCase().includes(term)
+    );
+    results.hidden = false;
+    qhint.textContent = hits.length ? hits.length + (hits.length === 1 ? ' resultado' : ' resultados') : 'Sin resultados';
+    qhint.classList.add('on');
+    results.innerHTML = hits.length
+      ? hits.map(s => '<div class="res"><span class="art" aria-hidden="true"></span>' +
+          '<span class="info"><span class="name">' + s.t + '</span>' +
+          '<span class="meta">' + s.a + ' · ' + s.al + '</span></span>' +
+          '<span class="dur">' + s.d + '</span></div>').join('')
+      : '<div class="res-empty">Nada por acá. Probá con otro título, artista o álbum.</div>';
+  }
+  q.addEventListener('input', () => renderResults(q.value));
+  q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { q.value = ''; renderResults(''); } });
+  // muestra el buscador pintado con una consulta de ejemplo al abrir el artboard
+  window.addEventListener('load', () => { q.value = 'cur'; renderResults(q.value); });
+  results.addEventListener('click', () => { results.hidden = true; });
+
+  // paletas: los colores salen de la portada que suena
+  const PALETTES = [
+    { title: 'cursed body', artist: 'ded reception', accent: '#C24BE8', accent2: '#6C3BE8', ink: '#150A20', bg: '#120E1A', surface: '#1E1829', surface2: '#271F36', on: '#F5F0FC', onDim: '#B9ACC9' },
+    { title: 'Yellow', artist: 'Coldplay', accent: '#F0B429', accent2: '#E03828', ink: '#2A1600', bg: '#191009', surface: '#231710', surface2: '#2E2016', on: '#FBF1E6', onDim: '#CBB6A6' },
+    { title: 'darkness', artist: 'Two Bitz', accent: '#2FBF8F', accent2: '#12708A', ink: '#04201A', bg: '#0A1512', surface: '#12211C', surface2: '#182C26', on: '#EAFBF4', onDim: '#A9C9BE' }
+  ];
+  const root = document.documentElement;
+  const dots = [...document.querySelectorAll('.cover-dot')];
+  const nowTitle = document.getElementById('now-title');
+  const nowArtist = document.getElementById('now-artist');
+  function applyPalette(i) {
+    const p = PALETTES[i];
+    root.style.setProperty('--accent', p.accent);
+    root.style.setProperty('--accent-2', p.accent2);
+    root.style.setProperty('--accent-ink', p.ink);
+    root.style.setProperty('--bg', p.bg);
+    root.style.setProperty('--surface', p.surface);
+    root.style.setProperty('--surface-2', p.surface2);
+    root.style.setProperty('--on', p.on);
+    root.style.setProperty('--on-dim', p.onDim);
+    nowTitle.textContent = p.title;
+    nowArtist.textContent = p.artist;
+    dots.forEach((d, k) => d.setAttribute('aria-pressed', String(k === i)));
+  }
+  dots.forEach((d, i) => d.addEventListener('click', () => applyPalette(i)));
+
+  // vista sin hover: marca la primera tarjeta como "tocada" para ver el gesto táctil
+  const phone = document.querySelector('.phone');
+  const touchDemo = document.getElementById('touchDemo');
+  touchDemo.addEventListener('click', () => {
+    const on = !phone.classList.contains('noHover');
+    phone.classList.toggle('noHover', on);
+    touchDemo.setAttribute('aria-pressed', String(on));
+    touchDemo.textContent = on ? 'Ver con hover' : 'Ver sin hover';
+  });
+
+  document.querySelectorAll('.switch button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      btn.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    });
+  });
+  document.querySelectorAll('.sorts .sort').forEach(btn => {
+    btn.addEventListener('click', () => {
+      btn.parentElement.querySelectorAll('.sort').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    });
+  });
+</script>
+</body>
+</html>

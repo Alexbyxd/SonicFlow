@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import com.alexbyxd.sonicflow.data.lyrics.ConfidenceScorer
 import com.alexbyxd.sonicflow.data.lyrics.LrcLibApi
+import com.alexbyxd.sonicflow.data.lyrics.LyricsFetchMessage
 import com.alexbyxd.sonicflow.data.lyrics.LyricsNormalizer
 import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
 import com.alexbyxd.sonicflow.data.lyrics.MetadataRepair
@@ -37,6 +38,7 @@ class LyricsFetchManager private constructor(context: Context) {
     private val cacheManager: LyricsCacheManager = LyricsCacheManager(context)
     private val providerStats: ProviderStats = ProviderStats(context)
     private val telemetry: LyricsTelemetry = LyricsTelemetry()
+    private val embeddedLyricsProvider: LyricsProvider = EmbeddedLyricsProvider()
     private val router: ProviderRouter
     private val backgroundExecutor: ExecutorService
     private val mainHandler: Handler = Handler(Looper.getMainLooper())
@@ -63,6 +65,15 @@ class LyricsFetchManager private constructor(context: Context) {
         /** Called when all providers exhausted with no result */
         fun onLyricsNotFound(reason: String)
 
+        /**
+         * Typed variant of [onLyricsNotFound]. Implementations should prefer this
+         * one; the default bridges to the legacy String callback with the
+         * canonical English text so existing consumers keep working.
+         */
+        fun onLyricsNotFound(reason: LyricsFetchMessage) {
+            onLyricsNotFound(reason.legacyText)
+        }
+
         /** Called when track is detected as instrumental */
         fun onInstrumental()
 
@@ -71,6 +82,13 @@ class LyricsFetchManager private constructor(context: Context) {
 
         /** Optional status update during search */
         fun onSearchStatus(message: String) {}
+
+        /**
+         * Typed variant of [onSearchStatus]; defaults to the legacy String callback.
+         */
+        fun onSearchStatus(message: LyricsFetchMessage) {
+            onSearchStatus(message.legacyText)
+        }
     }
 
     init {
@@ -137,6 +155,19 @@ class LyricsFetchManager private constructor(context: Context) {
 
             telemetry.logSearchStart(track)
 
+            // S11: local lyrics (sidecar / embedded tags) always win and never
+            // touch the network, so files carrying lyrics work fully offline.
+            val localLyrics = embeddedLyricsProvider.search(track)
+            if (localLyrics != null && localLyrics.hasLyrics()) {
+                cacheManager.put(track, localLyrics)
+                telemetry.logResult(localLyrics, "LOCAL_FILE")
+                mainHandler.post {
+                    callback.onProviderResult(localLyrics.providerName.orEmpty(), localLyrics)
+                    callback.onLyricsFound(localLyrics)
+                }
+                return@submit
+            }
+
             // Check cache first (fully safe on background thread)
             val cached = cacheManager.get(track)
             if (cached != null) {
@@ -178,7 +209,7 @@ class LyricsFetchManager private constructor(context: Context) {
             if (cacheManager.isNegativeCacheActive(track)) {
                 telemetry.logCacheStatus("NEGATIVE_ACTIVE", "skipping search")
                 telemetry.logFailure("Negative cache active")
-                mainHandler.post { callback.onLyricsNotFound("Recently searched, no lyrics available") }
+                mainHandler.post { callback.onLyricsNotFound(LyricsFetchMessage.RECENTLY_SEARCHED) }
                 return@submit
             }
 
@@ -186,7 +217,7 @@ class LyricsFetchManager private constructor(context: Context) {
 
             if (cancelled.get()) return@submit
 
-            mainHandler.post { callback.onSearchStatus("Searching multiple sources…") }
+            mainHandler.post { callback.onSearchStatus(LyricsFetchMessage.SEARCHING) }
 
             // Search all providers
             val result = router.searchAll(track, track.detectedLanguage, cancelOnEarlyWin = false) { provider, res ->
@@ -231,14 +262,14 @@ class LyricsFetchManager private constructor(context: Context) {
                         } else if (!cancelled.get()) {
                             cacheManager.putNegative(track)
                             telemetry.logFailure("All providers returned low confidence results")
-                            mainHandler.post { callback.onLyricsNotFound("No matching lyrics found") }
+                            mainHandler.post { callback.onLyricsNotFound(LyricsFetchMessage.NO_MATCH) }
                         }
                     }
 
                     else -> {
                         cacheManager.putNegative(track)
                         telemetry.logFailure("Decision: $decision")
-                        mainHandler.post { callback.onLyricsNotFound("No lyrics available") }
+                        mainHandler.post { callback.onLyricsNotFound(LyricsFetchMessage.NO_LYRICS) }
                     }
                 }
             } else if (!cancelled.get()) {
@@ -251,7 +282,7 @@ class LyricsFetchManager private constructor(context: Context) {
                 } else if (!cancelled.get()) {
                     cacheManager.putNegative(track)
                     telemetry.logFailure("No results from any provider")
-                    mainHandler.post { callback.onLyricsNotFound("No lyrics available") }
+                    mainHandler.post { callback.onLyricsNotFound(LyricsFetchMessage.NO_LYRICS) }
                 }
             }
         }

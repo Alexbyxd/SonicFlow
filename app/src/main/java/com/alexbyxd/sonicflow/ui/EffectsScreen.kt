@@ -84,6 +84,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -91,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.alexbyxd.sonicflow.MainActivity
+import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.ui.theme.SonicFlowTheme
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import kotlinx.coroutines.delay
@@ -292,7 +294,7 @@ fun EffectsScreen(
             .padding(top = 8.dp, bottom = 120.dp)
     ) {
         // Header
-        Text(text = "Audio Effects", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        Text(text = stringResource(R.string.effects_title), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         
         // Local visibility state to ensure 1.2s delay at 100% completion
         var showProcessingCard by remember { mutableStateOf(false) }
@@ -324,9 +326,29 @@ fun EffectsScreen(
                 SegmentedFeatureCard(
                     enabled = isInteractionEnabled,
                     items = listOf(
-                        { SwitchSection("8D Audio", "Spatial 360° rotating audio effect for an immersive sound stage experience.", is8DEnabled, on8DToggle, isInteractionEnabled, infoTooltip = "8D only works on local songs") },
+                        {
+                            SwitchSection(
+                                stringResource(R.string.effects_8d_title),
+                                stringResource(R.string.effects_8d_desc),
+                                is8DEnabled,
+                                on8DToggle,
+                                isInteractionEnabled,
+                                infoTooltip = stringResource(R.string.effects_8d_info)
+                            )
+                        },
                         { ReverbSection(isReverbEnabled, onReverbToggle, reverbPreset, onReverbPresetChange, isInteractionEnabled) },
-                        { LabelSliderSection("Bass Boost", "Bass Level", bassLevel, -15f..15f, isBassEnabled, onBassToggle, onBassLevelChange, isInteractionEnabled) },
+                        {
+                            LabelSliderSection(
+                                stringResource(R.string.effects_bass_title),
+                                stringResource(R.string.effects_bass_level),
+                                bassLevel,
+                                -15f..15f,
+                                isBassEnabled,
+                                onBassToggle,
+                                onBassLevelChange,
+                                isInteractionEnabled
+                            )
+                        },
                         { EqualizerSection(isEqualizerEnabled, onEqualizerToggle, eqBands, onEqBandChange, isInteractionEnabled) }
                     )
                 )
@@ -337,7 +359,20 @@ fun EffectsScreen(
                 SegmentedFeatureCard(
                     enabled = isInteractionEnabled,
                     items = listOf(
-                        { LabelSliderSection("Loudness Enhancer", "Gain", loudnessGain, 0f..12f, isLoudnessEnabled, onLoudnessToggle, onLoudnessGainChange, isInteractionEnabled, prefix = "+", suffix = " dB") },
+                        {
+                            LabelSliderSection(
+                                stringResource(R.string.effects_loudness_title),
+                                stringResource(R.string.effects_gain),
+                                loudnessGain,
+                                0f..12f,
+                                isLoudnessEnabled,
+                                onLoudnessToggle,
+                                onLoudnessGainChange,
+                                isInteractionEnabled,
+                                prefix = "+",
+                                suffix = " dB"
+                            )
+                        },
                         { BalanceSection(isBalanceEnabled, onBalanceToggle, balancePosition, onBalancePositionChange, isInteractionEnabled) },
                         { SpeedSection(isSpeedEnabled, onSpeedToggle, playbackSpeed, onPlaybackSpeedChange, isInteractionEnabled, isPitchMatched, onPitchMatchToggle) }
                     )
@@ -366,7 +401,7 @@ fun ProcessingCard(progress: Int) {
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {        Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = "Processing 8D Audio: $progress%", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold, modifier = Modifier.alpha(pulseAlpha))
+            Text(text = stringResource(R.string.effects_processing, progress), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold, modifier = Modifier.alpha(pulseAlpha))
             Spacer(modifier = Modifier.height(16.dp)) // More space for taller wave
             
             // Custom thick stroke for a bolder "Expressive" feel
@@ -467,7 +502,7 @@ fun SwitchSection(title: String, desc: String, checked: Boolean, onToggle: (Bool
                     ) {
                         Icon(
                             painter = androidx.compose.ui.res.painterResource(id = com.alexbyxd.sonicflow.R.drawable.ic_info),
-                            contentDescription = "Info",
+                            contentDescription = stringResource(R.string.effects_info_cd),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -483,11 +518,11 @@ fun SwitchSection(title: String, desc: String, checked: Boolean, onToggle: (Bool
     if (showDialog && infoTooltip != null) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("Information") },
+            title = { Text(stringResource(R.string.effects_info_title)) },
             text = { Text(infoTooltip) },
             confirmButton = {
                 TextButton(onClick = { showDialog = false }) {
-                    Text("Got it")
+                    Text(stringResource(R.string.effects_info_confirm))
                 }
             },
             icon = {
@@ -526,7 +561,7 @@ fun EqualizerSection(enabled: Boolean, onToggle: (Boolean) -> Unit, bands: List<
 
     SectionContainer {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "5-Band Equalizer", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(text = stringResource(R.string.effects_equalizer_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             ExpressiveSwitch(checked = enabled, onCheckedChange = onToggle, enabled = interactionEnabled)
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -552,19 +587,24 @@ fun EqualizerSection(enabled: Boolean, onToggle: (Boolean) -> Unit, bands: List<
 fun BalanceSection(enabled: Boolean, onToggle: (Boolean) -> Unit, value: Float, onChange: (Float) -> Unit, interactionEnabled: Boolean) {
     SectionContainer {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "Stereo Balance", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(text = stringResource(R.string.effects_balance_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             ExpressiveSwitch(checked = enabled, onCheckedChange = onToggle, enabled = interactionEnabled)
         }
         Spacer(modifier = Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "Position", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(text = when { value.toInt() == 0 -> "Center"; value.toInt() < 0 -> "L${abs(value.toInt())}"; else -> "R${value.toInt()}" }, style = MaterialTheme.typography.labelLarge, color = if (enabled && interactionEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+            Text(text = stringResource(R.string.effects_position), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            val balanceValue = when {
+                value.toInt() == 0 -> stringResource(R.string.effects_balance_center)
+                value.toInt() < 0 -> stringResource(R.string.effects_balance_left_num, abs(value.toInt()))
+                else -> stringResource(R.string.effects_balance_right_num, value.toInt())
+            }
+            Text(text = balanceValue, style = MaterialTheme.typography.labelLarge, color = if (enabled && interactionEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
         }
         Spacer(modifier = Modifier.height(16.dp))
         ResponsiveSlider(value = value, onValueChange = onChange, valueRange = -50f..50f, enabled = enabled && interactionEnabled)
         Spacer(modifier = Modifier.height(12.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text = "Left", style = MaterialTheme.typography.labelSmall); Text(text = "Center", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline); Text(text = "Right", style = MaterialTheme.typography.labelSmall)
+            Text(text = stringResource(R.string.effects_balance_left), style = MaterialTheme.typography.labelSmall); Text(text = stringResource(R.string.effects_balance_center), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline); Text(text = stringResource(R.string.effects_balance_right), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -574,12 +614,15 @@ fun BalanceSection(enabled: Boolean, onToggle: (Boolean) -> Unit, value: Float, 
 fun SpeedSection(enabled: Boolean, onToggle: (Boolean) -> Unit, value: Float, onChange: (Float) -> Unit, interactionEnabled: Boolean, isPitchMatched: Boolean, onPitchMatchToggle: () -> Unit) {
     SectionContainer {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "Playback Speed", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(text = stringResource(R.string.effects_speed_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             ExpressiveSwitch(checked = enabled, onCheckedChange = onToggle, enabled = interactionEnabled)
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = if (isPitchMatched) "Speed adjusted while keeping original pitch." else "Pitch changes relative to playback speed (Vinyl mode).",
+            text = stringResource(
+                if (isPitchMatched) R.string.effects_speed_pitch_matched
+                else R.string.effects_speed_pitch_unmatched
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -595,7 +638,7 @@ fun SpeedSection(enabled: Boolean, onToggle: (Boolean) -> Unit, value: Float, on
                 modifier = Modifier.height(32.dp) // Smaller height
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "Match Pitch", style = MaterialTheme.typography.labelMedium)
+                    Text(text = stringResource(R.string.effects_match_pitch), style = MaterialTheme.typography.labelMedium)
                     if (isPitchMatched) {
                         Spacer(modifier = Modifier.width(0.dp))
                     }
@@ -604,14 +647,14 @@ fun SpeedSection(enabled: Boolean, onToggle: (Boolean) -> Unit, value: Float, on
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "Speed", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(text = stringResource(R.string.effects_speed), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(text = String.format(LocalLocale.current.platformLocale, "%.2fx", value), style = MaterialTheme.typography.labelLarge, color = if (enabled && interactionEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
         }
         Spacer(modifier = Modifier.height(12.dp))
         ResponsiveSlider(value = value, onValueChange = onChange, valueRange = 0.5f..2.0f, enabled = enabled && interactionEnabled)
         Spacer(modifier = Modifier.height(12.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-             Text(text = "0.5x", style = MaterialTheme.typography.labelSmall); Text(text = "Normal", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline); Text(text = "2.0x", style = MaterialTheme.typography.labelSmall)
+             Text(text = "0.5x", style = MaterialTheme.typography.labelSmall); Text(text = stringResource(R.string.common_normal), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline); Text(text = "2.0x", style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -631,11 +674,19 @@ fun ReverbSection(
 ) {
     SectionContainer {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "Reverb", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(text = stringResource(R.string.effects_reverb_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             ExpressiveSwitch(checked = enabled, onCheckedChange = onToggle, enabled = interactionEnabled)
         }
         Spacer(modifier = Modifier.height(12.dp))
-        val presets = listOf("None", "Small Room", "Medium Room", "Large Room", "Medium Hall", "Large Hall", "Plate")
+        val presets = listOf(
+            stringResource(R.string.effects_reverb_preset_none),
+            stringResource(R.string.effects_reverb_preset_small_room),
+            stringResource(R.string.effects_reverb_preset_medium_room),
+            stringResource(R.string.effects_reverb_preset_large_room),
+            stringResource(R.string.effects_reverb_preset_medium_hall),
+            stringResource(R.string.effects_reverb_preset_large_hall),
+            stringResource(R.string.effects_reverb_preset_plate)
+        )
         val index = presetValue.toInt().coerceIn(0, 6)
         
         var expanded by remember { mutableStateOf(false) }
@@ -649,7 +700,7 @@ fun ReverbSection(
                 value = presets[index],
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Preset") },
+                label = { Text(stringResource(R.string.effects_reverb_preset)) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                 colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                 modifier = Modifier.menuAnchor().fillMaxWidth(),

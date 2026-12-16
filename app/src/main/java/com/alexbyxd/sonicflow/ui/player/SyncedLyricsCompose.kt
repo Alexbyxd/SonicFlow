@@ -1,695 +1,541 @@
 package com.alexbyxd.sonicflow.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.AnimationState
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateTo
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.lyrics.LyricLine
 import com.alexbyxd.sonicflow.data.lyrics.LyricWord
-import com.alexbyxd.sonicflow.data.lyrics.LyricsResult
-import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.data.lyrics.ParsedLyrics
 import com.alexbyxd.sonicflow.ui.theme.GoogleSansFlexNonRounded
 
-// ════════════════════════════════════════════════════════════════════════════════
-// ─ Data Classes & Constants
-// ════════════════════════════════════════════════════════════════════════════════
-
-private data class LyricDisplayItem(
+/**
+ * Direction A karaoke lyrics list.
+ *
+ * Synced lines read as three states (S18): the active line is the brightest
+ * text role and fills word by word with the artwork-theme accent when the
+ * source carries word timings, the lines already sung are the dimmest and the
+ * ones still to come sit in between. Untimed lyrics use [StaticLyricsCompose]
+ * instead.
+ */
+private data class LyricDisplayLine(
     val line: LyricLine,
-    val originalIndex: Int,
-    val isActive: Boolean = false,
-    val isPast: Boolean = false
+    val translation: String?
 )
-
-// Apple Music-inspired easing curves
-private object AppleMusicEasing {
-    val smoothEnter = CubicBezierEasing(0.25f, 0.46f, 0.45f, 0.94f)
-    val smoothExit = CubicBezierEasing(0.25f, 0.46f, 0.45f, 0.94f)
-    val wordSweep = CubicBezierEasing(0.33f, 0.66f, 0.66f, 1.00f)
-    val scaleDown = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)
-}
-
-// ════════════════════════════════════════════════════════════════════════════════
-// ─ Main Synced Lyrics Composable
-// ════════════════════════════════════════════════════════════════════════════════
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SyncedLyricsCompose(
-    onSeekTo: (Int) -> Unit,
-    lyrics: List<LyricLine>,
+    parsed: ParsedLyrics,
     currentPositionProvider: () -> Int,
+    onSeekTo: (Int) -> Unit,
     contentColor: Color,
-    dynamicAccentColor: Color,
-    currentSong: SongItem? = null,
-    selectedProvider: String? = null,
-    providerResults: Map<String, LyricsResult> = emptyMap(),
+    contentSecondary: Color,
+    accentColor: Color,
+    reducedMotion: Boolean,
+    translation: ParsedLyrics? = null,
     modifier: Modifier = Modifier
 ) {
-    val listState = rememberLazyListState()
-
-    val currentView = LocalView.current
-    DisposableEffect(currentView) {
-        currentView.keepScreenOn = true
-        onDispose {
-            currentView.keepScreenOn = false
-        }
-    }
-
-    // ── Detect karaoke mode ──
-    val isKaraokeMode = remember(lyrics) {
-        lyrics.any { !it.isInterlude && it.isWordByWord && it.words.isNotEmpty() }
-    }
-
-    // ── Filter out interludes when in karaoke mode ──
-    val displayItems = remember(lyrics, isKaraokeMode) {
-        lyrics.mapIndexedNotNull { index, line ->
-            if (isKaraokeMode && line.isInterlude) null
-            else LyricDisplayItem(
-                line = line,
-                originalIndex = index
-            )
-        }
-    }
-
-    // ── Optimized binary search for active line index using derivedStateOf ──
-    val activeIndex by remember(displayItems) {
-        derivedStateOf {
-            val currentPos = currentPositionProvider()
-            if (displayItems.isEmpty()) -1
-            else binarySearchActiveIndex(displayItems, currentPos)
-        }
-    }
-
-    // ── Improved Apple Music-style springy auto-scroll ──
-    LaunchedEffect(activeIndex) {
-        if (activeIndex >= 0 && !listState.isScrollInProgress) {
-            performSmoothedScroll(listState, activeIndex, displayItems)
-        }
-    }
-
-    // ── Edge-faded container ──
-    Box(
-        modifier = modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val edgePx = size.height * 0.20f
-
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black),
-                        startY = 0f,
-                        endY = edgePx
-                    ),
-                    blendMode = BlendMode.DstIn
-                )
-
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color.Black, Color.Transparent),
-                        startY = size.height - edgePx,
-                        endY = size.height
-                    ),
-                    blendMode = BlendMode.DstIn
+    // Interlude markers are only timing gaps, not sung text. When a translation
+    // is present each original line keeps its translation in the same item so
+    // the pair is laid out and scrolled as one block.
+    val displayLines = remember(parsed.lines, translation?.lines) {
+        val translatedLines = translation?.lines?.takeIf { it.size == parsed.lines.size }
+        parsed.lines.mapIndexedNotNull { originalIndex, line ->
+            if (line.isInterlude) {
+                null
+            } else {
+                LyricDisplayLine(
+                    line = line,
+                    translation = translatedLines
+                        ?.getOrNull(originalIndex)
+                        ?.content
+                        ?.takeIf { it.isNotBlank() }
                 )
             }
-    ) {
+        }
+    }
+    if (displayLines.isEmpty()) return
+
+    val displayOriginalLines = remember(displayLines) { displayLines.map { it.line } }
+    val listState = rememberLazyListState()
+
+    val activeIndex by remember(displayLines) {
+        derivedStateOf {
+            binarySearchActiveIndex(displayOriginalLines, currentPositionProvider())
+        }
+    }
+
+    // Follow the active line smoothly, unless the user reduced motion.
+    androidx.compose.runtime.LaunchedEffect(activeIndex, reducedMotion, displayLines.size) {
+        if (reducedMotion || activeIndex < 0) return@LaunchedEffect
+        if (!listState.isScrollInProgress) {
+            listState.animateScrollToItem(activeIndex.coerceIn(0, displayLines.lastIndex))
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val topPadding = (maxHeight * 0.34f).coerceIn(12.dp, 220.dp)
+        val bottomPadding = (maxHeight * 0.46f).coerceIn(16.dp, 260.dp)
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.Start,
             contentPadding = PaddingValues(
-                top = 40.dp,
-                bottom = 96.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+                start = 12.dp,
+                end = 12.dp,
+                top = topPadding,
+                bottom = bottomPadding
+            )
         ) {
             itemsIndexed(
-                items = displayItems,
-                key = { _, item -> "${item.line.startTimeMs}_${item.originalIndex}" }
-            ) { displayIndex, item ->
+                items = displayLines,
+                key = { index, item -> "${item.line.startTimeMs}_$index" }
+            ) { index, item ->
                 val line = item.line
-                val isActive = displayIndex == activeIndex
-                val isPast = displayIndex < activeIndex
-
-                Box(
-                    modifier = Modifier
-                        .animateItem()
-                        .fillMaxWidth()
-                ) {
-                    if (line.isInterlude) {
-                        AnimatedVisibility(
-                            visible = isActive,
-                            enter = expandVertically(
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            ) + slideInVertically(
-                                initialOffsetY = { it / 2 },
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioLowBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            ) + fadeIn(animationSpec = tween(300)),
-                            exit = shrinkVertically(
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                )
-                            ) + slideOutVertically(
-                                targetOffsetY = { -it / 2 },
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                )
-                            ) + fadeOut(animationSpec = tween(250))
-                        ) {
-                            InterludeItem(
-                                isActive = true,
-                                currentPositionProvider = currentPositionProvider,
-                                line = line,
-                                nextLineStartMs = if (item.originalIndex + 1 < lyrics.size) {
-                                    lyrics[item.originalIndex + 1].startTimeMs
-                                } else {
-                                    line.startTimeMs + 5000
-                                },
-                                accentColor = dynamicAccentColor,
-                                contentColor = contentColor
-                            )
-                        }
-                    } else {
-                        LyricLineItem(
-                            line = line,
-                            isActive = isActive,
-                            isPast = isPast,
-                            currentPositionProvider = currentPositionProvider,
-                            lineStartMs = line.startTimeMs,
-                            lineEndMs = if (item.originalIndex + 1 < lyrics.size) {
-                                lyrics[item.originalIndex + 1].startTimeMs
-                            } else {
-                                line.startTimeMs + 5000
-                            },
-                            contentColor = contentColor,
-                            accentColor = dynamicAccentColor,
-                            onClick = {
-                                onSeekTo(
-                                    line.startTimeMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-                                )
-                            }
+                val nextLineStart = displayLines.getOrNull(index + 1)?.line?.startTimeMs
+                LyricLineItem(
+                    line = line,
+                    translation = item.translation,
+                    state = lyricLineState(index, activeIndex),
+                    currentPositionProvider = currentPositionProvider,
+                    nextLineStartMs = nextLineStart,
+                    contentColor = contentColor,
+                    contentSecondary = contentSecondary,
+                    accentColor = accentColor,
+                    reducedMotion = reducedMotion,
+                    onClick = {
+                        onSeekTo(
+                            line.startTimeMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
                         )
-                    }
-                }
-            }
-
-            // ── Metadata footer at the end of lyrics ──
-            item(key = "lyrics_metadata_footer") {
-                LyricsMetadataFooter(
-                    currentSong = currentSong,
-                    selectedProvider = selectedProvider,
-                    providerResults = providerResults,
-                    contentColor = contentColor
+                    },
+                    modifier = if (reducedMotion) Modifier else Modifier.animateItem()
                 )
             }
         }
     }
 }
-
-// ════════════════════════════════════════════════════════════════════════════════
-// ─ Lyric Line Item Composable - APPLE MUSIC STYLE HIGHLIGHTING
-// ════════════════════════════════════════════════════════════════════════════════
 
 @Composable
 private fun LyricLineItem(
     line: LyricLine,
-    isActive: Boolean,
-    isPast: Boolean,
+    translation: String?,
+    state: LyricLineState,
     currentPositionProvider: () -> Int,
-    lineStartMs: Long,
-    lineEndMs: Long,
+    nextLineStartMs: Long?,
     contentColor: Color,
+    contentSecondary: Color,
     accentColor: Color,
-    onClick: () -> Unit
+    reducedMotion: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val isKaraoke = line.isWordByWord && line.words.isNotEmpty()
-    val scale = 1.0f
-
-    val alpha by animateFloatAsState(
-        targetValue = when {
-            isActive -> 1.0f
-            isPast -> 0.60f
-            else -> 0.38f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
+    // S18: past, active and upcoming lines are three different washes of the
+    // theme's text colour (see LyricLinePalette), cross-faded between states.
+    // S12: size, weight and padding are constant across the three states, so
+    // the transition is colour only and the list never re-measures.
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val stateSpec = if (reducedMotion) {
+        tween<Color>(durationMillis = 0)
+    } else {
+        tween(durationMillis = 420, easing = FastOutSlowInEasing)
+    }
+    val baseColor by animateColorAsState(
+        targetValue = Color(
+            LyricLinePalette.original(contentColor.toArgb(), surfaceColor.toArgb(), state)
         ),
-        label = "LyricAlpha"
+        animationSpec = stateSpec,
+        label = "LyricLineState"
     )
-
-    val rawPos = if (isKaraoke && isActive) currentPositionProvider() else lineStartMs.toInt()
-    val smoothedPos by animateFloatAsState(
-        targetValue = rawPos.toFloat(),
-        animationSpec = tween(
-            durationMillis = 200,
-            easing = LinearEasing
+    val translationColor by animateColorAsState(
+        targetValue = Color(
+            LyricLinePalette.translation(contentSecondary.toArgb(), surfaceColor.toArgb(), state)
         ),
-        label = "SmoothKaraokePos"
+        animationSpec = stateSpec,
+        label = "LyricTranslationState"
     )
 
-    val bracketMatch = remember(line.content) {
-        Regex("""^(.*?)\s*([({\[].+?[)}\]])\s*$""").find(line.content)
-    }
-    
-    val hasValidMainContent = remember(bracketMatch) {
-        bracketMatch != null && bracketMatch.groupValues[1].isNotBlank()
-    }
-
-    val mainContent = remember(line.content, bracketMatch, hasValidMainContent) {
-        if (hasValidMainContent) {
-            bracketMatch!!.groupValues[1].trimEnd() + " "
-        } else {
-            line.content + " "
-        }
-    }
-    
-    val bracketContent = remember(line.content, bracketMatch, hasValidMainContent) {
-        if (hasValidMainContent) {
-            bracketMatch!!.groupValues[2] + " "
-        } else {
-            null
-        }
-    }
-    
-    val bracketStartIndex = remember(line.content, bracketMatch, hasValidMainContent) {
-        if (hasValidMainContent) bracketMatch!!.groups[2]?.range?.first ?: -1 else -1
-    }
-
-    val dimColor = contentColor.copy(alpha = 0.35f)
-    val litColor = contentColor
-
-    val commonModifier = Modifier
-        .fillMaxWidth()
-        .clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            onClick = onClick
-        )
-        .padding(start = 28.dp, end = 24.dp, top = 12.dp, bottom = 12.dp)
-        .graphicsLayer {
-            this.alpha = alpha
-            scaleX = scale
-            scaleY = scale
-            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-
-            val driftProgress = if (isActive) {
-                val pos = currentPositionProvider()
-                val duration = (lineEndMs - lineStartMs).coerceAtLeast(1)
-                ((pos - lineStartMs).toFloat() / duration).coerceIn(0f, 1f)
-            } else 0f
-
-            val driftDp = if (isActive) {
-                val eased = easeOutCubic(driftProgress)
-                (-2f * eased)
-            } else 0f
-
-            translationY = driftDp * density
-        }
-
-    val mainTextStyle = MaterialTheme.typography.headlineMedium.copy(
-        fontFamily = GoogleSansFlexNonRounded,
-        fontSize = 38.sp,
-        fontWeight = FontWeight.Bold,
-        lineHeight = 50.sp,
-        platformStyle = PlatformTextStyle(includeFontPadding = true)
-    )
-
-    val bracketTextStyle = MaterialTheme.typography.bodyLarge.copy(
+    val isActive = state == LyricLineState.ACTIVE
+    val originalWeight = if (translation != null) FontWeight.Bold else FontWeight.SemiBold
+    val style = MaterialTheme.typography.bodyLarge.copy(
         fontFamily = GoogleSansFlexNonRounded,
         fontSize = 20.sp,
-        fontWeight = FontWeight.Medium,
-        lineHeight = 28.sp,
-        platformStyle = PlatformTextStyle(includeFontPadding = true)
+        lineHeight = 27.sp,
+        fontWeight = originalWeight,
+        textAlign = TextAlign.Start,
+        platformStyle = PlatformTextStyle(includeFontPadding = false)
     )
 
-    val mainTextLayoutResult = remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-    val bracketTextLayoutResult = remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    val isKaraokeLine = isActive && line.isWordByWord && line.words.isNotEmpty()
 
-    Column(modifier = commonModifier) {
-        // ── Main Text Box ──
-        Box {
-            // Base Dim Text
-            Text(
-                text = mainContent,
-                style = mainTextStyle,
-                color = if (isKaraoke) dimColor else (if (isActive) Color.White else dimColor),
-                onTextLayout = { mainTextLayoutResult.value = it },
-                maxLines = Int.MAX_VALUE
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
             )
-
-            // Overlay Lit Text
-            if (isKaraoke && isActive) {
-                Text(
-                    text = mainContent,
-                    style = mainTextStyle.copy(
-                        shadow = androidx.compose.ui.graphics.Shadow(
-                            color = accentColor.copy(alpha = 0.5f),
-                            offset = androidx.compose.ui.geometry.Offset(0f, 0f),
-                            blurRadius = 18f
-                        )
-                    ),
-                    color = litColor,
-                    maxLines = Int.MAX_VALUE,
-                    modifier = Modifier
-                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                        .drawWithCache {
-                            onDrawWithContent {
-                                val layout = mainTextLayoutResult.value
-                                if (layout != null) {
-                                    drawContent()
-                                    eraseFutureText(layout, line.words, smoothedPos.toLong(), 0, this)
-                                }
-                            }
-                        }
-                )
-            }
-        }
-
-        // ── Bracket Text Box ──
-        if (bracketContent != null) {
-            Box(modifier = Modifier.padding(top = 4.dp)) {
-                // Base Dim Text
-                Text(
-                    text = bracketContent,
-                    style = bracketTextStyle,
-                    color = if (isKaraoke) dimColor else (if (isActive) Color.White else dimColor),
-                    onTextLayout = { bracketTextLayoutResult.value = it },
-                    maxLines = 1
-                )
-
-                // Overlay Lit Text
-                if (isKaraoke && isActive) {
-                    Text(
-                        text = bracketContent,
-                        style = bracketTextStyle.copy(
-                            shadow = androidx.compose.ui.graphics.Shadow(
-                                color = accentColor.copy(alpha = 0.4f),
-                                offset = androidx.compose.ui.geometry.Offset(0f, 0f),
-                                blurRadius = 18f
+            .padding(vertical = 6.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        val originalText: @Composable () -> Unit = {
+            if (isKaraokeLine) {
+                // S19: the sweep chases the playback position without reading it
+                // in composition — the animated value is consumed in the draw
+                // phase only, so a playing karaoke line never recomposes (the
+                // full player stays composed while the catalogue is on screen).
+                val sweep = remember { Animatable(0f) }
+                val positionState = rememberUpdatedState(currentPositionProvider)
+                LaunchedEffect(isKaraokeLine, reducedMotion) {
+                    if (!isKaraokeLine) return@LaunchedEffect
+                    sweep.snapTo(positionState.value().toFloat())
+                    snapshotFlow { positionState.value() }.collect { raw ->
+                        val target = raw.toFloat()
+                        if (reducedMotion) {
+                            sweep.snapTo(target)
+                        } else {
+                            sweep.animateTo(
+                                targetValue = target,
+                                animationSpec = tween(durationMillis = 180, easing = LinearEasing)
                             )
-                        ),
-                        color = litColor,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                            .drawWithCache {
-                                onDrawWithContent {
-                                    val layout = bracketTextLayoutResult.value
-                                    if (layout != null) {
-                                        drawContent()
-                                        eraseFutureText(layout, line.words, smoothedPos.toLong(), bracketStartIndex, this)
-                                    }
-                                }
-                            }
-                    )
+                        }
+                    }
                 }
+                KaraokeText(
+                    text = line.content,
+                    style = style,
+                    baseColor = baseColor,
+                    fillColor = accentColor,
+                    words = line.words,
+                    positionProvider = { sweep.value.toLong() },
+                    lineStartMs = line.startTimeMs,
+                    nextLineStartMs = nextLineStartMs,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Text(
+                    text = line.content,
+                    style = style,
+                    color = baseColor,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            originalText()
+            AnimatedVisibility(
+                visible = translation != null,
+                enter = fadeIn(tween(if (reducedMotion) 0 else 220)),
+                exit = fadeOut(tween(if (reducedMotion) 0 else 140))
+            ) {
+                val translationText = translation ?: return@AnimatedVisibility
+                Text(
+                    text = translationText,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = GoogleSansFlexNonRounded,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Normal,
+                        textAlign = TextAlign.Start,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    color = translationColor,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
 }
-
-private fun eraseFutureText(
-    layout: androidx.compose.ui.text.TextLayoutResult,
-    words: List<LyricWord>,
-    pos: Long,
-    wordOffset: Int,
-    drawScope: androidx.compose.ui.graphics.drawscope.DrawScope
-) {
-    val textLength = layout.layoutInput.text.length
-    for (charIndex in 0 until textLength) {
-        val absoluteCharIndex = charIndex + wordOffset
-        val controllingWord = findControllingWord(absoluteCharIndex, words, wordOffset)
-        
-        val charProgress = if (controllingWord != null) {
-            calculateCharProgress(
-                charIndex = charIndex,
-                word = controllingWord,
-                wordOffset = wordOffset,
-                pos = pos
-            )
-        } else 0f
-        
-        if (charProgress >= 0.99f) {
-            // Fully swept character: leave it fully lit (do not erase)
-        } else if (charProgress < 0.01f) {
-            // Fully future character: erase it completely!
-            val path = layout.getPathForRange(charIndex, charIndex + 1)
-            drawScope.drawPath(path, color = Color.Black, blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
-        } else {
-            // Partially sweeping character: soft gradient erase
-            val path = layout.getPathForRange(charIndex, charIndex + 1)
-            val box = layout.getBoundingBox(charIndex)
-            
-            val gradientWidth = box.width * 1.5f
-            val sweepCenter = box.left + (box.width * charProgress)
-            
-            // We want to erase the right side. So the brush goes from Transparent (left) to Black (right)
-            val brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
-                0.0f to Color.Transparent, 
-                1.0f to Color.Black,       
-                startX = sweepCenter - (gradientWidth / 2f),
-                endX = sweepCenter + (gradientWidth / 2f)
-            )
-            
-            drawScope.drawPath(path, brush = brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
-        }
-    }
-}
-
-private fun findControllingWord(absoluteCharIndex: Int, words: List<LyricWord>, offset: Int = 0): LyricWord? {
-    if (words.isEmpty()) return null
-    
-    val exactWord = words.find { absoluteCharIndex in it.charRange }
-    if (exactWord != null) return exactWord
-    
-    if (absoluteCharIndex < words.first().charRange.first) return words.first()
-    if (absoluteCharIndex > words.last().charRange.last) return words.last()
-    
-    return words.lastOrNull { it.charRange.last < absoluteCharIndex } ?: words.first()
-}
-
-private fun calculateCharProgress(
-    charIndex: Int,
-    word: LyricWord,
-    wordOffset: Int,
-    pos: Long
-): Float {
-    val wordStartMs = word.absoluteStartTimeMs
-    val wordEndMs = wordStartMs + word.durationMs.coerceAtLeast(120L)
-    
-    val wordProgress = when {
-        pos < wordStartMs -> 0f
-        pos >= wordEndMs -> 1f
-        else -> {
-            val duration = (wordEndMs - wordStartMs).toFloat().coerceAtLeast(1f)
-            ((pos - wordStartMs).toFloat() / duration).coerceIn(0f, 1f)
-        }
-    }
-
-    val easedWordProgress = easeOutCubic(wordProgress)
-    
-    val wStart = word.charRange.first - wordOffset
-    val wEnd = (word.charRange.last + 1) - wordOffset
-    val wordLength = (wEnd - wStart).toFloat().coerceAtLeast(1f)
-    
-    val sweepWidth = 0.35f
-    val sweepPosition = easedWordProgress * (1f + sweepWidth)
-    
-    val charOffsetInWord = (charIndex - wStart).toFloat()
-    val charRelativePosition = charOffsetInWord / wordLength
-    
-    return when {
-        sweepPosition < charRelativePosition -> 0f
-        sweepPosition >= (charRelativePosition + sweepWidth) -> 1f
-        else -> (sweepPosition - charRelativePosition) / sweepWidth
-    }
-}
-
-// ════════════════════════════════════════════════════════════════════════════════
-// ─ Interlude Item Composable
-// ════════════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun InterludeItem(
-    isActive: Boolean,
-    currentPositionProvider: () -> Int,
-    line: LyricLine,
-    nextLineStartMs: Long,
-    accentColor: Color,
-    contentColor: Color
+private fun KaraokeText(
+    text: String,
+    style: TextStyle,
+    baseColor: Color,
+    fillColor: Color,
+    words: List<LyricWord>,
+    positionProvider: () -> Long,
+    lineStartMs: Long,
+    nextLineStartMs: Long?,
+    modifier: Modifier = Modifier
 ) {
-    val duration = (nextLineStartMs - line.startTimeMs).coerceAtLeast(1)
-    val rawProgressState = remember(isActive, line.startTimeMs, nextLineStartMs) {
-        derivedStateOf {
-            if (isActive) {
-                ((currentPositionProvider() - line.startTimeMs).toFloat() / duration).coerceIn(0f, 1f)
-            } else 0f
-        }
-    }
+    var textLayout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
+    val fillPath = remember { Path() }
 
-    val animatedProgressState = animateFloatAsState(
-        targetValue = rawProgressState.value,
-        animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
-        label = "InterludeProgress"
-    )
-
-    val infiniteTransition = rememberInfiniteTransition(label = "InterludeBreathing")
-    val breatheScale by infiniteTransition.animateFloat(
-        initialValue = 0.82f,
-        targetValue = 1.18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 1400,
-                easing = FastOutSlowInEasing
-            ),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "BreathScale"
-    )
-
-    val iconAlpha by animateFloatAsState(
-        targetValue = if (isActive) 0.85f else 0.25f,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-        label = "InterludeAlpha"
-    )
-
-    val density = LocalDensity.current
-    val thickStroke = remember(density) {
-        androidx.compose.ui.graphics.drawscope.Stroke(
-            width = with(density) { 4.dp.toPx() },
-            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-            join = androidx.compose.ui.graphics.StrokeJoin.Round
+    Box(modifier = modifier) {
+        Text(
+            text = text,
+            style = style,
+            color = baseColor,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.fillMaxWidth(),
+            onTextLayout = { textLayout = it }
         )
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 28.dp, end = 24.dp, top = 24.dp, bottom = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Icon(
-            painter = painterResource(id = R.drawable.ic_music_note),
-            contentDescription = "Interlude",
-            tint = accentColor.copy(alpha = iconAlpha),
+        Text(
+            text = text,
+            style = style,
+            color = fillColor,
+            textAlign = TextAlign.Start,
             modifier = Modifier
-                .size(26.dp)
-                .graphicsLayer {
-                    scaleX = if (isActive) breatheScale else 1f
-                    scaleY = if (isActive) breatheScale else 1f
+                .fillMaxWidth()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    val layout = textLayout ?: return@drawWithContent
+                    buildFillPath(
+                        path = fillPath,
+                        layout = layout,
+                        words = words,
+                        positionMs = positionProvider(),
+                        lineStartMs = lineStartMs,
+                        nextLineStartMs = nextLineStartMs
+                    )
+                    clipPath(fillPath) {
+                        this@drawWithContent.drawContent()
+                    }
                 }
-        )
-
-        LinearWavyProgressIndicator(
-            progress = {
-                animatedProgressState.value
-            },
-            modifier = Modifier
-                .weight(1f)
-                .height(11.dp),
-            color = accentColor.copy(alpha = if (isActive) 0.75f else 0.18f),
-            trackColor = contentColor.copy(alpha = 0.06f),
-            stroke = thickStroke,
-            trackStroke = thickStroke,
-            wavelength = WavyProgressIndicatorDefaults.LinearDeterminateWavelength,
-            amplitude = { p -> WavyProgressIndicatorDefaults.indicatorAmplitude(p) * 2.5f }
         )
     }
 }
 
-// ════════════════════════════════════════════════════════════════════════════════
-// ─ Error State Composable
-// ════════════════════════════════════════════════════════════════════════════════
+private fun buildFillPath(
+    path: Path,
+    layout: TextLayoutResult,
+    words: List<LyricWord>,
+    positionMs: Long,
+    lineStartMs: Long,
+    nextLineStartMs: Long?
+) {
+    path.reset()
+    val textLength = layout.layoutInput.text.length
+    if (textLength == 0) return
+
+    words.forEachIndexed { index, word ->
+        val startChar = word.charRange.first.coerceIn(0, textLength - 1)
+        val endChar = word.charRange.last.coerceIn(startChar, textLength - 1)
+        val wordStart = word.absoluteStartTimeMs
+        val wordEnd = effectiveWordEndMs(word, index, words, lineStartMs, nextLineStartMs)
+        val progress = when {
+            positionMs <= wordStart -> 0f
+            positionMs >= wordEnd -> 1f
+            else -> ((positionMs - wordStart).toFloat() / (wordEnd - wordStart).toFloat())
+                .coerceIn(0f, 1f)
+        }
+        if (progress <= 0f) return@forEachIndexed
+
+        val startLine = layout.getLineForOffset(startChar)
+        val endLine = layout.getLineForOffset(endChar)
+
+        for (lineIndex in startLine..endLine) {
+            val lineStartChar = layout.getLineStart(lineIndex)
+            val lineEndChar = (layout.getLineEnd(lineIndex) - 1).coerceAtLeast(lineStartChar)
+            val segmentStart = maxOf(startChar, lineStartChar)
+            val segmentEnd = minOf(endChar, lineEndChar)
+            if (segmentEnd < segmentStart) continue
+
+            val startBox = layout.getBoundingBox(segmentStart)
+            val endBox = layout.getBoundingBox(segmentEnd)
+            val left = startBox.left
+            val fullRight = endBox.right
+            if (fullRight <= left) continue
+
+            val right = if (lineIndex < endLine || progress >= 1f) {
+                fullRight
+            } else {
+                left + (fullRight - left) * progress
+            }
+            val top = minOf(startBox.top, endBox.top)
+            val bottom = maxOf(startBox.bottom, endBox.bottom)
+            if (right > left) {
+                path.addRect(Rect(left, top, right, bottom))
+            }
+        }
+    }
+}
+
+private fun effectiveWordEndMs(
+    word: LyricWord,
+    wordIndex: Int,
+    words: List<LyricWord>,
+    lineStartMs: Long,
+    nextLineStartMs: Long?
+): Long {
+    val start = word.absoluteStartTimeMs
+    val declaredEnd = word.endTimeMs
+    if (isUsableEnd(start, declaredEnd)) return declaredEnd
+
+    val nextWordStart = words.getOrNull(wordIndex + 1)?.absoluteStartTimeMs
+    if (nextWordStart != null && isUsableEnd(start, nextWordStart)) return nextWordStart
+    if (nextLineStartMs != null && isUsableEnd(start, nextLineStartMs)) return nextLineStartMs
+    if (lineStartMs + 800L > start) return maxOf(start + 400L, lineStartMs + 800L)
+    return start + 800L
+}
+
+/**
+ * A duration is usable only when it is finite and short enough to be a real
+ * word/line span. `Long.MAX_VALUE` is the parser's open-ended marker and must
+ * never become a huge sweep duration.
+ */
+private fun isUsableEnd(startMs: Long, endMs: Long): Boolean {
+    if (endMs <= startMs || endMs == Long.MAX_VALUE) return false
+    val delta = endMs - startMs
+    return delta in 1L..60_000L
+}
+
+private data class StaticLyricRow(
+    val original: String,
+    val translation: String?
+)
+
+@Composable
+internal fun StaticLyricsCompose(
+    lines: List<String>,
+    contentColor: Color,
+    contentSecondary: Color,
+    translations: List<String>? = null,
+    reducedMotion: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val visibleRows = remember(lines, translations) {
+        val alignedTranslations = translations?.takeIf { it.size == lines.size }
+        lines.mapIndexedNotNull { index, line ->
+            if (line.isBlank()) {
+                null
+            } else {
+                StaticLyricRow(
+                    original = line,
+                    translation = alignedTranslations
+                        ?.getOrNull(index)
+                        ?.takeIf { it.isNotBlank() }
+                )
+            }
+        }
+    }
+    Column(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(visibleRows) { row ->
+                if (row.translation == null) {
+                    Text(
+                        text = row.original,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = GoogleSansFlexNonRounded,
+                            fontSize = 20.sp,
+                            lineHeight = 28.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Start
+                        ),
+                        color = contentColor,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.Start,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = row.original,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = GoogleSansFlexNonRounded,
+                                fontSize = 21.sp,
+                                lineHeight = 29.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Start
+                            ),
+                            color = contentColor,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = fadeIn(tween(if (reducedMotion) 0 else 220))
+                        ) {
+                            Text(
+                                text = row.translation,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = GoogleSansFlexNonRounded,
+                                    fontSize = 15.sp,
+                                    lineHeight = 22.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    textAlign = TextAlign.Start
+                                ),
+                                color = contentSecondary.copy(alpha = 0.85f),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun LyricsErrorState(
     message: String,
     onRetry: () -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
-    val textColor = if (isDark) {
-        Color.White.copy(alpha = 0.85f)
-    } else {
-        Color(0xFF1C1B1F).copy(alpha = 0.85f)
-    }
-
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -700,54 +546,35 @@ internal fun LyricsErrorState(
         Text(
             text = message,
             style = MaterialTheme.typography.titleMedium,
-            color = textColor,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
         )
         Button(onClick = onRetry) {
-            Text("Retry")
+            Text(stringResource(R.string.lyrics_retry), color = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }
 
-// ════════════════════════════════════════════════════════════════════════════════
-// ─ Helper Functions
-// ════════════════════════════════════════════════════════════════════════════════
-
-/**
- * Interpolate between two colors smoothly
- * Used for Apple Music-style word highlighting
- */
-private fun interpolateColor(
-    startColor: Color,
-    endColor: Color,
-    progress: Float
-): Color {
-    val clampedProgress = progress.coerceIn(0f, 1f)
-
-    return Color(
-        red = startColor.red + (endColor.red - startColor.red) * clampedProgress,
-        green = startColor.green + (endColor.green - startColor.green) * clampedProgress,
-        blue = startColor.blue + (endColor.blue - startColor.blue) * clampedProgress,
-        alpha = startColor.alpha + (endColor.alpha - startColor.alpha) * clampedProgress
-    )
+@Composable
+internal fun LyricsLoadingState(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+    }
 }
 
-/**
- * Binary search to find the index of the active lyric line
- */
 private fun binarySearchActiveIndex(
-    displayItems: List<LyricDisplayItem>,
+    lines: List<LyricLine>,
     currentPosition: Int
 ): Int {
-    if (displayItems.isEmpty()) return -1
+    if (lines.isEmpty()) return -1
 
     var lo = 0
-    var hi = displayItems.size - 1
+    var hi = lines.lastIndex
     var result = -1
 
     while (lo <= hi) {
         val mid = (lo + hi) / 2
-        val itemStartTime = displayItems[mid].line.startTimeMs
+        val itemStartTime = lines[mid].startTimeMs
 
         when {
             itemStartTime <= currentPosition -> {
@@ -759,57 +586,4 @@ private fun binarySearchActiveIndex(
     }
 
     return result
-}
-
-/**
- * Performs smoothed scroll animation with spring physics
- */
-private suspend fun performSmoothedScroll(
-    listState: androidx.compose.foundation.lazy.LazyListState,
-    activeIndex: Int,
-    displayItems: List<LyricDisplayItem>
-) {
-    val visibleItem = listState.layoutInfo.visibleItemsInfo
-        .firstOrNull { it.index == activeIndex }
-
-    val viewportHeight = listState.layoutInfo.viewportEndOffset -
-            listState.layoutInfo.viewportStartOffset
-
-    if (visibleItem != null && viewportHeight > 0) {
-        val targetCenterOffset = visibleItem.offset -
-                (viewportHeight / 2 - visibleItem.size / 2)
-
-        if (targetCenterOffset != 0) {
-            var previousValue = 0f
-            val animState = AnimationState(initialValue = 0f)
-
-            listState.scroll {
-                animState.animateTo(
-                    targetValue = targetCenterOffset.toFloat(),
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = 85f
-                    )
-                ) {
-                    val delta = this.value - previousValue
-                    scrollBy(delta)
-                    previousValue = this.value
-                }
-            }
-        }
-    } else {
-        listState.animateScrollToItem(
-            index = activeIndex,
-            scrollOffset = -350
-        )
-    }
-}
-
-/**
- * Cubic easing out curve for smooth animations
- */
-private fun easeOutCubic(t: Float): Float {
-    val clampedT = t.coerceIn(0f, 1f)
-    val f = clampedT - 1f
-    return f * f * f + 1f
 }

@@ -75,11 +75,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -296,7 +299,11 @@ fun BoxScope.UnifiedPlayerMiniAndFullLayers(
     containerHeight: Dp,
     onCollapse: () -> Unit,
     onExpand: () -> Unit,
-    dragModifier: Modifier
+    dragModifier: Modifier,
+    onOpenEffects: () -> Unit = {},
+    onEditCurrentSong: (SongItem) -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+    onArtworkSlotChanged: (Rect?) -> Unit = {}
 ) {
     val currentSong = uiState.currentSong ?: return
     val isPlaying = uiState.isPlaying
@@ -360,8 +367,12 @@ fun BoxScope.UnifiedPlayerMiniAndFullLayers(
             accentColor = baseAccentColor,
             context = context,
             onCollapse = onCollapse,
+            onOpenEffects = onOpenEffects,
+            onEditCurrentSong = onEditCurrentSong,
+            onOpenAbout = onOpenAbout,
             dragModifier = dragModifier,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            onArtworkSlotChanged = onArtworkSlotChanged
         )
     }
 }
@@ -694,6 +705,9 @@ fun Modifier.miniPlayerDismissHorizontalGesture(
 @Composable
 fun PlayerBottomSheetCompose(
     viewModel: PlayerSharedViewModel,
+    onOpenEffects: () -> Unit = {},
+    onEditCurrentSong: (SongItem) -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -733,6 +747,8 @@ fun PlayerBottomSheetCompose(
             }
         }
         val isLyricsModeEnabled by viewModel.isLyricsModeEnabled.collectAsStateWithLifecycle()
+        var artworkSlotInRoot by remember { mutableStateOf<Rect?>(null) }
+        var sheetContentOrigin by remember { mutableStateOf(Offset.Zero) }
         val lyricsArtworkProgress by animateFloatAsState(
             targetValue = if (isLyricsModeEnabled) 1f else 0f,
             animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f),
@@ -832,7 +848,7 @@ fun PlayerBottomSheetCompose(
 
         val sheetBackProgress = 0f
 
-        androidx.activity.compose.BackHandler(enabled = currentSheetContentState == PlayerSheetState.EXPANDED && !isLyricsModeEnabled) {
+        androidx.activity.compose.BackHandler(enabled = currentSheetContentState == PlayerSheetState.EXPANDED && !isQueueExpanded) {
             currentSheetContentState = PlayerSheetState.COLLAPSED
         }
 
@@ -860,6 +876,13 @@ fun PlayerBottomSheetCompose(
             } else {
                 rawAccent
             }
+        }
+
+        // S19: only the crossing of the 95 % threshold matters, so the pager
+        // (and this whole sheet scope) is not recomposed on every frame of the
+        // expansion animation.
+        val pagerUserScrollEnabled by remember {
+            derivedStateOf { playerContentExpansionFraction.value > 0.95f }
         }
 
         // Resolves sheet animations
@@ -976,7 +999,12 @@ fun PlayerBottomSheetCompose(
                     .height(containerHeight),
                 color = Color.Transparent
             ) {
-                Box(modifier = Modifier.fillMaxSize().padding(bottom = sheetVisualState.currentBottomPadding)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = sheetVisualState.currentBottomPadding)
+                        .onGloballyPositioned { sheetContentOrigin = it.positionInRoot() }
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1048,23 +1076,44 @@ fun PlayerBottomSheetCompose(
                                 containerHeight = containerHeight,
                                 onCollapse = { currentSheetContentState = PlayerSheetState.COLLAPSED },
                                 onExpand = { currentSheetContentState = PlayerSheetState.EXPANDED },
-                                dragModifier = verticalDragModifier
+                                // The expanded sheet paints above the NavHost, so drop
+                                // it first and let its collapse animation reveal the route.
+                                onOpenEffects = {
+                                    currentSheetContentState = PlayerSheetState.COLLAPSED
+                                    onOpenEffects()
+                                },
+                                onEditCurrentSong = { song ->
+                                    currentSheetContentState = PlayerSheetState.COLLAPSED
+                                    onEditCurrentSong(song)
+                                },
+                                onOpenAbout = {
+                                    currentSheetContentState = PlayerSheetState.COLLAPSED
+                                    onOpenAbout()
+                                },
+                                dragModifier = verticalDragModifier,
+                                onArtworkSlotChanged = { artworkSlotInRoot = it }
                             )
                         }
                     }
 
-                    // Integrated shared artwork layer. In lyrics mode the same ArtworkPager
-                    // moves into the app bar as a compact thumbnail instead of being hidden.
+                    // Integrated shared artwork layer. In cover-only mode it sits in the
+                    // player's square slot; in lyrics mode the same ArtworkPager becomes the
+                    // full-bleed dimmed backdrop behind the lyrics stage (direction A).
                     val screenWidth = LocalConfiguration.current.screenWidthDp
                     val albumArtSizeDp = (screenWidth * 0.9f).dp
                     val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
+                    val artworkBehindLyrics by remember(isLyricsModeEnabled, playerContentExpansionFraction) {
+                        derivedStateOf {
+                            isLyricsModeEnabled && playerContentExpansionFraction.value > 0.5f
+                        }
+                    }
 
                     Box(
                         modifier = Modifier
                             .size(albumArtSizeDp)
                             .graphicsLayer {
                                 val t = playerContentExpansionFraction.value
-                                val lyricsT = lyricsArtworkProgress
+                                val lyricsT = lyricsArtworkProgress.coerceIn(0f, 1f)
 
                                 val miniSizePx = 48.dp.toPx()
                                 val fullSizePx = albumArtSizeDp.toPx()
@@ -1078,35 +1127,53 @@ fun PlayerBottomSheetCompose(
                                 val xEndPx = (with(density) { screenWidth.dp.toPx() } - fullSizePx) / 2f
 
                                 val yStartPx = 16.dp.toPx()
-                                val minTopOffsetDp = with(density) { statusBarTopPx.toDp() } + 68.dp // Removed 16.dp extra gap
+                                val minTopOffsetDp = with(density) { statusBarTopPx.toDp() } + 68.dp
                                 val topOffsetDp = ((containerHeight - albumArtSizeDp) / 2f - 220.dp).coerceAtLeast(minTopOffsetDp)
                                 val yEndPx = with(density) { topOffsetDp.toPx() }
 
-                                val normalX = androidx.compose.ui.util.lerp(xStartPx, xEndPx, t)
-                                val normalY = androidx.compose.ui.util.lerp(yStartPx, yEndPx, t)
-                                val normalCornerRadius = androidx.compose.ui.util.lerp(fullSizePx / 2f, 16.dp.toPx(), t)
-                                val normalShadow = androidx.compose.ui.util.lerp(0f, 16.dp.toPx(), t)
+                                // Target square slot reported by the adaptive FullPlayer layout.
+                                val localSlot = artworkSlotInRoot?.let { rect ->
+                                    Rect(
+                                        left = rect.left - sheetContentOrigin.x,
+                                        top = rect.top - sheetContentOrigin.y,
+                                        right = rect.right - sheetContentOrigin.x,
+                                        bottom = rect.bottom - sheetContentOrigin.y
+                                    )
+                                }
+                                val slotScale = localSlot?.width?.takeIf { it > 1f }?.div(fullSizePx) ?: 1f
+                                val slotX = localSlot?.left ?: xEndPx
+                                val slotY = localSlot?.top ?: yEndPx
 
-                                val appBarThumbSizePx = 44.dp.toPx()
-                                val appBarScale = appBarThumbSizePx / fullSizePx
-                                val appBarX = 22.dp.toPx()
-                                val appBarY = statusBarTopPx + 18.dp.toPx()
+                                val coverX = androidx.compose.ui.util.lerp(xStartPx, slotX, t)
+                                val coverY = androidx.compose.ui.util.lerp(yStartPx, slotY, t)
+                                val coverScale = androidx.compose.ui.util.lerp(normalScale, slotScale, t)
+                                val coverCornerRadius = androidx.compose.ui.util.lerp(fullSizePx / 2f, 16.dp.toPx(), t)
+                                val coverShadow = androidx.compose.ui.util.lerp(0f, 16.dp.toPx(), t)
+
+                                // Full-bleed dimmed backdrop target for lyrics mode.
+                                val directionABackdropScale =
+                                    maxOf(screenWidthPx / fullSizePx, screenHeightPx / fullSizePx) * 1.06f
+                                val backdropX = (screenWidthPx - fullSizePx * directionABackdropScale) / 2f
+                                val backdropY = (screenHeightPx - fullSizePx * directionABackdropScale) / 2f
+                                val lyricsExpansion = (((t - 0.5f) / 0.5f).coerceIn(0f, 1f) * lyricsT).coerceIn(0f, 1f)
 
                                 val dismissOffsetPx = offsetAnimatable.value * (1f - t)
 
-                                scaleX = androidx.compose.ui.util.lerp(normalScale, appBarScale, lyricsT)
-                                scaleY = androidx.compose.ui.util.lerp(normalScale, appBarScale, lyricsT)
-                                translationX = androidx.compose.ui.util.lerp(normalX, appBarX, lyricsT) + dismissOffsetPx
-                                translationY = androidx.compose.ui.util.lerp(normalY, appBarY, lyricsT)
+                                scaleX = androidx.compose.ui.util.lerp(coverScale, directionABackdropScale, lyricsExpansion)
+                                scaleY = androidx.compose.ui.util.lerp(coverScale, directionABackdropScale, lyricsExpansion)
+                                translationX = androidx.compose.ui.util.lerp(coverX, backdropX, lyricsExpansion) +
+                                    dismissOffsetPx * (1f - lyricsExpansion)
+                                translationY = androidx.compose.ui.util.lerp(coverY, backdropY, lyricsExpansion)
                                 transformOrigin = TransformOrigin(0f, 0f)
 
-                                val cornerRadius = androidx.compose.ui.util.lerp(normalCornerRadius, 10.dp.toPx(), lyricsT)
+                                val cornerRadius = androidx.compose.ui.util.lerp(coverCornerRadius, 0f, lyricsExpansion)
+                                    .coerceAtLeast(0f)
                                 shape = RoundedCornerShape(cornerRadius)
                                 clip = true
-                                shadowElevation = androidx.compose.ui.util.lerp(normalShadow, 6.dp.toPx(), lyricsT)
-                                alpha = artworkAlpha
+                                shadowElevation = androidx.compose.ui.util.lerp(coverShadow, 0f, lyricsExpansion)
+                                alpha = androidx.compose.ui.util.lerp(1f, 0.70f, lyricsExpansion) * artworkAlpha
                             }
-                            .zIndex(if (isQueueExpanded) 1f else if (isLyricsModeEnabled || lyricsArtworkProgress > 0f) 6f else 3f)
+                            .zIndex(if (isQueueExpanded) 1f else if (artworkBehindLyrics) 0.5f else 3f)
                     ) {
                         ArtworkPager(
                             viewModel = viewModel,
@@ -1114,7 +1181,7 @@ fun PlayerBottomSheetCompose(
                             songList = songList,
                             currentSongIndex = uiState.currentSongIndex,
                             context = context,
-                            userScrollEnabled = playerContentExpansionFraction.value > 0.95f && !isLyricsModeEnabled && !isQueueExpanded,
+                            userScrollEnabled = pagerUserScrollEnabled && !isLyricsModeEnabled && !isQueueExpanded,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -1245,16 +1312,28 @@ private fun MiniPlayerContentInternal(
             modifier = Modifier.size(60.dp),
             contentAlignment = Alignment.Center
         ) {
-            val currentPosition by viewModel.currentPosition.collectAsStateWithLifecycle()
-            val duration by viewModel.duration.collectAsStateWithLifecycle()
+            // S19: the playback position is read inside the draw lambdas of the
+            // wavy indicator and by the progress animation, never during
+            // composition, so a position tick redraws the ring without
+            // recomposing this row.
+            val positionState = viewModel.currentPosition.collectAsStateWithLifecycle()
+            val durationState = viewModel.duration.collectAsStateWithLifecycle()
 
             val progressAnimatable = remember { Animatable(0f) }
-            LaunchedEffect(currentPosition, duration) {
-                val target = if (duration > 0) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
-                progressAnimatable.animateTo(
-                    targetValue = target,
-                    animationSpec = tween(durationMillis = 350, easing = LinearEasing)
-                )
+            LaunchedEffect(Unit) {
+                snapshotFlow {
+                    val duration = durationState.value
+                    if (duration > 0) {
+                        (positionState.value.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                }.collect { target ->
+                    progressAnimatable.animateTo(
+                        targetValue = target,
+                        animationSpec = tween(durationMillis = 350, easing = LinearEasing)
+                    )
+                }
             }
 
             val amplitudeAnimatable = remember { Animatable(if (isPlaying) 1f else 0f) }
@@ -1336,7 +1415,7 @@ private fun MiniPlayerContentInternal(
             IconButton(onClick = { viewModel.playPreviousSong() }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_skip_previous),
-                    contentDescription = "Previous",
+                    contentDescription = stringResource(R.string.player_previous),
                     tint = contentColor,
                     modifier = Modifier.size(24.dp)
                 )
@@ -1352,7 +1431,7 @@ private fun MiniPlayerContentInternal(
             ) {
                 Icon(
                     painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                    contentDescription = "Play/Pause",
+                    contentDescription = stringResource(R.string.player_play_pause),
                     tint = contentColor,
                     modifier = Modifier.size(20.dp)
                 )
@@ -1361,7 +1440,7 @@ private fun MiniPlayerContentInternal(
             IconButton(onClick = { viewModel.playNextSong() }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_skip_next),
-                    contentDescription = "Next",
+                    contentDescription = stringResource(R.string.player_next),
                     tint = contentColor,
                     modifier = Modifier.size(24.dp)
                 )

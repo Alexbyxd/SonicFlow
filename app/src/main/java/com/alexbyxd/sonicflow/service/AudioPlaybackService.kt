@@ -49,6 +49,9 @@ import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.ReturnCode
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.ui.color.ArtworkPaletteStore
+import com.alexbyxd.sonicflow.ui.color.CoverPaletteExtractor
+import com.alexbyxd.sonicflow.ui.widget.AccentColors
 import com.alexbyxd.sonicflow.ui.widget.SonicFlowWidgetProvider
 import com.alexbyxd.sonicflow.util.AudioFileManager
 import com.alexbyxd.sonicflow.util.FFmpegCommandBuilder
@@ -122,6 +125,10 @@ class AudioPlaybackService : MediaSessionService() {
     private var isProcessing = false
     private var currentSongName = "SonicFlow"
     private var currentAlbumArt: Bitmap? = null
+
+    /** Accent-painted fallback large icon, memoised per accent so refreshes reuse it. */
+    private var fallbackLargeIcon: Bitmap? = null
+    private var fallbackLargeIconArgb: Int? = null
     private var is8DEnabled = false
     private var hasProcessed8D = false
     private var currentlyLoadedPath: String? = null
@@ -658,6 +665,12 @@ class AudioPlaybackService : MediaSessionService() {
      * Publishes the cover for [song] to the media session (notification, lock
      * screen and widgets) with the same priority the UI uses: embedded picture,
      * then MediaStore album art, then the resolved online artwork.
+     *
+     * The cover is also decoded into the app-wide
+     * [com.alexbyxd.sonicflow.ui.color.ArtworkPaletteStore] here, before anything
+     * is painted: the store lives in memory and is empty after process death, so
+     * the media notification and the widgets would otherwise have no accent until
+     * the interface happened to read a cover (S4).
      */
     fun setSongMetadataForSong(song: SongItem) {
         val title = song.title
@@ -665,23 +678,27 @@ class AudioPlaybackService : MediaSessionService() {
         val onlineUrl = song.getOnlineArtworkUri()?.toString()
         val albumId = song.albumId
         serviceScope.launch(Dispatchers.IO) {
+            // One cover read feeds the shared palette before anything paints.
+            CoverPaletteExtractor.extractAndPublish(applicationContext, song)
+
             val embedded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 song.getEmbeddedPicture(applicationContext)
             } else {
                 null
             }
             val embeddedBitmap = embedded?.let { bytes -> decodeDownsampledBitmap(bytes) }
-            if (embeddedBitmap != null) {
-                withContext(Dispatchers.Main) { setSongMetadata(title, embeddedBitmap) }
-                return@launch
-            }
-            val albumArt = loadAlbumArtBitmap(albumId)
-            if (albumArt != null) {
-                withContext(Dispatchers.Main) { setSongMetadata(title, albumArt) }
-                return@launch
-            }
+            val albumArt = if (embeddedBitmap != null) null else loadAlbumArtBitmap(albumId)
+
             withContext(Dispatchers.Main) {
-                setSongMetadataByUrl(title, thumbnail ?: onlineUrl)
+                when {
+                    embeddedBitmap != null -> setSongMetadata(title, embeddedBitmap)
+                    albumArt != null -> setSongMetadata(title, albumArt)
+                    else -> setSongMetadataByUrl(title, thumbnail ?: onlineUrl)
+                }
+                // The notification repaints itself from the same store on the
+                // metadata change published above; the widgets are plain
+                // RemoteViews and need to be told (S4).
+                updateWidgetState(player.isPlaying)
             }
         }
     }
@@ -1678,6 +1695,37 @@ class AudioPlaybackService : MediaSessionService() {
 
     }
 
+    /**
+     * Large icon the notification paints when the cover itself could not be
+     * decoded: a solid plate in the cover accent with the app glyph on top, so
+     * the notification still shows the colour of the artwork (S4). Memoised per
+     * accent, so a metadata refresh never re-allocates it.
+     */
+    private fun accentLargeIcon(accent: Int): Bitmap {
+        fallbackLargeIcon?.let { cached -> if (fallbackLargeIconArgb == accent) return cached }
+
+        val size = 192
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.color = accent
+        val radius = size / 6f
+        canvas.drawRoundRect(0f, 0f, size.toFloat(), size.toFloat(), radius, radius, paint)
+
+        androidx.core.content.res.ResourcesCompat.getDrawable(resources, R.drawable.ic_music_note, theme)
+            ?.mutate()
+            ?.apply {
+                val inset = size / 4
+                setBounds(inset, inset, size - inset, size - inset)
+                setTint(android.graphics.Color.WHITE)
+                draw(canvas)
+            }
+
+        fallbackLargeIcon = bitmap
+        fallbackLargeIconArgb = accent
+        return bitmap
+    }
+
     @OptIn(UnstableApi::class)
     private inner class CustomMediaNotificationProvider(context: Context) : 
         DefaultMediaNotificationProvider(context) {
@@ -1694,7 +1742,10 @@ class AudioPlaybackService : MediaSessionService() {
             // Explicitly set channel and properties to match Java example exactly
             notificationBuilder.setSmallIcon(R.drawable.ic_music_note)
             notificationBuilder.setContentTitle(currentSongName)
-            notificationBuilder.setContentText(if (is8DEnabled) "🎧 8D Audio" else "Normal Playback")
+            notificationBuilder.setContentText(
+                if (is8DEnabled) getString(R.string.notification_8d_audio)
+                else getString(R.string.notification_normal_playback)
+            )
             notificationBuilder.setSubText("SonicFlow")
             notificationBuilder.setChannelId("audio_playback_channel")
             notificationBuilder.setOngoing(isPlaying)
@@ -1703,9 +1754,21 @@ class AudioPlaybackService : MediaSessionService() {
             notificationBuilder.setOnlyAlertOnce(true)
             notificationBuilder.setShowWhen(false)
             notificationBuilder.setCategory(androidx.core.app.NotificationCompat.CATEGORY_TRANSPORT)
-            
-            currentAlbumArt?.let {
-                notificationBuilder.setLargeIcon(it)
+
+            // The accent is the cover's (S4). It is read from the store the service
+            // feeds before publishing the metadata, so the colour of one song never
+            // lands on the next one, and re-reading the same accent on a refresh
+            // repaints the same colour instead of flickering.
+            val accent = AccentColors.notificationColor(ArtworkPaletteStore.accentArgb())
+            if (accent != null) {
+                notificationBuilder.setColor(accent)
+            }
+
+            val albumArt = currentAlbumArt
+            when {
+                albumArt != null -> notificationBuilder.setLargeIcon(albumArt)
+                // Without a decoded cover the large icon still carries the accent.
+                accent != null -> notificationBuilder.setLargeIcon(accentLargeIcon(accent))
             }
 
             // Order: Mode | Prev | Play | Next | Fav

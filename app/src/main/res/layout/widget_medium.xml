@@ -51,7 +51,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Song Title"
+                android:text="@string/widget_placeholder_title"
                 android:textColor="@color/white"
                 android:textSize="19sp"
                 android:textStyle="bold"
@@ -64,7 +64,7 @@
                 android:alpha="0.8"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Artist Name"
+                android:text="@string/widget_placeholder_artist"
                 android:textColor="@color/white"
                 android:textSize="15sp"
                 android:gravity="center" />
@@ -84,14 +84,28 @@
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_skip_previous" />
 
-                <ImageButton
-                    android:id="@+id/widget_play_pause"
+                <FrameLayout
                     android:layout_width="60dp"
                     android:layout_height="60dp"
-                    android:layout_marginHorizontal="12dp"
-                    android:background="@android:color/transparent"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_play" />
+                    android:layout_marginHorizontal="12dp">
+
+                    <ImageView
+                        android:id="@+id/widget_accent_highlight"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:visibility="gone"
+                        android:contentDescription="@null"
+                        android:src="@drawable/widget_accent_highlight" />
+
+                    <ImageButton
+                        android:id="@+id/widget_play_pause"
+                        android:layout_width="60dp"
+                        android:layout_height="60dp"
+                        android:layout_gravity="center"
+                        android:background="@android:color/transparent"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_play" />
+                </FrameLayout>
 
                 <ImageButton
                     android:id="@+id/widget_next"
@@ -126,17 +140,28 @@
 
     </ViewFlipper>
 
-    <!-- Waveform Progress -->
-    <ProgressBar
+    <!-- Waveform Progress: white_20 track with the cover accent painted on top -->
+    <FrameLayout
         android:id="@+id/widget_progress"
-        style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
         android:layout_height="4dp"
         android:layout_alignParentBottom="true"
         android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="8dp"
-        android:progress="30"
-        android:progressDrawable="@drawable/widget_progress_bar" />
+        android:layout_marginBottom="8dp">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/widget_progress_bar" />
+
+        <ImageView
+            android:id="@+id/widget_progress_fill"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_progress_fill" />
+    </FrameLayout>
 
     <!-- OVERLAYS (Logo and Toggle) - Placed at the end to be on TOP of the Z-order -->
     
@@ -150,7 +175,7 @@
         android:layout_marginStart="12dp"
         android:src="@drawable/ic_launcher_foreground"
         android:alpha="0.9"
-        android:contentDescription="SonicFlow Logo" />
+        android:contentDescription="@string/widget_logo_cd" />
 
     <!-- Lyrics Toggle Top Right - Moved to TOP Z-order to prevent clicks being intercepted -->
     <ImageButton

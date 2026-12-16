@@ -3,29 +3,26 @@ package com.alexbyxd.sonicflow.viewmodel
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
-import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.AndroidViewModel
-import androidx.palette.graphics.Palette
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.artwork.ArtworkLookup
 import com.alexbyxd.sonicflow.data.artwork.ArtworkProvider
 import com.alexbyxd.sonicflow.data.db.HistoryEventEntity
 import com.alexbyxd.sonicflow.data.db.PlaylistDao
 import com.alexbyxd.sonicflow.data.db.PlaylistEntity
+import com.alexbyxd.sonicflow.data.lyrics.translate.LyricsTranslationProvider
+import com.alexbyxd.sonicflow.data.lyrics.translate.TranslationLanguages
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.model.toPlaylistSongEntity
 import com.alexbyxd.sonicflow.service.AudioPlaybackService
+import com.alexbyxd.sonicflow.ui.LanguageSettings
+import com.alexbyxd.sonicflow.ui.color.CoverExtraction
+import com.alexbyxd.sonicflow.ui.color.CoverPaletteExtractor
 import com.alexbyxd.sonicflow.util.FavoritesManager
 import com.alexbyxd.sonicflow.util.PlaybackStateManager
 import com.alexbyxd.sonicflow.util.PlayerHapticManager
@@ -34,10 +31,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -45,7 +44,6 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Random
 import javax.inject.Inject
-import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -58,7 +56,8 @@ import kotlin.time.Duration.Companion.milliseconds
 class PlayerSharedViewModel @Inject constructor(
     private val application: Application,
     private val playlistDao: PlaylistDao,
-    private val artworkProvider: ArtworkProvider
+    private val artworkProvider: ArtworkProvider,
+    private val translationProvider: LyricsTranslationProvider
 ) : AndroidViewModel(application) {
     
     val bgScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
@@ -67,12 +66,25 @@ class PlayerSharedViewModel @Inject constructor(
         bgScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }
 
-    // Local custom playlists backing flow (OuterTune style)
-    val localPlaylistsFlow = playlistDao.getAllPlaylists().stateIn(
-        bgScope,
-        SharingStarted.WhileSubscribed(5000),
-        emptyList()
-    )
+    // Local custom playlists backing flow (OuterTune style). Deliberately not a StateFlow:
+    // a synthetic initial empty list would be indistinguishable from a genuinely empty
+    // database, so collectors start from their own initial value instead.
+    val localPlaylistsFlow: Flow<List<PlaylistEntity>> = playlistDao.getAllPlaylists()
+
+    // Song library state. Declared before the recap flow because the recap
+    // combines history events with the local song album ids.
+    private val _localSongs = MutableStateFlow<List<SongItem>>(emptyList())
+    val localSongs: StateFlow<List<SongItem>> = _localSongs.asStateFlow()
+
+    // Album names for the Biblioteca Álbumes tab. localSongs only carries the
+    // albumId, so names are resolved once from MediaStore.Audio.Albums through
+    // the same helper the recap uses.
+    val libraryAlbumNames: StateFlow<Map<Long, String>> = localSongs
+        .map { songs ->
+            val ids = songs.map { it.albumId }.filter { it > 0L }.distinct()
+            if (ids.isEmpty()) emptyMap() else withContext(Dispatchers.IO) { queryAlbumNames(ids) }
+        }
+        .stateIn(bgScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     // ========== PERSONAL LISTENING ANALYTICS & RECAP MODELS ==========
 
@@ -96,65 +108,168 @@ class PlayerSharedViewModel @Inject constructor(
         val topSongs: List<TopSongStat>,
         val topArtists: List<TopArtistStat>,
         val peakMood: String,
-        val peakMoodDescription: String
+        val peakMoodDescription: String,
+        val period: RecapPeriod,
+        val minutesToday: Long,
+        val minutesWeek: Long,
+        val minutesMonth: Long,
+        val weekDays: List<RecapDay>,
+        val streakDays: Int,
+        val topArtist: RecapArtistStat?,
+        val hourHistogram: RecapHourHistogram,
+        val topAlbums: List<RecapAlbumStat>,
+        val loopSongs: List<RecapTrackStat>,
+        val onceSongs: List<RecapTrackStat>,
+        val newArtists: List<RecapNewArtist>,
+        val recentSongs: List<RecapRecentSong>
     )
 
-    // Reactive flow that live-aggregates history records
-    val listeningRecapFlow = playlistDao.getAllHistoryEventsFlow().map { events ->
-        if (events.isEmpty()) return@map null
-        
-        val totalPlayCount = events.size
-        val totalMs = events.sumOf { it.duration }
-        val totalMinutes = totalMs / 1000 / 60
-        
-        val topSongs = events.groupBy { it.songId }
-            .map { (songId, list) ->
-                val first = list.first()
-                TopSongStat(
-                    songId = songId,
-                    title = first.title,
-                    artist = first.artist,
-                    thumbnailUrl = first.thumbnailUrl,
-                    count = list.size
+    private val _recapPeriod = MutableStateFlow(RecapPeriod.MONTH)
+    val selectedRecapPeriod: StateFlow<RecapPeriod> = _recapPeriod.asStateFlow()
+
+    fun setRecapPeriod(period: RecapPeriod) {
+        _recapPeriod.value = period
+    }
+
+    // Reactive flow that live-aggregates history records off the main thread.
+    // Album names are not stored in the database, so the top albums are looked
+    // up in MediaStore.Audio.Albums on an IO thread and unresolved ones dropped.
+    // Cold on purpose: a `stateIn` needs an initial value, and that synthetic
+    // null would reach HomeRecapContent as the genuinely-empty state and flash
+    // the empty CTA while history is still loading. Without it, a collected
+    // null means the history flow really emitted no rows.
+    val listeningRecapFlow: Flow<ListeningRecap?> = combine(
+        playlistDao.getAllHistoryEventsFlow(),
+        localSongs,
+        _recapPeriod
+    ) { events, songs, period -> Triple(events, songs, period) }
+        .map { (events, songs, period) ->
+            if (events.isEmpty()) return@map null
+
+            val albumIdsBySong = songs.associate { it.id.toString() to it.albumId }
+            val recapEvents = events.map { event ->
+                RecapEvent(
+                    songId = event.songId,
+                    title = event.title,
+                    artist = event.artist,
+                    durationMs = event.duration,
+                    timestamp = event.timestamp,
+                    thumbnailUrl = event.thumbnailUrl,
+                    albumId = albumIdsBySong[event.songId]?.takeIf { it > 0L }
                 )
             }
-            .sortedByDescending { it.count }
-            .take(10)
-            
-        val topArtists = events.groupBy { it.artist }
-            .map { (artist, list) ->
-                TopArtistStat(
-                    artist = artist,
-                    count = list.size,
-                    thumbnailUrl = list.firstOrNull { !it.thumbnailUrl.isNullOrEmpty() }?.thumbnailUrl
+
+            withContext(Dispatchers.Default) {
+                val aggregation = ListeningRecapAggregator.aggregate(recapEvents, period)
+                val resolvedAlbums = withContext(Dispatchers.IO) {
+                    resolveAlbumNames(aggregation.topAlbums)
+                }
+
+                val topSongs = (aggregation.loopSongs + aggregation.onceSongs)
+                    .sortedWith(
+                        compareByDescending<RecapTrackStat> { it.playCount }
+                            .thenByDescending { it.lastPlayedAt }
+                    )
+                    .map {
+                        TopSongStat(
+                            songId = it.songId,
+                            title = it.title,
+                            artist = it.artist,
+                            thumbnailUrl = it.thumbnailUrl,
+                            count = it.playCount
+                        )
+                    }
+
+                // R3-001: keep the top-5 artist shelf by grouping the history
+                val topArtists = recapEvents
+                    .groupBy { it.artist }
+                    .map { (artist, list) ->
+                        TopArtistStat(
+                            artist = artist,
+                            count = list.size,
+                            thumbnailUrl = list.firstOrNull { !it.thumbnailUrl.isNullOrEmpty() }?.thumbnailUrl
+                        )
+                    }
+                    .sortedByDescending { it.count }
+                    .take(5)
+
+                val peakHour = aggregation.hourHistogram.peakHour ?: 12
+                val (peakMood, peakMoodDescription) = when (peakHour) {
+                    in 5..11 -> "Morning Spark" to "You find your energy in morning melodies."
+                    in 12..16 -> "Afternoon Groove" to "Midday rhythms keep you focused and moving."
+                    in 17..21 -> "Evening Harmony" to "Winding down with perfect sunset soundtracks."
+                    else -> "Midnight Mystique" to "Late night is when your true music flow awakens."
+                }
+
+                ListeningRecap(
+                    totalPlayCount = aggregation.periodPlayCount,
+                    totalMinutes = aggregation.periodMinutes,
+                    topSongs = topSongs,
+                    topArtists = topArtists,
+                    peakMood = peakMood,
+                    peakMoodDescription = peakMoodDescription,
+                    period = aggregation.period,
+                    minutesToday = aggregation.minutesToday,
+                    minutesWeek = aggregation.minutesWeek,
+                    minutesMonth = aggregation.minutesMonth,
+                    weekDays = aggregation.weekDays,
+                    streakDays = aggregation.streakDays,
+                    topArtist = aggregation.topArtist,
+                    hourHistogram = aggregation.hourHistogram,
+                    topAlbums = resolvedAlbums,
+                    loopSongs = aggregation.loopSongs,
+                    onceSongs = aggregation.onceSongs,
+                    newArtists = aggregation.newArtists,
+                    recentSongs = aggregation.recentSongs
                 )
             }
-            .sortedByDescending { it.count }
-            .take(5)
-            
-        val hourCounts = events.groupBy { it.hourOfDay }.mapValues { it.value.size }
-        val peakHour = hourCounts.maxByOrNull { it.value }?.key ?: 12
-        
-        val (peakMood, peakMoodDescription) = when (peakHour) {
-            in 5..11 -> "Morning Spark" to "You find your energy in morning melodies."
-            in 12..16 -> "Afternoon Groove" to "Midday rhythms keep you focused and moving."
-            in 17..21 -> "Evening Harmony" to "Winding down with perfect sunset soundtracks."
-            else -> "Midnight Mystique" to "Late night is when your true music flow awakens."
         }
-        
-        ListeningRecap(
-            totalPlayCount = totalPlayCount,
-            totalMinutes = totalMinutes,
-            topSongs = topSongs,
-            topArtists = topArtists,
-            peakMood = peakMood,
-            peakMoodDescription = peakMoodDescription
-        )
-    }.stateIn(
-        bgScope,
-        SharingStarted.WhileSubscribed(5000),
-        null
-    )
+
+    /**
+     * Resolves album ids to album names using MediaStore.Audio.Albums.
+     * Runs from a Dispatchers.IO caller; albums without a readable name are
+     * omitted so the UI can skip the Top albums card entirely.
+     */
+    private fun resolveAlbumNames(albums: List<RecapAlbumStat>): List<RecapAlbumStat> {
+        if (albums.isEmpty()) return emptyList()
+        val names = queryAlbumNames(albums.map { it.albumId }.distinct())
+        return albums.mapNotNull { album ->
+            val name = names[album.albumId] ?: return@mapNotNull null
+            album.copy(name = name)
+        }
+    }
+
+    /** Queries MediaStore.Audio.Albums for the given ids, omitting unnamed entries. */
+    private fun queryAlbumNames(ids: List<Long>): Map<Long, String> {
+        if (ids.isEmpty()) return emptyMap()
+        val names = HashMap<Long, String>()
+        ids.chunked(ALBUM_QUERY_CHUNK_SIZE).forEach { chunk ->
+            val selection = "${android.provider.MediaStore.Audio.Albums._ID} IN (${chunk.joinToString(",") { "?" }})"
+            val args = chunk.map { it.toString() }.toTypedArray()
+            runCatching {
+                application.contentResolver.query(
+                    android.provider.MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
+                    arrayOf(
+                        android.provider.MediaStore.Audio.Albums._ID,
+                        android.provider.MediaStore.Audio.Albums.ALBUM
+                    ),
+                    selection,
+                    args,
+                    null
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Albums._ID)
+                    val albumCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Albums.ALBUM)
+                    while (cursor.moveToNext()) {
+                        val name = cursor.getString(albumCol)?.trim()
+                        if (!name.isNullOrEmpty()) names[cursor.getLong(idCol)] = name
+                    }
+                }
+            }.onFailure {
+                Log.w(TAG, "Could not resolve album names from MediaStore: ${it.message}")
+            }
+        }
+        return names
+    }
 
     private var trackHistoryJob: Job? = null
 
@@ -243,6 +358,7 @@ class PlayerSharedViewModel @Inject constructor(
     companion object {
         private const val TAG = "PlayerSharedViewModel"
         private const val ARTWORK_PREFETCH_LIMIT = 60
+        private const val ALBUM_QUERY_CHUNK_SIZE = 500
         
         const val REPEAT_OFF = 0
         const val REPEAT_ALL = 1
@@ -345,9 +461,6 @@ class PlayerSharedViewModel @Inject constructor(
     fun setQueueExpanded(expanded: Boolean) {
         _isQueueExpanded.value = expanded
     }
-
-    private val _localSongs = MutableStateFlow<List<SongItem>>(emptyList())
-    val localSongs: StateFlow<List<SongItem>> = _localSongs.asStateFlow()
 
     // Dynamic blend color extracted from album art — drives the activity-level mini player background
     private val _miniPlayerBlendColor = MutableStateFlow(0)
@@ -617,10 +730,25 @@ class PlayerSharedViewModel @Inject constructor(
                     // Load embedded artwork bytes for legacy notification/artwork references
                     val embedded = withContext(Dispatchers.IO) { song.getEmbeddedPicture(appContext) }
                     _currentSongArtwork.value = embedded
-                    
-                    val colors = extractColorsFromArtwork(song, embedded)
-                    _miniPlayerBlendColor.value = colors.first
-                    _playerBackgroundColor.value = colors.second
+
+                    // One decode of the cover feeds the player gradients and the
+                    // app-wide artwork palette the theme reads (S1, S2).
+                    when (val cover = CoverPaletteExtractor.extractAndPublish(appContext, song)) {
+                        is CoverExtraction.Palette -> {
+                            _miniPlayerBlendColor.value = cover.colors.accent
+                            _playerBackgroundColor.value = cover.colors.background
+                        }
+
+                        CoverExtraction.NoCover -> {
+                            val fallback = CoverPaletteExtractor.legacyFallbackColors()
+                            _miniPlayerBlendColor.value = fallback.accent
+                            _playerBackgroundColor.value = fallback.background
+                        }
+
+                        // A cover that cannot be decoded leaves the palette already
+                        // on screen in place instead of flashing to the base theme.
+                        CoverExtraction.Failed -> Unit
+                    }
 
                     // Artwork state changes re-emit the same song id; only a real
                     // song change starts a new history record.
@@ -638,147 +766,6 @@ class PlayerSharedViewModel @Inject constructor(
         }
         bgScope.launch(Dispatchers.Main) {
             currentSong.collect { song -> song?.let(::resolveCurrentSongArtwork) }
-        }
-    }
-
-    private suspend fun extractColorsFromArtwork(song: SongItem, embeddedArtwork: ByteArray?): Triple<Int, Int, Int> {
-        val artworkSource = embeddedArtwork ?: song.getOnlineArtworkUri() ?: song.getAlbumArtUri() ?: R.drawable.ic_music_note
-        
-        val request = ImageRequest.Builder(appContext)
-            .data(artworkSource)
-            .allowHardware(false) // Hardware Bitmaps are not allowed for Palette extraction!
-            .build()
-            
-        return withContext(Dispatchers.IO) {
-            var bitmap: Bitmap? = null
-            try {
-                val result = appContext.imageLoader.execute(request)
-                if (result is SuccessResult) {
-                    bitmap = (result.drawable as? BitmapDrawable)?.bitmap
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Coil failed to load album art for palette: ${e.message}")
-            }
-
-            if (bitmap != null) {
-                try {
-                    val palette = Palette.from(bitmap)
-                        .maximumColorCount(24) // More swatches for richer seed selection
-                        .generate()
-                    
-                    // 1. Extract palette swatches and pick the most chromatic + relevant accent
-                    val allSwatches = palette.swatches
-                    val totalPopulation = allSwatches.sumOf { it.population }.coerceAtLeast(1)
-                    val candidateSwatches = listOfNotNull(
-                        palette.vibrantSwatch,
-                        palette.darkVibrantSwatch,
-                        palette.lightVibrantSwatch,
-                        palette.mutedSwatch,
-                        palette.darkMutedSwatch,
-                        palette.lightMutedSwatch,
-                        palette.dominantSwatch
-                    )
-                    val bestAccentSwatch = candidateSwatches.maxByOrNull { swatch ->
-                        val sat = swatch.hsl[1]
-                        val pop = swatch.population.toFloat() / totalPopulation.toFloat()
-                        sat * (0.25f + pop)
-                    }
-                    val accentColor = bestAccentSwatch?.rgb
-                        ?: palette.getVibrantColor(palette.getDominantColor(0xFF8338EC.toInt()))
-
-                    // 2. Extract the dominant color as background seed
-                    val baseBgColor = palette.getDominantColor(0xFF0F0F0F.toInt())
-                    
-                    // 3. Pick the best seed for theme generation (prefer vibrant, fall back to accent)
-                    val themeSeed = (palette.vibrantSwatch?.rgb
-                        ?: palette.lightVibrantSwatch?.rgb
-                        ?: palette.darkVibrantSwatch?.rgb
-                        ?: bestAccentSwatch?.rgb
-                        ?: palette.dominantSwatch?.rgb
-                        ?: accentColor)
-                    
-                    // Convert both to HSL for precise visual enhancements
-                    val accentHsl = FloatArray(3)
-                    val bgHsl = FloatArray(3)
-                    ColorUtils.colorToHSL(accentColor, accentHsl)
-                    ColorUtils.colorToHSL(baseBgColor, bgHsl)
-                    
-                    // Detect monochrome only when palette is truly near-grayscale.
-                    val maxChannelDelta = maxOf(
-                        abs(Color.red(baseBgColor) - Color.green(baseBgColor)),
-                        abs(Color.green(baseBgColor) - Color.blue(baseBgColor)),
-                        abs(Color.blue(baseBgColor) - Color.red(baseBgColor))
-                    ) / 255f
-                    val colorfulPopulation = allSwatches
-                        .filter { it.hsl[1] >= 0.16f }
-                        .sumOf { it.population }
-                    val colorfulRatio = colorfulPopulation.toFloat() / totalPopulation.toFloat()
-                    val isMonochromatic = (
-                        colorfulRatio < 0.08f &&
-                            bgHsl[1] < 0.14f &&
-                            accentHsl[1] < 0.18f &&
-                            maxChannelDelta < 0.09f
-                        ) || (bgHsl[1] < 0.06f && accentHsl[1] < 0.08f)
-                    
-                    val finalAccent = if (isMonochromatic) {
-                        // For grayscale/monochromatic art, apply a matching pure white accent color (saturation = 0)
-                        accentHsl[0] = 0f
-                        accentHsl[1] = 0f
-                        accentHsl[2] = 1f
-                        ColorUtils.HSLToColor(accentHsl)
-                    } else {
-                        // For colorful art, boost the saturation and lightness of the extracted accent color so it pops
-                        if (accentHsl[2] < 0.60f) {
-                            accentHsl[2] = 0.65f // Elevate brightness for crisp contrast
-                        }
-                        if (accentHsl[1] < 0.30f) {
-                            accentHsl[1] = 0.60f // Inject beautiful saturation to keep it vibrant
-                        }
-                        ColorUtils.HSLToColor(accentHsl)
-                    }
-                    
-                    val finalBg = if (isMonochromatic) {
-                        // For grayscale/monochromatic art, apply a pure neutral gray/charcoal background seed (saturation = 0)
-                        bgHsl[0] = 0f
-                        bgHsl[1] = 0f
-                        bgHsl[2] = 0.30f
-                        ColorUtils.HSLToColor(bgHsl)
-                    } else {
-                        // For colorful art, avoid muddy hue from near-gray dominant colors:
-                        // if dominant saturation is low, borrow hue from accent and keep saturation tasteful.
-                        if (bgHsl[1] < 0.16f) {
-                            bgHsl[0] = accentHsl[0]
-                            bgHsl[1] = (accentHsl[1] * 0.36f).coerceIn(0.18f, 0.40f)
-                        } else {
-                            bgHsl[1] = bgHsl[1].coerceIn(0.18f, 0.60f)
-                        }
-                        bgHsl[2] = bgHsl[2].coerceIn(0.22f, 0.48f)
-                        ColorUtils.HSLToColor(bgHsl)
-                    }
-
-                    // Boost theme seed saturation for richer M3 palette generation
-                    val seedHsl = FloatArray(3)
-                    ColorUtils.colorToHSL(themeSeed, seedHsl)
-                    if (!isMonochromatic && seedHsl[1] < 0.35f) {
-                        seedHsl[1] = 0.50f
-                    }
-                    if (!isMonochromatic && seedHsl[2] < 0.30f) {
-                        seedHsl[2] = 0.45f
-                    }
-                    val finalSeed = if (isMonochromatic) {
-                        0xFF6750A4.toInt() // Fallback to M3 purple for grayscale art
-                    } else {
-                        ColorUtils.HSLToColor(seedHsl)
-                    }
-                    
-                    return@withContext Triple(finalAccent, finalBg, finalSeed)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to generate Palette from bitmap: ${e.message}")
-                }
-            }
-
-            // Sleek fallback colors (vibrant neon violet and elegant deep charcoal)
-            Triple(0xFF8338EC.toInt(), 0xFF0A0B0E.toInt(), 0xFF6750A4.toInt())
         }
     }
 
@@ -870,12 +857,15 @@ class PlayerSharedViewModel @Inject constructor(
     
     // Lyrics delegated flows
     val syncedLyrics get() = lyricsController.syncedLyrics
+    val parsedLyrics get() = lyricsController.parsedLyrics
     val plainLyrics get() = lyricsController.plainLyrics
     val isLyricsLoading get() = lyricsController.isLoading
     val lyricsError get() = lyricsController.error
     val isLyricsModeEnabled get() = lyricsController.isLyricsModeEnabled
     val providerResults get() = lyricsController.providerResults
     val selectedProvider get() = lyricsController.selectedProvider
+    val translatedLyrics get() = lyricsController.translatedLyrics
+    val lyricsTranslationState get() = lyricsController.translationState
 
     // ========== PLAYBACK CONTROLS ==========
 
@@ -960,6 +950,40 @@ class PlayerSharedViewModel @Inject constructor(
 
     fun selectLyricsProvider(providerName: String) {
         lyricsController.selectProvider(providerName)
+    }
+
+    /**
+     * Translates the current song's lyrics into the user's app language on
+     * demand. The cache and language gate live in the translation provider;
+     * a translated lyric is line-synced only because word timings cannot
+     * survive a translation.
+     */
+    fun translateLyrics() {
+        val song = _currentSong.value ?: return
+        val source = lyricsController.startTranslation() ?: return
+        val mode = LanguageSettings.currentMode(appContext)
+        val systemTag = appContext.resources.configuration.locales[0].toLanguageTag()
+        val targetLanguage = TranslationLanguages.targetFor(mode, systemTag)
+        bgScope.launch(Dispatchers.IO) {
+            val result = translationProvider.translate(
+                songKey = song.id.toString(),
+                lyrics = source,
+                targetLanguage = targetLanguage,
+                onModelDownload = { downloading ->
+                    lyricsController.setModelDownloading(song.id, downloading)
+                }
+            )
+            if (result is com.alexbyxd.sonicflow.data.lyrics.translate.LyricsTranslationResult.Failure) {
+                Log.w(TAG, "Lyrics translation failed: ${result.reason} ${result.detail ?: ""}")
+            }
+            withContext(Dispatchers.Main) {
+                lyricsController.finishTranslation(song.id, result)
+            }
+        }
+    }
+
+    fun clearLyricsTranslationCache() {
+        translationProvider.clearCache()
     }
 
 
@@ -1098,7 +1122,9 @@ class PlayerSharedViewModel @Inject constructor(
         }
 
         _currentSongIndex.value = index
-        lyricsController.clearForSongChange(song)
+        if (_currentSong.value?.id != song.id) {
+            lyricsController.clearForSongChange(song)
+        }
         _currentSong.value = song
         _songUri.value = song.contentUri
         _isPlaybackReady.value = false
@@ -1132,8 +1158,8 @@ class PlayerSharedViewModel @Inject constructor(
         val item = service.player.currentMediaItem ?: return null
         val currentId = item.mediaId.toLongOrNull()
         if (currentId == songId) {
-            val title = item.mediaMetadata.title?.toString() ?: "Unknown"
-            val artist = item.mediaMetadata.artist?.toString() ?: "Unknown"
+            val title = item.mediaMetadata.title?.toString() ?: appContext.getString(R.string.common_unknown)
+            val artist = item.mediaMetadata.artist?.toString() ?: appContext.getString(R.string.artist_unknown)
             return SongItem(
                 currentId,
                 title,

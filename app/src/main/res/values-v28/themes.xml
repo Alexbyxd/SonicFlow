@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.SonicFlow" parent="Theme.Material3.DynamicColors.Light.NoActionBar">
+    <!-- No wallpaper dynamic colours (S2): the cover of the playing song paints
+         the interface and the app base theme is the fallback. -->
+    <style name="Theme.SonicFlow" parent="Base.Theme.SonicFlow">
         <item name="colorSurfaceContainer">@color/md_theme_light_surfaceContainer</item>
         <item name="colorSurfaceContainerHigh">@color/md_theme_light_surfaceContainerHigh</item>
         <item name="colorSurfaceContainerHighest">@color/md_theme_light_surfaceContainerHighest

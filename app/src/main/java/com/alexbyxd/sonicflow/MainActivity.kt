@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
@@ -58,9 +57,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -92,10 +93,10 @@ import com.alexbyxd.sonicflow.update.GitHubReleaseClient
 import com.alexbyxd.sonicflow.update.UpdateManager
 import com.alexbyxd.sonicflow.update.VersionUtils
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
-import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -113,11 +114,18 @@ class MainActivity : AppCompatActivity() {
     var isBottomNavVisible by mutableStateOf(true)
         private set
 
+    /**
+     * S19: the catalogue calls these from its nested-scroll callback, i.e. on
+     * every frame of a scroll. Writing the same boolean is already a snapshot
+     * no-op, and returning early keeps the scroll path free of state writes.
+     */
     fun hideBottomNavWithAnimation() {
+        if (!isBottomNavVisible) return
         isBottomNavVisible = false
     }
 
     fun showBottomNavWithAnimation() {
+        if (isBottomNavVisible) return
         isBottomNavVisible = true
     }
 
@@ -150,7 +158,9 @@ class MainActivity : AppCompatActivity() {
             System.currentTimeMillis() - splashStartTime < SPLASH_DURATION
         }
 
-        DynamicColors.applyToActivityIfAvailable(this)
+        // Wallpaper dynamic colours are no longer applied here: SonicFlowTheme is
+        // fed by the cover palette (S2), so re-applying the system palette would
+        // paint the wallpaper on top of the cover scheme.
         super.onCreate(savedInstanceState)
 
         setupSystemBars()
@@ -170,11 +180,10 @@ class MainActivity : AppCompatActivity() {
                 else -> systemDark
             }
 
-            val currentSong by playerViewModel.currentSong.collectAsStateWithLifecycle()
-            val playerBackgroundColor by playerViewModel.playerBackgroundColor.collectAsStateWithLifecycle()
-            val dynamicAlbumColor = if (currentSong != null) playerBackgroundColor else null
-
-            SonicFlowTheme(darkTheme = isDarkTheme, dynamicAlbumColor = dynamicAlbumColor) {
+            // The cover palette is a single global source of truth
+            // (ArtworkPaletteStore), so the theme follows it without this
+            // activity passing a colour screen by screen.
+            SonicFlowTheme(darkTheme = isDarkTheme) {
                 val hideNavLabels by prefs.observeKey("hide_nav_labels", false)
                 val dynamicNavStyle by prefs.observeKey("dynamic_nav_style", false)
                 val hasSeenOnboarding by prefs.observeKey("has_seen_onboarding_1_8", false)
@@ -187,6 +196,7 @@ class MainActivity : AppCompatActivity() {
                 val isPlayerExpanded by playerViewModel.isPlayerExpanded.collectAsStateWithLifecycle()
 
                 var editingSong by remember { mutableStateOf<SongItem?>(null) }
+                var openAboutInSettings by remember { mutableStateOf(false) }
 
                 Scaffold(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -222,7 +232,7 @@ class MainActivity : AppCompatActivity() {
                                 val currentBase = animatedBaseTranslationState.value
                                 val currentFraction = playerExpansionFractionState.value
                                 (currentBase + (totalSlideDistPx * currentFraction)).coerceAtMost(totalSlideDistPx)
-                            }.collect { translationY ->
+                            }.distinctUntilChanged().collect { translationY ->
                                 playerViewModel.setBottomNavTranslationY(translationY)
                             }
                         }
@@ -280,6 +290,16 @@ class MainActivity : AppCompatActivity() {
                     val currentDestination = navBackStackEntry?.destination
                     val showBottomBar = currentDestination?.route in listOf("home", "library", "settings")
 
+                    // S27: scrolling inside a route hides the bottom bar, but the
+                    // flag is process-wide and Home has no nested-scroll callback,
+                    // so landing on another route used to keep the bar translated
+                    // off-screen forever — and the mini player docked at the very
+                    // bottom with the song list flowing behind it. Changing route
+                    // always brings the bar back.
+                    LaunchedEffect(currentDestination?.route) {
+                        showBottomNavWithAnimation()
+                    }
+
                     val playerExpansionFractionState = playerViewModel.playerExpansionFraction.collectAsState()
 
                     // Base padding target not considering expansion
@@ -299,16 +319,20 @@ class MainActivity : AppCompatActivity() {
                     )
 
                     // Final padding does not scale down during expansion to prevent massive Layout invalidation
-                    // The player sheet covers the NavHost anyway, so keeping padding static is optimal
-                    val finalPadding = animatedBasePaddingState.value
-
+                    // The player sheet covers the NavHost anyway, so keeping padding static is optimal.
+                    // S19: the animated inset is read in the layout phase by
+                    // [bottomNavPadding], so the collapsing bottom bar never
+                    // recomposes the navigation graph (and the song list) while
+                    // the catalogue scrolls.
                     Box(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(bottom = finalPadding.coerceAtLeast(0.dp))
+                                .bottomNavPadding {
+                                    animatedBasePaddingState.value.coerceAtLeast(0.dp)
+                                }
                         ) {
                             val routeIndices = remember {
                                 mapOf(
@@ -441,7 +465,9 @@ class MainActivity : AppCompatActivity() {
                                                     launchSingleTop = true
                                                 }
                                             }
-                                        }
+                                        },
+                                        openAboutRequest = openAboutInSettings,
+                                        onOpenAboutHandled = { openAboutInSettings = false }
                                     )
                                 }
                                 composable("tag_editor") {
@@ -458,7 +484,30 @@ class MainActivity : AppCompatActivity() {
                         }
 
                         PlayerBottomSheetCompose(
-                            viewModel = playerViewModel
+                            viewModel = playerViewModel,
+                            onOpenEffects = {
+                                if (currentNavController.currentDestination?.route != "effects") {
+                                    currentNavController.navigate("effects") {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
+                            onEditCurrentSong = { song ->
+                                editingSong = song
+                                currentNavController.navigate("tag_editor")
+                            },
+                            onOpenAbout = {
+                                openAboutInSettings = true
+                                if (currentNavController.currentDestination?.route != "settings") {
+                                    currentNavController.navigate("settings") {
+                                        popUpTo(currentNavController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            }
                         )
                     }
                 }
@@ -497,22 +546,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showUpdateDialog(release: GitHubReleaseClient.ReleaseInfo) {
-        val message = StringBuilder("Version ${release.tagName} is now available!\n\n")
+        val message = StringBuilder(getString(R.string.update_dialog_intro, release.tagName))
         release.changelog?.takeIf { it.isNotEmpty() }?.let { changelog ->
             val displayLog = if (changelog.length > 350) "${changelog.substring(0, 350)}..." else changelog
-            message.append("What's New:\n").append(displayLog)
+            message.append(getString(R.string.update_dialog_whats_new)).append(displayLog)
         }
 
         MaterialAlertDialogBuilder(this)
-            .setTitle("Update Available")
+            .setTitle(R.string.update_dialog_title)
             .setMessage(message.toString())
             .setCancelable(true)
-            .setPositiveButton("Update Now") { _, _ ->
+            .setPositiveButton(R.string.update_dialog_update_now) { _, _ ->
                 val rootView = findViewById<View>(android.R.id.content)
                 updateManager.checkForUpdate(rootView, BuildConfig.VERSION_NAME)
             }
-            .setNegativeButton("Later") { dialog, _ -> dialog.dismiss() }
-            .setNeutralButton("Don't Show Again") { dialog, _ ->
+            .setNegativeButton(R.string.update_dialog_later) { dialog, _ -> dialog.dismiss() }
+            .setNeutralButton(R.string.update_dialog_dont_show_again) { dialog, _ ->
                 disableUpdateCheck()
                 dialog.dismiss()
             }
@@ -672,7 +721,7 @@ class MainActivity : AppCompatActivity() {
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun playExternalUri(uri: Uri) {
-        var displayName = "External Track"
+        var displayName = getString(R.string.external_track)
         if ("content" == uri.scheme) {
             try {
                 contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
@@ -701,7 +750,7 @@ class MainActivity : AppCompatActivity() {
         val externalSong = SongItem(
             externalId,
             displayName,
-            "External Source",
+            getString(R.string.external_source),
             -1L,
             uri.toString(),
             0L,
@@ -738,5 +787,28 @@ class MainActivity : AppCompatActivity() {
         private const val AUDIO_PERMISSION_REQUEST = 100
         private const val SPLASH_DURATION = 800L
         const val EXTRA_OPEN_PLAYER = "open_player"
+    }
+}
+
+/**
+ * S19: applies a bottom inset the way `Modifier.padding(bottom = …)` does, but
+ * reads the value in the layout phase instead of during composition. The
+ * bottom bar slides away while the catalogue scrolls and the content area
+ * follows it; reading the animated inset here keeps that animation from
+ * recomposing the navigation graph (and with it the song list) on every frame.
+ */
+private fun Modifier.bottomNavPadding(bottom: () -> Dp): Modifier = layout { measurable, constraints ->
+    val bottomPx = bottom().roundToPx().coerceAtLeast(0)
+    val inner = if (constraints.hasBoundedHeight) {
+        constraints.copy(
+            minHeight = (constraints.minHeight - bottomPx).coerceAtLeast(0),
+            maxHeight = (constraints.maxHeight - bottomPx).coerceAtLeast(0)
+        )
+    } else {
+        constraints
+    }
+    val placeable = measurable.measure(inner)
+    layout(placeable.width, placeable.height + bottomPx) {
+        placeable.placeRelative(0, 0)
     }
 }

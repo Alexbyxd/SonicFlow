@@ -1,6 +1,5 @@
 package com.alexbyxd.sonicflow.ui.player
 
-import android.annotation.SuppressLint
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,7 +38,6 @@ import kotlin.math.roundToInt
  * Flattens out automatically during user scrub operations to aid tracking visual precision.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@SuppressLint("UnusedBoxWithConstraintsScope")
 @Composable
 fun WavyMusicSlider(
     value: Float,
@@ -68,7 +66,7 @@ fun WavyMusicSlider(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isInteracting = isDragged || isPressed
 
-    val thumbInteractionFraction by animateFloatAsState(
+    val thumbFractionState = animateFloatAsState(
         targetValue = if (isInteracting) 1f else 0f,
         animationSpec = tween(250, easing = FastOutSlowInEasing),
         label = "ThumbInteractionAnim"
@@ -76,17 +74,16 @@ fun WavyMusicSlider(
 
     val shouldShowWave = isWaveEligible && isPlaying && !isInteracting
 
-    val animatedWaveAmplitude by animateDpAsState(
+    val waveAmplitudeState = animateDpAsState(
         targetValue = if (shouldShowWave) waveAmplitudeWhenPlaying else 0.dp,
         animationSpec = tween(300, easing = FastOutSlowInEasing),
         label = "WaveAmplitudeAnim"
     )
 
-    // Infinitely shifting phase when active
+    // Infinitely shifting phase when active. S19: the animated values are read
+    // in the draw phase only, so a running wave redraws its track without
+    // recomposing this slider (or the player it lives in) on every frame.
     val phaseShiftAnim = remember { Animatable(0f) }
-    val phaseShift = phaseShiftAnim.value
-
-
 
     LaunchedEffect(shouldShowWave, waveAnimationDuration) {
         if (shouldShowWave && waveAnimationDuration > 0) {
@@ -102,14 +99,14 @@ fun WavyMusicSlider(
         }
     }
 
-    val trackHeightPx = with(LocalDensity.current) { trackHeight.toPx() }
-    val thumbRadiusPx = with(LocalDensity.current) { thumbRadius.toPx() }
-    val waveAmplitudePxInternal = with(LocalDensity.current) { animatedWaveAmplitude.toPx() }
-    val waveLengthPx = with(LocalDensity.current) { waveLength.toPx() }
+    val density = LocalDensity.current
+    val trackHeightPx = with(density) { trackHeight.toPx() }
+    val thumbRadiusPx = with(density) { thumbRadius.toPx() }
+    val waveLengthPx = with(density) { waveLength.toPx() }
     val waveFrequency = if (waveLengthPx > 0f) ((2 * PI) / waveLengthPx).toFloat() else 0f
     
-    val thumbLineHeightPxInternal = with(LocalDensity.current) { thumbLineHeightWhenInteracting.toPx() }
-    val thumbGapPx = with(LocalDensity.current) { 4.dp.toPx() }
+    val thumbLineHeightPxInternal = with(density) { thumbLineHeightWhenInteracting.toPx() }
+    val thumbGapPx = with(density) { 4.dp.toPx() }
 
     val wavePath = remember { Path() }
 
@@ -123,7 +120,7 @@ fun WavyMusicSlider(
         else ((clampedValue - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
 
     // Smoothly animate seeking/playback progress using M3 Expressive Motion physics
-    val animatedNormalizedValue by animateFloatAsState(
+    val normalizedValueState = animateFloatAsState(
         targetValue = normalizedValue,
         animationSpec = if (normalizedValue == 0f) {
             // Material 3 Slow Spatial spring (Stiffness: 200f, Damping: 0.75f) for hero song transitions
@@ -140,7 +137,6 @@ fun WavyMusicSlider(
         },
         label = "ProgressValueAnim"
     )
-    val renderNormalizedValue = if (isInteracting) normalizedValue else animatedNormalizedValue
 
     val safeSemanticsStep = semanticsProgressStep.coerceIn(0.005f, 0.25f)
     val semanticNormalizedValue = remember(normalizedValue, safeSemanticsStep) {
@@ -150,7 +146,7 @@ fun WavyMusicSlider(
         valueRange.start + semanticNormalizedValue * (valueRange.endInclusive - valueRange.start)
     }
 
-    BoxWithConstraints(modifier = modifier.clipToBounds()) {
+    Box(modifier = modifier.clipToBounds()) {
         val lastHapticStep = remember { mutableIntStateOf(-1) }
 
         Slider(
@@ -212,6 +208,15 @@ fun WavyMusicSlider(
                     val taperDistancePx = 64.dp.toPx()
 
                     onDrawWithContent {
+                        // S19: every animated value is read here, in the draw
+                        // phase, so the wave and the thumb animate without
+                        // recomposing the slider on each frame.
+                        val renderNormalizedValue =
+                            if (isInteracting) normalizedValue else normalizedValueState.value
+                        val phaseShift = phaseShiftAnim.value
+                        val thumbInteractionFraction = thumbFractionState.value
+                        val waveAmplitudePxInternal = with(density) { waveAmplitudeState.value.toPx() }
+
                         val currentProgressPxEndVisual = localTrackStart + localTrackWidth * renderNormalizedValue
                         
                         // 1. Draw Inactive Track

@@ -67,9 +67,9 @@ android {
         }
 
         debug {
-            if (isReleaseSigningReady) {
-                signingConfig signingConfigs.release
-            }
+            // L27: the local Waydroid install is debug-signed with the default
+            // debug keystore, so the debug variant keeps that signature to
+            // install over it with `adb install -r` without wiping app data.
             debuggable true
         }
     }
@@ -142,6 +142,10 @@ dependencies {
 
     // Source: https://mvnrepository.com/artifact/net.jthink/jaudiotagger
     implementation libs.jaudiotagger
+
+    // On-device lyric translation (ML Kit translate) and its language identification
+    implementation libs.mlkit.translate
+    implementation libs.mlkit.language.id
 
     ksp libs.room.compiler
 

@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -111,7 +112,7 @@ fun TagEditorScreenEntryPoint(
     ) { uri ->
         if (uri != null) {
             selectedImageUri = uri
-            com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Image selected")
+            com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(context.getString(R.string.tag_image_selected))
         }
     }
 
@@ -132,7 +133,7 @@ fun TagEditorScreenEntryPoint(
                     onSecurityException = { _ ->
                         pendingSaveData = Pair(title, artist)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Please try saving again to grant permission")
+                            com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(context.getString(R.string.tag_save_retry_permission))
                         }
                     }
                 )
@@ -167,7 +168,7 @@ fun TagEditorScreenEntryPoint(
                             intentSenderLauncher.launch(IntentSenderRequest.Builder(rse.userAction.actionIntent.intentSender).build())
                         }
                     } else {
-                        com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Storage permission required to edit metadata")
+                        com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(context.getString(R.string.tag_storage_permission))
                     }
                 }
             )
@@ -219,7 +220,7 @@ private fun saveTags(
                 androidx.localbroadcastmanager.content.LocalBroadcastManager.getInstance(context)
                     .sendBroadcast(intent)
 
-                com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Tags updated successfully")
+                com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(context.getString(R.string.tag_updated))
                 onNavigateUp()
             }
         } catch (e: SecurityException) {
@@ -228,7 +229,9 @@ private fun saveTags(
             }
         } catch (e: Exception) {
             withContext(Dispatchers.Main) {
-                com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Failed to update: ${e.message}")
+                com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(
+                    context.getString(R.string.tag_update_failed, e.message.orEmpty())
+                )
             }
         }
     }
@@ -306,12 +309,14 @@ private fun downloadCoverArt(context: Context, scope: kotlinx.coroutines.Corouti
                     }
                 }
                 withContext(Dispatchers.Main) {
-                    com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Saved art to Pictures folder!")
+                    com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(context.getString(R.string.tag_saved_art))
                 }
             }
         } catch (e: Exception) {
             withContext(Dispatchers.Main) {
-                com.alexbyxd.sonicflow.ui.SnackbarController.showMessage("Failed to save: ${e.message}")
+                com.alexbyxd.sonicflow.ui.SnackbarController.showMessage(
+                    context.getString(R.string.tag_save_failed, e.message.orEmpty())
+                )
             }
         }
     }
@@ -401,7 +406,7 @@ private fun CoverArtCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Cover Art",
+                text = stringResource(R.string.tag_cover_art),
                 color = Color.White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
@@ -432,7 +437,7 @@ private fun CoverArtCard(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Select a square image and fine-tune it so your cover art looks great across the app.",
+                text = stringResource(R.string.tag_cover_art_desc),
                 color = Color.White.copy(alpha = 0.7f),
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -451,13 +456,13 @@ private fun CoverArtCard(
             ) {
                 ExpressiveButton(
                     onClick = onChange,
-                    text = "Change",
+                    text = stringResource(R.string.tag_change),
                     icon = Icons.Filled.Add,
                     modifier = Modifier.weight(1f)
                 )
                 ExpressiveButton(
                     onClick = onDownload,
-                    text = "Save to Phone",
+                    text = stringResource(R.string.tag_save_to_phone),
                     icon = Icons.Filled.Download,
                     modifier = Modifier.weight(1f)
                 )
@@ -479,7 +484,7 @@ private fun ActionButtonsRow(
     ) {
         ExpressiveButton(
             onClick = onCancel,
-            text = "Cancel",
+            text = stringResource(R.string.common_cancel),
             modifier = Modifier.weight(1f),
             containerColor = Color(0xFF2E313A),
             height = 64.dp,
@@ -488,7 +493,7 @@ private fun ActionButtonsRow(
         ExpressiveButton(
             onClick = onSave,
             enabled = !isSaving && title.isNotEmpty(),
-            text = if (isSaving) "Saving..." else "Save",
+            text = if (isSaving) stringResource(R.string.tag_saving) else stringResource(R.string.tag_save),
             modifier = Modifier.weight(1f),
             containerColor = Color(0xFFC2D2FF),
             contentColor = Color(0xFF131D33),
@@ -568,16 +573,16 @@ private fun TagEditorScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        text = "Edit Details",
+                        text = stringResource(R.string.tag_edit_details),
                         style = MaterialTheme.typography.headlineSmall,
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    CustomInputField(label = "Title", value = title, onValueChange = { title = it }, icon = Icons.Filled.PlayArrow)
-                    CustomInputField(label = "Artist", value = artist, onValueChange = { artist = it }, icon = Icons.Filled.Person)
-                    CustomInputField(label = "Album", value = album, onValueChange = { album = it }, icon = Icons.Filled.Face)
+                    CustomInputField(label = stringResource(R.string.tag_title), value = title, onValueChange = { title = it }, icon = Icons.Filled.PlayArrow)
+                    CustomInputField(label = stringResource(R.string.tag_artist), value = artist, onValueChange = { artist = it }, icon = Icons.Filled.Person)
+                    CustomInputField(label = stringResource(R.string.tag_album), value = album, onValueChange = { album = it }, icon = Icons.Filled.Face)
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -609,7 +614,7 @@ private fun TagEditorScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Edit Song",
+                        text = stringResource(R.string.tag_edit_song),
                         style = MaterialTheme.typography.headlineMedium,
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
@@ -628,9 +633,9 @@ private fun TagEditorScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                CustomInputField(label = "Title", value = title, onValueChange = { title = it }, icon = Icons.Filled.PlayArrow)
-                CustomInputField(label = "Artist", value = artist, onValueChange = { artist = it }, icon = Icons.Filled.Person)
-                CustomInputField(label = "Album", value = album, onValueChange = { album = it }, icon = Icons.Filled.Face)
+                CustomInputField(label = stringResource(R.string.tag_title), value = title, onValueChange = { title = it }, icon = Icons.Filled.PlayArrow)
+                CustomInputField(label = stringResource(R.string.tag_artist), value = artist, onValueChange = { artist = it }, icon = Icons.Filled.Person)
+                CustomInputField(label = stringResource(R.string.tag_album), value = album, onValueChange = { album = it }, icon = Icons.Filled.Face)
 
                 Spacer(modifier = Modifier.height(32.dp))
 

@@ -58,10 +58,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -118,7 +121,7 @@ fun SleepTimerBottomSheet(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Sleep Timer",
+                text = stringResource(R.string.sleep_timer_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp)
@@ -151,11 +154,11 @@ fun SleepTimerBottomSheet(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             val activeText = when (sleepTimerMode) {
-                                PlayerSharedViewModel.SleepTimerMode.END_OF_SONG -> "Active: Stop at end of current song"
-                                PlayerSharedViewModel.SleepTimerMode.END_OF_QUEUE -> "Active: Stop at end of queue"
+                                PlayerSharedViewModel.SleepTimerMode.END_OF_SONG -> stringResource(R.string.sleep_timer_active_end_of_song)
+                                PlayerSharedViewModel.SleepTimerMode.END_OF_QUEUE -> stringResource(R.string.sleep_timer_active_end_of_queue)
                                 PlayerSharedViewModel.SleepTimerMode.CUSTOM -> {
                                     val timeStr = String.format(LocalLocale.current.platformLocale, "%02d:%02d", remainingMinutes, remainingSeconds)
-                                    "Countdown: $timeStr remaining"
+                                    stringResource(R.string.sleep_timer_countdown, timeStr)
                                 }
                                 else -> ""
                             }
@@ -201,7 +204,11 @@ fun SleepTimerBottomSheet(
                                 },
                                 headlineContent = {
                                     Text(
-                                        text = "Set Hours (${sliderValue.roundToInt()}h)",
+                                        text = pluralStringResource(
+                                            R.plurals.sleep_timer_set_hours,
+                                            sliderValue.roundToInt(),
+                                            sliderValue.roundToInt()
+                                        ),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -229,7 +236,7 @@ fun SleepTimerBottomSheet(
                                         ) {
                                             listOf(1, 2, 3, 4, 5).forEach { hour ->
                                                 Text(
-                                                    text = "${hour}h",
+                                                    text = stringResource(R.string.sleep_timer_hours_short, hour),
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     fontWeight = if (sliderValue.roundToInt() == hour) FontWeight.Bold else FontWeight.Normal,
                                                     color = if (sliderValue.roundToInt() == hour) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
@@ -272,7 +279,7 @@ fun SleepTimerBottomSheet(
                         },
                         content = {
                             Text(
-                                text = "Stop at end of track",
+                                text = stringResource(R.string.sleep_timer_stop_at_end_of_track),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -317,9 +324,9 @@ fun SleepTimerBottomSheet(
                         .weight(1f)
                         .height(48.dp)
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Cancel Timer", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.sleep_timer_cancel_cd), modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Cancel", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.common_cancel), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
 
                 Spacer(modifier = Modifier.width(2.dp))
@@ -341,9 +348,9 @@ fun SleepTimerBottomSheet(
                         .weight(1f)
                         .height(48.dp)
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = "Custom Timer", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.sleep_timer_custom_cd), modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Custom", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.sleep_timer_custom), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -365,16 +372,16 @@ fun SleepTimerBottomSheet(
                     }
                     showTimePicker = false
                 }) {
-                    Text("Set", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.common_set), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showTimePicker = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
             title = {
-                Text("Select Duration", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.sleep_timer_select_duration), style = MaterialTheme.typography.titleMedium)
             },
             text = {
                 Box(

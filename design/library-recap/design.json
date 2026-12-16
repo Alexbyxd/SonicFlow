@@ -1,0 +1,14 @@
+{
+  "title": "Biblioteca · tab Resumen",
+  "brief": "Ampliar el tab Resumen de la biblioteca de SonicFlow con lo que el usuario escucha: actividad y racha, destacados tipo Wrapped, gráfico por hora, top álbumes, loop contra una sola vez, artistas nuevos y volver a escuchar. Tarjetas numeradas para elegir cuáles entran.",
+  "feature": "odd/tasks/player-lyrics.md",
+  "artboards": [
+    {
+      "file": "01-resumen.html",
+      "title": "Resumen con tarjetas numeradas",
+      "tradeoff": "Un solo scroll con tarjetas apiladas: cada propuesta queda aislada y numerada para elegir o descartar. A cambio, el tab se vuelve largo y hay que scrollear para llegar a lo último.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

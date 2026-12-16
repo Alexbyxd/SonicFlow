@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import androidx.annotation.NonNull;
@@ -19,6 +20,7 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.request.target.AppWidgetTarget;
 import com.alexbyxd.sonicflow.R;
 import com.alexbyxd.sonicflow.model.SongItem;
+import com.alexbyxd.sonicflow.ui.color.ArtworkPaletteStore;
 
 import java.util.Objects;
 
@@ -39,6 +41,9 @@ public class SonicFlowWidgetProvider extends AppWidgetProvider {
     
     private static final String PREFS_NAME = "sonicflow_widget_prefs";
     private static final String PREF_LYRICS_MODE = "lyrics_mode_";
+
+    /** ClipDrawable levels run from 0 to 10000, not 0 to 100. */
+    private static final int MAX_LEVEL = 10000;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -100,9 +105,8 @@ public class SonicFlowWidgetProvider extends AppWidgetProvider {
     private static void updateWidgetProgress(Context context, AppWidgetManager manager, int id, int position, int duration, String currentLyric, int layoutId) {
         try {
             RemoteViews views = new RemoteViews(context.getPackageName(), layoutId);
-            if (duration > 0 && layoutId != R.layout.widget_small) {
-                int progress = (int) (((float) position / duration) * 100);
-                views.setProgressBar(R.id.widget_progress, 100, progress, false);
+            if (layoutId != R.layout.widget_small) {
+                applyProgress(views, position, duration);
             }
             if (currentLyric != null && layoutId == R.layout.widget_medium) {
                 views.setTextViewText(R.id.widget_lyrics_text, currentLyric);
@@ -113,10 +117,67 @@ public class SonicFlowWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /**
+     * Paints every accent surface of a widget from the cover of the song in
+     * playback (S4): the control icons, the progress fill and the glow behind the
+     * play button. RemoteViews cannot animate, so each surface gets one solid
+     * colour derived from the cover accent.
+     *
+     * With no cover known the widgets keep the colours they painted before the
+     * cover drove them (white controls and progress, no glow), so an update with
+     * no playing song still renders.
+     */
+    private static void applyAccent(RemoteViews views, int layoutId) {
+        Integer accent = ArtworkPaletteStore.accentArgb();
+        int controlColor = AccentColors.controlIcon(accent);
+
+        views.setInt(R.id.widget_play_pause, "setColorFilter", controlColor);
+        if (layoutId == R.layout.widget_medium) {
+            views.setInt(R.id.widget_prev, "setColorFilter", controlColor);
+            views.setInt(R.id.widget_next, "setColorFilter", controlColor);
+            views.setInt(R.id.widget_toggle_lyrics, "setColorFilter", controlColor);
+        } else if (layoutId == R.layout.widget_large) {
+            views.setInt(R.id.widget_prev, "setColorFilter", controlColor);
+            views.setInt(R.id.widget_next, "setColorFilter", controlColor);
+            views.setInt(R.id.widget_favorite, "setColorFilter", controlColor);
+            views.setInt(R.id.widget_repeat, "setColorFilter", controlColor);
+        }
+
+        Integer highlight = AccentColors.highlightColor(accent);
+        if (highlight != null) {
+            views.setInt(R.id.widget_accent_highlight, "setColorFilter", highlight);
+            views.setViewVisibility(R.id.widget_accent_highlight, View.VISIBLE);
+        } else {
+            // No cover yet: hide the glow instead of painting it in a guessed colour.
+            views.setViewVisibility(R.id.widget_accent_highlight, View.GONE);
+        }
+    }
+
+    /**
+     * Progress of the widgets: an image level on the accent-coloured fill, so the
+     * played portion carries the cover accent on every API level. A ProgressBar
+     * cannot be tinted from a RemoteViews before Android 12.
+     */
+    private static void applyProgress(RemoteViews views, int position, int duration) {
+        int level = 0;
+        if (duration > 0 && position > 0) {
+            level = (int) (((float) position / duration) * MAX_LEVEL);
+        }
+        level = Math.max(0, Math.min(level, MAX_LEVEL));
+
+        views.setInt(R.id.widget_progress_fill, "setImageLevel", level);
+        views.setInt(R.id.widget_progress_fill, "setColorFilter",
+                AccentColors.progressFill(ArtworkPaletteStore.accentArgb()));
+    }
+
     private static void updateWidget(Context context, AppWidgetManager manager, int id, SongItem song,
             boolean isPlaying, int position, int duration, String currentLyric, int layoutId, Class<?> providerClass) {
         try {
             RemoteViews views = hideSkeleton(context, layoutId);
+
+            // Accent surfaces are painted on every update, with or without a song,
+            // so a widget refresh after process death still renders.
+            applyAccent(views, layoutId);
 
             // Basic Text and State
             if (song != null) {
@@ -128,21 +189,8 @@ public class SonicFlowWidgetProvider extends AppWidgetProvider {
                 int playIcon = isPlaying ? R.drawable.ic_pause : R.drawable.ic_play;
                 views.setImageViewResource(R.id.widget_play_pause, playIcon);
 
-                // --- APPLY TINTS PROGRAMMATICALLY ---
-                // User requested all controls to be White
-                int controlColor = android.graphics.Color.WHITE;
-
-                views.setInt(R.id.widget_play_pause, "setColorFilter", controlColor);
-
                 if (layoutId == R.layout.widget_medium) {
-                    views.setInt(R.id.widget_prev, "setColorFilter", controlColor);
-                    views.setInt(R.id.widget_next, "setColorFilter", controlColor);
-                    views.setInt(R.id.widget_toggle_lyrics, "setColorFilter", controlColor);
-
-                    if (duration > 0) {
-                        int progress = (int) (((float) position / duration) * 100);
-                        views.setProgressBar(R.id.widget_progress, 100, progress, false);
-                    }
+                    applyProgress(views, position, duration);
 
                     // Set Lyric Text
                     views.setTextViewText(R.id.widget_lyrics_text, currentLyric != null ? currentLyric : "...");
@@ -152,15 +200,7 @@ public class SonicFlowWidgetProvider extends AppWidgetProvider {
                             .getBoolean(PREF_LYRICS_MODE + id, false);
                     views.setDisplayedChild(R.id.widget_flipper, isLyricsMode ? 1 : 0);
                 } else if (layoutId == R.layout.widget_large) {
-                    views.setInt(R.id.widget_prev, "setColorFilter", controlColor);
-                    views.setInt(R.id.widget_next, "setColorFilter", controlColor);
-                    views.setInt(R.id.widget_favorite, "setColorFilter", controlColor);
-                    views.setInt(R.id.widget_repeat, "setColorFilter", controlColor);
-
-                    if (duration > 0) {
-                        int progress = (int) (((float) position / duration) * 100);
-                        views.setProgressBar(R.id.widget_progress, 100, progress, false);
-                    }
+                    applyProgress(views, position, duration);
                 }
 
                 // Setup Intents with the correct Context for isPlaying
@@ -174,11 +214,9 @@ public class SonicFlowWidgetProvider extends AppWidgetProvider {
                 }
             } else {
                 if (layoutId == R.layout.widget_medium || layoutId == R.layout.widget_large) {
-                    views.setTextViewText(R.id.widget_song_title, "SonicFlow");
-                    views.setTextViewText(R.id.widget_artist_name, "Select a song");
-                }
-                if (layoutId == R.layout.widget_medium || layoutId == R.layout.widget_large) {
-                    views.setProgressBar(R.id.widget_progress, 100, 0, false);
+                    views.setTextViewText(R.id.widget_song_title, context.getString(R.string.app_name));
+                    views.setTextViewText(R.id.widget_artist_name, context.getString(R.string.widget_select_song));
+                    applyProgress(views, 0, 0);
                 }
                 setupPendingIntents(context, views, false, layoutId, providerClass);
             }

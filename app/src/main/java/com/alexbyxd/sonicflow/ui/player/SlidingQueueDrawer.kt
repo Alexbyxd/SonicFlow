@@ -22,6 +22,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -179,7 +181,7 @@ fun SlidingQueueDrawer(
                             IconButton(onClick = { onQueueExpandedChange(false) }) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_keyboard_arrow_down),
-                                    contentDescription = "Collapse Queue",
+                                    contentDescription = stringResource(R.string.queue_collapse),
                                     tint = MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -187,13 +189,13 @@ fun SlidingQueueDrawer(
 
                             Column {
                                 Text(
-                                    text = "Playing From",
+                                    text = stringResource(R.string.queue_playing_from),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                                     letterSpacing = 0.5.sp
                                 )
                                 Text(
-                                    text = "QUEUE",
+                                    text = stringResource(R.string.queue_title),
                                     style = MaterialTheme.typography.titleSmallEmphasized,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
@@ -204,7 +206,7 @@ fun SlidingQueueDrawer(
 
                         // Right Side
                         Text(
-                            text = "${songList.size} tracks",
+                            text = pluralStringResource(R.plurals.queue_track_count, songList.size, songList.size),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -331,7 +333,7 @@ fun SlidingQueueDrawer(
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_shuffle),
-                                        contentDescription = "Shuffle",
+                                        contentDescription = stringResource(R.string.player_shuffle),
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -375,7 +377,7 @@ fun SlidingQueueDrawer(
                                 ) {
                                     Icon(
                                         painter = painterResource(id = loopIcon),
-                                        contentDescription = "Repeat Mode",
+                                        contentDescription = stringResource(R.string.queue_repeat_mode),
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -418,7 +420,7 @@ fun SlidingQueueDrawer(
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_timer),
-                                        contentDescription = "Sleep Timer",
+                                        contentDescription = stringResource(R.string.sleep_timer_title),
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
