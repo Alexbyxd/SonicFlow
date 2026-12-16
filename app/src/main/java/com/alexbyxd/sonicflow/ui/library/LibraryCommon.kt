@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -189,7 +190,11 @@ internal fun blendColors(from: Color, to: Color, fraction: Float): Color {
  * pill/selected-tab background for any cover palette.
  */
 internal fun accentForWhiteText(accent: Color, background: Color, scrim: Color): Color {
-    fun contrastWithWhite(color: Color): Float = 1.05f / (color.luminance() + 0.05f)
+    val opaqueBackground = background.compositeOver(Color.Black)
+    fun contrastWithWhite(color: Color): Float {
+        val opaqueColor = color.compositeOver(opaqueBackground)
+        return 1.05f / (opaqueColor.luminance() + 0.05f)
+    }
     val initial = blendColors(accent, background, 0.38f)
     if (contrastWithWhite(initial) >= 4.5f) return initial
     var step = 0.55f
@@ -198,7 +203,18 @@ internal fun accentForWhiteText(accent: Color, background: Color, scrim: Color):
         if (contrastWithWhite(candidate) >= 4.5f) return candidate
         step += 0.05f
     }
-    return scrim
+    val opaqueScrim = scrim.compositeOver(opaqueBackground)
+    var darken = 0.05f
+    var fallback = opaqueScrim
+    while (contrastWithWhite(fallback) < 4.5f) {
+        fallback = if (darken >= 1f) {
+            Color.Black
+        } else {
+            blendColors(opaqueScrim, Color.Black, darken)
+        }
+        darken += 0.05f
+    }
+    return fallback
 }
 
 internal fun formatArtistAlbum(artist: String, albumName: String?): String {
