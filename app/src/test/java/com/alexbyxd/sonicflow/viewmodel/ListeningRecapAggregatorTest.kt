@@ -42,7 +42,6 @@ class ListeningRecapAggregatorTest {
         artist: String = "Artist $songId",
         at: Long,
         durationMs: Long = 60_000L,
-        hourOfDay: Int = Calendar.getInstance(utc).apply { timeInMillis = at }.get(Calendar.HOUR_OF_DAY),
         thumbnailUrl: String? = null,
         albumId: Long? = null
     ) = RecapEvent(
@@ -51,7 +50,6 @@ class ListeningRecapAggregatorTest {
         artist = artist,
         durationMs = durationMs,
         timestamp = at,
-        hourOfDay = hourOfDay,
         thumbnailUrl = thumbnailUrl,
         albumId = albumId
     )
@@ -123,6 +121,35 @@ class ListeningRecapAggregatorTest {
     }
 
     @Test
+    fun `streak keeps counting yesterday when today has no plays`() {
+        val events = listOf(
+            event("yesterday", at = time(2026, 3, 17, 9))
+        )
+
+        assertEquals(1, aggregate(events, RecapPeriod.MONTH).streakDays)
+    }
+
+    @Test
+    fun `streak ends at a gap before yesterday when today has no plays`() {
+        val events = listOf(
+            event("yesterday", at = time(2026, 3, 17, 9)),
+            event("three-days-ago", at = time(2026, 3, 15, 9))
+        )
+
+        assertEquals(1, aggregate(events, RecapPeriod.MONTH).streakDays)
+    }
+
+    @Test
+    fun `streak ends at a gap between today and an earlier day`() {
+        val events = listOf(
+            event("today", at = time(2026, 3, 18, 9)),
+            event("day-before-yesterday", at = time(2026, 3, 16, 9))
+        )
+
+        assertEquals(1, aggregate(events, RecapPeriod.MONTH).streakDays)
+    }
+
+    @Test
     fun `hour histogram has 24 buckets and reports the peak hour with its count`() {
         val events = listOf(
             event("a", at = time(2026, 3, 18, 21)),
@@ -141,6 +168,36 @@ class ListeningRecapAggregatorTest {
         assertEquals(1, histogram.buckets[3])
         assertEquals(21, histogram.peakHour)
         assertEquals(3, histogram.peakCount)
+    }
+
+    @Test
+    fun `hour histogram derives the hour from timestamp using the aggregator timezone`() {
+        val buenosAires = TimeZone.getTimeZone("America/Argentina/Buenos_Aires")
+        // 2026-03-18 02:00 UTC is 2026-03-17 23:00 in Buenos Aires (UTC-3).
+        val event = event("a", at = time(2026, 3, 18, 2))
+
+        val utcRecap = ListeningRecapAggregator.aggregate(listOf(event), RecapPeriod.MONTH, now, utc)
+        val localRecap =
+            ListeningRecapAggregator.aggregate(listOf(event), RecapPeriod.MONTH, now, buenosAires)
+
+        assertEquals(1, utcRecap.hourHistogram.buckets[2])
+        assertEquals(2, utcRecap.hourHistogram.peakHour)
+        assertEquals(1, localRecap.hourHistogram.buckets[23])
+        assertEquals(23, localRecap.hourHistogram.peakHour)
+    }
+
+    @Test
+    fun `hour histogram keeps a timestamp just before local midnight in the previous local day hour`() {
+        val buenosAires = TimeZone.getTimeZone("America/Argentina/Buenos_Aires")
+        // 2026-03-18 02:30 UTC is 2026-03-17 23:30 in Buenos Aires (UTC-3).
+        val event = event("a", at = time(2026, 3, 18, 2, 30))
+
+        val localRecap =
+            ListeningRecapAggregator.aggregate(listOf(event), RecapPeriod.MONTH, now, buenosAires)
+
+        assertEquals(1, localRecap.hourHistogram.buckets[23])
+        assertEquals(0, localRecap.hourHistogram.buckets[2])
+        assertEquals(23, localRecap.hourHistogram.peakHour)
     }
 
     @Test

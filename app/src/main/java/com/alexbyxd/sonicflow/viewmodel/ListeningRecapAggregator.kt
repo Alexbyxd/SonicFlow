@@ -17,7 +17,6 @@ data class RecapEvent(
     val artist: String,
     val durationMs: Long,
     val timestamp: Long,
-    val hourOfDay: Int,
     val thumbnailUrl: String? = null,
     val albumId: Long? = null
 )
@@ -90,6 +89,7 @@ data class RecapAggregation(
     val minutesWeek: Long,
     val minutesMonth: Long,
     val weekDays: List<RecapDay>,
+    /** Consecutive days with plays ending today or, when today has no plays, yesterday; any earlier gap ends it. */
     val streakDays: Int,
     val topArtist: RecapArtistStat?,
     val hourHistogram: RecapHourHistogram,
@@ -141,7 +141,7 @@ object ListeningRecapAggregator {
         }
 
         val streakDays = computeStreak(dayCounts, now, timeZone)
-        val hourHistogram = buildHourHistogram(periodEvents)
+        val hourHistogram = buildHourHistogram(periodEvents, timeZone)
         val topArtist = buildTopArtist(periodEvents, previousEvents, events)
         val albums = buildTopAlbums(periodEvents)
         val tracks = buildTrackStats(periodEvents)
@@ -183,15 +183,38 @@ object ListeningRecapAggregator {
     private fun totalMinutes(events: List<RecapEvent>): Long =
         events.sumOf { it.durationMs.coerceAtLeast(0L) } / 60_000L
 
-    private fun buildHourHistogram(events: List<RecapEvent>): RecapHourHistogram {
+    private fun buildHourHistogram(
+        events: List<RecapEvent>,
+        timeZone: TimeZone
+    ): RecapHourHistogram {
         val buckets = MutableList(24) { 0 }
         for (event in events) {
-            buckets[event.hourOfDay.coerceIn(0, 23)]++
+            val hour = Calendar.getInstance(timeZone).apply { timeInMillis = event.timestamp }
+                .get(Calendar.HOUR_OF_DAY)
+            buckets[hour]++
         }
         val peakCount = buckets.maxOrNull() ?: 0
         val peakHour = if (peakCount > 0) buckets.indexOf(peakCount) else null
         return RecapHourHistogram(buckets = buckets, peakHour = peakHour, peakCount = peakCount)
     }
+
+    /**
+     * Latest event in [events] carrying a non-blank thumbnail URL.
+     *
+     * When no event in [events] has a usable cover and [fallback] is passed, the search
+     * continues in [fallback], which is the broader history scope (for example all history
+     * when the selected period has no cover for the artist).
+     */
+    private fun latestCoverUrl(
+        events: List<RecapEvent>,
+        fallback: List<RecapEvent> = emptyList()
+    ): String? =
+        events.sortedByDescending { it.timestamp }
+            .firstOrNull { !it.thumbnailUrl.isNullOrBlank() }
+            ?.thumbnailUrl
+            ?: fallback.sortedByDescending { it.timestamp }
+                .firstOrNull { !it.thumbnailUrl.isNullOrBlank() }
+                ?.thumbnailUrl
 
     private fun buildTopArtist(
         periodEvents: List<RecapEvent>,
@@ -204,11 +227,10 @@ object ListeningRecapAggregator {
             .map { (artist, artistEvents) ->
                 val playCount = artistEvents.size
                 val previous = previousCounts[artist] ?: 0
-                val latestWithCover = artistEvents.sortedByDescending { it.timestamp }
-                    .firstOrNull { !it.thumbnailUrl.isNullOrBlank() }
-                    ?: allEvents.filter { it.artist == artist }
-                        .sortedByDescending { it.timestamp }
-                        .firstOrNull { !it.thumbnailUrl.isNullOrBlank() }
+                val coverUrl = latestCoverUrl(
+                    artistEvents,
+                    fallback = allEvents.filter { it.artist == artist }
+                )
                 val latest = artistEvents.maxByOrNull { it.timestamp }
                 RecapArtistStat(
                     artist = artist,
@@ -216,7 +238,7 @@ object ListeningRecapAggregator {
                     totalMinutes = totalMinutes(artistEvents),
                     distinctSongCount = artistEvents.map { it.songId }.distinct().size,
                     growthPercent = growthPercent(playCount, previous),
-                    thumbnailUrl = latestWithCover?.thumbnailUrl,
+                    thumbnailUrl = coverUrl,
                     songId = latest?.songId
                 )
             }
@@ -238,12 +260,10 @@ object ListeningRecapAggregator {
         periodEvents.filter { (it.albumId ?: 0L) > 0L }
             .groupBy { it.albumId!! }
             .map { (albumId, events) ->
-                val latestWithCover = events.sortedByDescending { it.timestamp }
-                    .firstOrNull { !it.thumbnailUrl.isNullOrBlank() }
                 RecapAlbumStat(
                     albumId = albumId,
                     playCount = events.size,
-                    thumbnailUrl = latestWithCover?.thumbnailUrl
+                    thumbnailUrl = latestCoverUrl(events)
                 )
             }
             .sortedWith(
@@ -255,13 +275,11 @@ object ListeningRecapAggregator {
         periodEvents.groupBy { it.songId }
             .map { (songId, events) ->
                 val latest = events.maxByOrNull { it.timestamp }!!
-                val latestWithCover = events.sortedByDescending { it.timestamp }
-                    .firstOrNull { !it.thumbnailUrl.isNullOrBlank() }
                 RecapTrackStat(
                     songId = songId,
                     title = latest.title,
                     artist = latest.artist,
-                    thumbnailUrl = latestWithCover?.thumbnailUrl,
+                    thumbnailUrl = latestCoverUrl(events),
                     playCount = events.size,
                     lastPlayedAt = latest.timestamp
                 )
@@ -275,14 +293,12 @@ object ListeningRecapAggregator {
         periodEvents.groupBy { it.songId }
             .map { (songId, events) ->
                 val latest = events.maxByOrNull { it.timestamp }!!
-                val latestWithCover = events.sortedByDescending { it.timestamp }
-                    .firstOrNull { !it.thumbnailUrl.isNullOrBlank() }
                 val (key, daysAgo) = relativeTime(latest.timestamp, now, timeZone)
                 RecapRecentSong(
                     songId = songId,
                     title = latest.title,
                     artist = latest.artist,
-                    thumbnailUrl = latestWithCover?.thumbnailUrl,
+                    thumbnailUrl = latestCoverUrl(events),
                     lastPlayedAt = latest.timestamp,
                     daysAgo = daysAgo,
                     relativeTimeKey = key
@@ -303,20 +319,24 @@ object ListeningRecapAggregator {
                 if (firstPlayedAt < window.start || firstPlayedAt >= window.endExclusive) {
                     return@mapNotNull null
                 }
-                val latestWithCover = events.sortedByDescending { it.timestamp }
-                    .firstOrNull { !it.thumbnailUrl.isNullOrBlank() }
                 val (key, daysAgo) = relativeTime(firstPlayedAt, now, timeZone)
                 RecapNewArtist(
                     artist = artist,
                     firstPlayedAt = firstPlayedAt,
                     daysAgo = daysAgo,
                     relativeTimeKey = key,
-                    thumbnailUrl = latestWithCover?.thumbnailUrl
+                    thumbnailUrl = latestCoverUrl(events)
                 )
             }
             .sortedWith(compareByDescending<RecapNewArtist> { it.firstPlayedAt }.thenBy { it.artist })
     }
 
+    /**
+     * Counts consecutive days with plays ending today.
+     *
+     * A play-free current day is tolerated: when today has no plays the count starts at
+     * yesterday, so a streak that ended yesterday still counts. Any earlier gap ends it.
+     */
     private fun computeStreak(dayCounts: Map<Int, Int>, now: Long, timeZone: TimeZone): Int {
         var cursor = startOfDay(now, timeZone)
         if ((dayCounts[dayKey(cursor, timeZone)] ?: 0) == 0) {

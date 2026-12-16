@@ -151,7 +151,6 @@ class PlayerSharedViewModel @Inject constructor(
                     artist = event.artist,
                     durationMs = event.duration,
                     timestamp = event.timestamp,
-                    hourOfDay = event.hourOfDay,
                     thumbnailUrl = event.thumbnailUrl,
                     albumId = albumIdsBySong[event.songId]?.takeIf { it > 0L }
                 )
