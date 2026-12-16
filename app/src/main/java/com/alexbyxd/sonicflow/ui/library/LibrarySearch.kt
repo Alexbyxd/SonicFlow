@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
+import com.alexbyxd.sonicflow.ui.blendColors
 import com.alexbyxd.sonicflow.viewmodel.CatalogSearchHit
 import com.alexbyxd.sonicflow.viewmodel.LibraryCatalog
 

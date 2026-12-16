@@ -66,6 +66,7 @@ import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.data.db.PlaylistEntity
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.model.toSongItem
+import com.alexbyxd.sonicflow.ui.accentForWhiteText
 import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
 import com.alexbyxd.sonicflow.viewmodel.LibraryCatalog
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
@@ -73,8 +74,7 @@ import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 @Composable
 internal fun LibraryPlaylistsTab(
     viewModel: PlayerSharedViewModel,
-    artworkUrls: Map<Long, String>,
-    reducedMotion: Boolean
+    artworkUrls: Map<Long, String>
 ) {
     val colors = MaterialTheme.colorScheme
     val darkAccent = accentForWhiteText(colors.primary, colors.background, colors.scrim)
@@ -225,7 +225,6 @@ internal fun LibraryPlaylistsTab(
                             playlist = playlist,
                             viewModel = viewModel,
                             artworkUrls = artworkUrls,
-                            reducedMotion = reducedMotion,
                             onClick = { selectedLocalPlaylistId = playlist.id }
                         )
                     }
@@ -240,7 +239,6 @@ private fun PlaylistCard(
     playlist: PlaylistEntity,
     viewModel: PlayerSharedViewModel,
     artworkUrls: Map<Long, String>,
-    reducedMotion: Boolean,
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme

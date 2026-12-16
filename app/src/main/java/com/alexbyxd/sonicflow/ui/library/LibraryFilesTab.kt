@@ -70,7 +70,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.ui.accentForWhiteText
 import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
+import com.alexbyxd.sonicflow.ui.blendColors
 import com.alexbyxd.sonicflow.viewmodel.LibraryCatalog
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import kotlin.math.PI
@@ -92,8 +94,7 @@ private sealed interface LibraryFileListRow {
 
     data class Song(
         val song: SongItem,
-        val localIndex: Int,
-        val localCount: Int
+        val localIndex: Int
     ) : LibraryFileListRow {
         override val key: String = "song:${song.id}"
     }
@@ -128,6 +129,9 @@ internal fun DeviceFilesTabContent(
         key1 = sortOrder
     ) {
         if (sortOrder != SortOrder.DATE_ADDED) return@produceState
+        // Refresh right away when the producer (re)starts for DATE_ADDED so
+        // headers are never stale after switching back, then tick each minute.
+        value = System.currentTimeMillis() / 1000L
         while (true) {
             delay(60_000L)
             value = System.currentTimeMillis() / 1000L
@@ -196,7 +200,7 @@ internal fun DeviceFilesTabContent(
         for ((header, groupSongs) in groups) {
             rows.add(LibraryFileListRow.Header(header))
             groupSongs.forEachIndexed { localIndex, song ->
-                rows.add(LibraryFileListRow.Song(song, localIndex, groupSongs.size))
+                rows.add(LibraryFileListRow.Song(song, localIndex))
             }
         }
         rows
@@ -376,6 +380,10 @@ internal fun DeviceFilesTabContent(
                                     }
                                 },
                                 content = {
+                                    val playFromQueue = {
+                                        viewModel.setSongList(playbackQueue)
+                                        viewModel.playSong(item)
+                                    }
                                     LibrarySongRow(
                                         song = item,
                                         rank = row.localIndex + 1,
@@ -383,15 +391,9 @@ internal fun DeviceFilesTabContent(
                                         artworkUrl = artworkUrls[item.id],
                                         isPlaying = isPlaying,
                                         reducedMotion = reducedMotion,
-                                        onClick = {
-                                            viewModel.setSongList(playbackQueue)
-                                            viewModel.playSong(item)
-                                        },
+                                        onClick = playFromQueue,
                                         onLongClick = { onSongLongClick(item) },
-                                        onPlay = {
-                                            viewModel.setSongList(playbackQueue)
-                                            viewModel.playSong(item)
-                                        }
+                                        onPlay = playFromQueue
                                     )
                                 }
                             )

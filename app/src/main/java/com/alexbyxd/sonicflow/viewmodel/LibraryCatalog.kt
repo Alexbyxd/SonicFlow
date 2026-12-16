@@ -13,6 +13,10 @@ data class CatalogSong(
     val artist: String,
     val albumId: Long,
     val durationMs: Long,
+    /**
+     * Date-added sort key (epoch seconds) carried for the search result ordering;
+     * the catalog operations themselves do not read it.
+     */
     val dateAdded: Long
 )
 
