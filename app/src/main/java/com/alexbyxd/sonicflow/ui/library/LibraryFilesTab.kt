@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.PlayArrow
@@ -46,6 +47,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -73,6 +75,7 @@ import com.alexbyxd.sonicflow.viewmodel.LibraryCatalog
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -108,6 +111,7 @@ internal fun DeviceFilesTabContent(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     currentSong: SongItem?,
+    playbackIsPlaying: Boolean,
     artworkUrls: Map<Long, String>,
     reducedMotion: Boolean,
     onSongLongClick: (SongItem) -> Unit
@@ -116,7 +120,21 @@ internal fun DeviceFilesTabContent(
     val scope = rememberCoroutineScope()
     val pullToRefreshState = rememberPullToRefreshState()
 
-    val sortedAndGrouped = remember(localSongs, sortOrder, context) {
+    // Explicit clock: while DATE_ADDED grouping is shown, tick once a minute so
+    // headers refresh across day boundaries while the screen stays composed
+    // (T8 / S9 C4 R3-002).
+    val nowSeconds by produceState(
+        initialValue = System.currentTimeMillis() / 1000L,
+        key1 = sortOrder
+    ) {
+        if (sortOrder != SortOrder.DATE_ADDED) return@produceState
+        while (true) {
+            delay(60_000L)
+            value = System.currentTimeMillis() / 1000L
+        }
+    }
+
+    val sortedAndGrouped = remember(localSongs, sortOrder, context, nowSeconds) {
         if (localSongs.isEmpty()) return@remember emptyList()
 
         val sorted = when (sortOrder) {
@@ -140,15 +158,13 @@ internal fun DeviceFilesTabContent(
 
             SortOrder.DATE_ADDED -> {
                 for (song in sorted) {
-                    val diff = (System.currentTimeMillis() / 1000) - song.dateAdded
-                    val days = diff / (60 * 60 * 24)
-                    val header = when {
-                        days < 1 -> context.getString(R.string.library_group_today)
-                        days < 2 -> context.getString(R.string.library_group_yesterday)
-                        days < 7 -> context.getString(R.string.library_group_this_week)
-                        days < 30 -> context.getString(R.string.library_group_this_month)
-                        days < 365 -> context.getString(R.string.library_group_this_year)
-                        else -> context.getString(R.string.library_group_older)
+                    val header = when (dateAddedBucket(song.dateAdded, nowSeconds)) {
+                        DateAddedBucket.TODAY -> context.getString(R.string.library_group_today)
+                        DateAddedBucket.YESTERDAY -> context.getString(R.string.library_group_yesterday)
+                        DateAddedBucket.THIS_WEEK -> context.getString(R.string.library_group_this_week)
+                        DateAddedBucket.THIS_MONTH -> context.getString(R.string.library_group_this_month)
+                        DateAddedBucket.THIS_YEAR -> context.getString(R.string.library_group_this_year)
+                        DateAddedBucket.OLDER -> context.getString(R.string.library_group_older)
                     }
                     groups.getOrPut(header) { mutableListOf() }.add(song)
                 }
@@ -241,7 +257,8 @@ internal fun DeviceFilesTabContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -279,7 +296,7 @@ internal fun DeviceFilesTabContent(
                             )
                         } else if (row is LibraryFileListRow.Song) {
                             val item = row.song
-                            val isPlaying = currentSong?.id == item.id
+                            val isPlaying = currentSong?.id == item.id && playbackIsPlaying
                             val dismissState = rememberSwipeToDismissBoxState(
                                 confirmValueChange = { dismissValue ->
                                     when (dismissValue) {

@@ -133,6 +133,30 @@ class LibraryCatalogTest {
     }
 
     @Test
+    fun `search ignores album names for invalid album ids`() {
+        val invalidId = song(1, "Loose", "Somebody", albumId = 0)
+        val negativeId = song(2, "Negative", "Somebody", albumId = -1)
+        val validId = song(3, "In Album", "Somebody", albumId = 7)
+        val albumNames = mapOf(
+            0L to "Bad Id",
+            -1L to "Bad Id",
+            7L to "Real Album"
+        )
+
+        assertTrue(
+            LibraryCatalog.search(listOf(invalidId, negativeId), albumNames, "bad id").isEmpty()
+        )
+
+        val byAlbum = LibraryCatalog.search(listOf(validId), albumNames, "real")
+        assertEquals(listOf(3L), byAlbum.map { it.song.id })
+        assertEquals("Real Album", byAlbum.single().albumName)
+
+        val byTitle = LibraryCatalog.search(listOf(invalidId), albumNames, "loose")
+        assertEquals(listOf(1L), byTitle.map { it.song.id })
+        assertNull(byTitle.single().albumName)
+    }
+
+    @Test
     fun `dominant album artist breaks a case-only tie by raw name so input order does not matter`() {
         val albumNames = mapOf(10L to "Shared Album")
         val zedFirst = listOf(

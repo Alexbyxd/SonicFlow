@@ -79,7 +79,12 @@ internal fun LibraryPlaylistsTab(
     val colors = MaterialTheme.colorScheme
     val darkAccent = accentForWhiteText(colors.primary, colors.background, colors.scrim)
     val darkAccent2 = accentForWhiteText(colors.tertiary, colors.background, colors.scrim)
-    val localPlaylists by viewModel.localPlaylistsFlow.collectAsStateWithLifecycle(emptyList())
+    // Null until the flow's first collected value arrives, so "not loaded yet" is
+    // distinguishable from a genuinely empty playlist list (T11 / S9 C5 R3-002).
+    val localPlaylistsOrNull: List<PlaylistEntity>? by viewModel.localPlaylistsFlow
+        .collectAsStateWithLifecycle<List<PlaylistEntity>?>(initialValue = null)
+    val playlistsLoaded = localPlaylistsOrNull != null
+    val localPlaylists = localPlaylistsOrNull.orEmpty()
 
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -174,39 +179,56 @@ internal fun LibraryPlaylistsTab(
             }
         }
 
-        if (localPlaylists.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(colors.surfaceContainer)
-                    .clickable { openCreatePlaylistDialog() }
-                    .padding(vertical = 24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.playlists_empty_prompt),
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
+        when {
+            !playlistsLoaded -> {
+                // Lightweight placeholder until the flow emits its first value: the
+                // true-empty prompt stays bound to an emitted empty list.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .height(72.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(colors.surfaceContainer)
                 )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 160.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                items(localPlaylists, key = { it.id }) { playlist ->
-                    PlaylistCard(
-                        playlist = playlist,
-                        viewModel = viewModel,
-                        artworkUrls = artworkUrls,
-                        reducedMotion = reducedMotion,
-                        onClick = { selectedLocalPlaylistId = playlist.id }
+
+            localPlaylists.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(colors.surfaceContainer)
+                        .clickable { openCreatePlaylistDialog() }
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.playlists_empty_prompt),
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
                     )
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 160.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(localPlaylists, key = { it.id }) { playlist ->
+                        PlaylistCard(
+                            playlist = playlist,
+                            viewModel = viewModel,
+                            artworkUrls = artworkUrls,
+                            reducedMotion = reducedMotion,
+                            onClick = { selectedLocalPlaylistId = playlist.id }
+                        )
+                    }
                 }
             }
         }

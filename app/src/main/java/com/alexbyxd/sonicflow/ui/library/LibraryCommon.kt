@@ -185,9 +185,13 @@ internal fun blendColors(from: Color, to: Color, fraction: Float): Color {
 }
 
 /**
- * Darkens the theme accent with the dark background until white text reaches
- * WCAG AA (4.5:1), reproducing the artboard's `color-mix(accent 58%, dark)`
- * pill/selected-tab background for any cover palette.
+ * Resolves a pill/selected-tab background that keeps white text at WCAG AA
+ * (4.5:1) for any cover palette. Candidates are tried in this order:
+ * 1. `blendColors(accent, background, 0.38f)` (38% accent over the background).
+ * 2. If contrast with white is still below 4.5:1, blend 55%..100% of the
+ *    accent into `scrim` in 0.05 steps and take the first passing candidate.
+ * 3. If none pass, darken the opaque scrim toward black until white text
+ *    reaches 4.5:1.
  */
 internal fun accentForWhiteText(accent: Color, background: Color, scrim: Color): Color {
     val opaqueBackground = background.compositeOver(Color.Black)

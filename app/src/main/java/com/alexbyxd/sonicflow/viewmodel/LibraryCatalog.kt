@@ -50,17 +50,32 @@ data class DurationParts(
 object LibraryCatalog {
 
     /**
+     * Album-id validity rule shared by album grouping and search: only positive
+     * album ids can carry a resolved album name. An invalid id (0, the
+     * MediaStore "unknown album" sentinel, or a negative id) never resolves a
+     * name, even when the caller-supplied map contains that key.
+     */
+    private fun isValidAlbumId(albumId: Long): Boolean = albumId > 0L
+
+    /** Resolved album name for [song], applying the shared album-id validity rule. */
+    private fun albumNameFor(song: CatalogSong, albumNames: Map<Long, String>): String? =
+        if (isValidAlbumId(song.albumId)) {
+            albumNames[song.albumId]?.trim()?.takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+
+    /**
      * Groups songs by albumId using names resolved externally (MediaStore
      * Audio.Albums lives in the ViewModel). Albums without a non-blank name or
      * with an invalid id are skipped so the grid never shows untitled sleeves.
      */
     fun groupAlbums(songs: List<CatalogSong>, albumNames: Map<Long, String>): List<CatalogAlbum> =
         songs
-            .filter { it.albumId > 0L }
+            .filter { isValidAlbumId(it.albumId) }
             .groupBy { it.albumId }
             .mapNotNull { (albumId, albumSongs) ->
-                val name = albumNames[albumId]?.trim().orEmpty()
-                if (name.isEmpty()) return@mapNotNull null
+                val name = albumNameFor(albumSongs.first(), albumNames) ?: return@mapNotNull null
                 val sortedSongs = albumSongs.sortedWith(
                     compareBy<CatalogSong> { it.title.lowercase(Locale.ROOT) }.thenBy { it.id }
                 )
@@ -117,6 +132,9 @@ object LibraryCatalog {
      * resolved album name case-insensitively. A blank query returns no hits so
      * the caller can restore the active tab content.
      *
+     * Album names are resolved only for valid album ids (see [albumNameFor]); an
+     * invalid id never matches by album name and reports a null album name.
+     *
      * The result contains at most one hit per song id. When the input has
      * duplicate entries for the same id, the first entry with a resolvable album
      * name wins; if none resolves, the first matching entry is kept.
@@ -130,9 +148,7 @@ object LibraryCatalog {
         if (term.isEmpty()) return emptyList()
         return songs
             .mapNotNull { song ->
-                val albumName = albumNames[song.albumId]
-                    ?.trim()
-                    ?.takeIf { it.isNotEmpty() }
+                val albumName = albumNameFor(song, albumNames)
                 val matches = song.title.contains(term, ignoreCase = true) ||
                     song.artist.contains(term, ignoreCase = true) ||
                     (albumName != null && albumName.contains(term, ignoreCase = true))

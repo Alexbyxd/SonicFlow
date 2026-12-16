@@ -91,6 +91,7 @@ fun LibraryScreen(
 
     val localSongs by viewModel.localSongs.collectAsStateWithLifecycle(emptyList())
     val currentSong by viewModel.currentSong.collectAsStateWithLifecycle()
+    val playbackIsPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
     val artworkUrls by viewModel.artworkUrls.collectAsStateWithLifecycle()
     val localPlaylists by viewModel.localPlaylistsFlow.collectAsStateWithLifecycle(emptyList())
     val albumNames by viewModel.libraryAlbumNames.collectAsStateWithLifecycle(emptyMap())
@@ -315,6 +316,7 @@ fun LibraryScreen(
                                 isRefreshing = isRefreshing,
                                 onRefresh = onRefreshAction,
                                 currentSong = currentSong,
+                                playbackIsPlaying = playbackIsPlaying,
                                 artworkUrls = artworkUrls,
                                 reducedMotion = reducedMotion,
                                 onSongLongClick = onSongLongClick

@@ -524,8 +524,16 @@ private fun HeroEqualizerBackground(modifier: Modifier, reducedMotion: Boolean) 
 
 @Composable
 private fun GrowthChip(growthPercent: Int) {
+    val label = stringResource(
+        R.string.recap_growth_vs_previous,
+        abs(growthPercent)
+    )
+    if (growthPercent == 0) {
+        NeutralChip(label)
+        return
+    }
     val colors = MaterialTheme.colorScheme
-    val positive = growthPercent >= 0
+    val positive = growthPercent > 0
     val darkAccent = accentForWhiteText(colors.primary, colors.background, colors.scrim)
     val contentColor = if (positive) Color.White else colors.onSurface
     Box(
@@ -545,10 +553,7 @@ private fun GrowthChip(growthPercent: Int) {
                 modifier = Modifier.size(12.dp)
             )
             Text(
-                text = stringResource(
-                    R.string.recap_growth_vs_previous,
-                    abs(growthPercent)
-                ),
+                text = label,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = contentColor

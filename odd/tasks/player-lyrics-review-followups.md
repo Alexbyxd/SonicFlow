@@ -4,8 +4,8 @@ Hallazgos **informativos, no bloqueantes** que devolvió el review nativo RDD en
 Ninguno abrió corrección ni reabre su review. El humano decidió guardarlos para más adelante
 definir cuáles se arreglan y cuáles no.
 
-- Estado: **Pase 1 y Pase 2 aplicados** (Pase 1: `c47bab0`, `ba77553`, `f0d238f`; Pase 2: `52ba411`, `2d090fb`, `db337d1`); el resto sigue pendiente de decidir, por slice y por hallazgo.
-- Detalle de cada pase: `odd/tasks/player-lyrics-pase1-fixes.md` y `odd/tasks/player-lyrics-pase2-fixes.md`.
+- Estado: **Pase 1, Pase 2 y Pase 3 aplicados** (Pase 1: `c47bab0`, `ba77553`, `f0d238f`; Pase 2: `52ba411`, `2d090fb`, `db337d1`; Pase 3: `406136a`, `8da9581`, `45a0ae4`); el resto sigue pendiente de decidir, por slice y por hallazgo.
+- Detalle de cada pase: `odd/tasks/player-lyrics-pase1-fixes.md`, `odd/tasks/player-lyrics-pase2-fixes.md` y `odd/tasks/player-lyrics-pase3-fixes.md`.
 - Los textos de `Claim` son la cita textual del revisor, sin editar.
 - Los slices se revisaron uno por uno; cada uno tiene su lineage y su commit (el hash puede
   cambiar si se rebasea la rama). Los slices con findings niveles: `WARNING` y `SUGGESTION`.
@@ -31,9 +31,9 @@ Commit `7705a1b` · lineage `review-ef4c18bc84f0ba7b` · 655 líneas · lentes: 
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:184-188` | WARNING | Pendiente de decidir |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:318-329` | SUGGESTION | Pendiente de decidir |
-| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:205-209` | SUGGESTION | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:184-188` | WARNING | Corregido en `406136a` |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:318-329` | SUGGESTION | Corregido en `406136a` |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:205-209` | SUGGESTION | Corregido en `406136a` |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:165-166` | SUGGESTION | Corregido en `db337d1` |
 | R3-002 | reliability | `app/src/test/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregatorTest.kt:13` | SUGGESTION | Corregido en `db337d1` |
 
@@ -61,7 +61,7 @@ Commit `fa325d66` · lineage `review-3874d7f57538968f` · 193 líneas · lentes:
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:178-192` | WARNING | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:178-192` | WARNING | Corregido en `8da9581` |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:154-164` | WARNING | Pendiente de decidir |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:44-51` | WARNING | Corregido en `ba77553` |
 | R2-004 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:133-142` | SUGGESTION | Pendiente de decidir |
@@ -85,7 +85,7 @@ Commit `812946dc` · lineage `review-48ba10268b4ae637` · 645 líneas · lentes:
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:519` | WARNING | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:519` | WARNING | Corregido en `8da9581` |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:459-469` | SUGGESTION | Pendiente de decidir |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:620` | SUGGESTION | Pendiente de decidir |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:202-242` | WARNING | Corregido en `ba77553` |
@@ -130,7 +130,7 @@ Commit `0fb54450` · lineage `review-ee9e601fe679cfdc` · 536 líneas · lentes:
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:65-68` | **CRITICAL** | unknown (escalado) | Pendiente de decidir (bloquea la aprobación del slice) |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:29` | WARNING | introduced | Pendiente de decidir |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:212` | WARNING | introduced | Corregido en `ba77553` |
-| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:57-61` | WARNING | introduced | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:57-61` | WARNING | introduced | Corregido en `8da9581` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:43-46` | WARNING | introduced | Corregido en `ba77553` |
 | R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:212` | WARNING | introduced | Corregido en `ba77553` |
 
@@ -164,7 +164,7 @@ Commit `7378026c` · lineage `review-6b0ef5295d092783` · 301 líneas · lentes:
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:67-79` | WARNING | Corregido en `c47bab0` |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:121-123` | SUGGESTION | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:121-123` | SUGGESTION | Corregido en `45a0ae4` |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:10-17` | SUGGESTION | Pendiente de decidir |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:74-75` | WARNING | Corregido en `c47bab0` |
 
@@ -179,7 +179,7 @@ Commit `0d233ba` · lineage `review-287d370337cb6fc8` · 286 líneas (2 paths) �
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:180-193` | WARNING | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:180-193` | WARNING | Corregido en `8da9581` |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:44` | WARNING | Pendiente de decidir |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:195` | WARNING | Corregido en `db337d1` |
 
@@ -228,11 +228,11 @@ Commit `bab1dc6` · lineage `review-eaa40473e83f1516` · 622 líneas (1 path) ·
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:90-94` | SUGGESTION | Pendiente de decidir |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:141-154` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:141-154` | WARNING | Corregido en `45a0ae4` |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:365-373` | SUGGESTION | Pendiente de decidir |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:236-247` | WARNING | Pendiente de decidir |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:141-154` | WARNING | Pendiente de decidir |
-| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:278-280` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:236-247` | WARNING | Corregido en `45a0ae4` |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:141-154` | WARNING | Corregido en `45a0ae4` |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:278-280` | WARNING | Corregido en `45a0ae4` |
 | R3-004 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:366-374` | WARNING | Corregido en `f0d238f` |
 
 - **R2-001** · *"LibraryFileListRow.Song declares and populates localCount, but no consumer reads it; only localIndex is used. This dead row payload falsely suggests count-dependent row behavior and should be removed or actually used."*
@@ -252,7 +252,7 @@ Commit `cfae1cc` · lineage `review-16300cf5ac3727c5` · 607 líneas (1 path) ·
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:217-222` | WARNING | Corregido en `f0d238f` |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:212` | SUGGESTION | Pendiente de decidir |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:83-87` | WARNING | Corregido en `2d090fb` |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:81` | SUGGESTION | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:81` | SUGGESTION | Corregido en `45a0ae4` |
 
 - **R2-001** · *"The playlist card derives its duration from the raw songEntities collection but derives its count and collage from the filtered songs collection produced by mapNotNull { it.toSongItem() }. Any entity rejected by conversion can therefore contribute to the duration while being omitted from the count and artwork, splitting one card's displayed state across two populations and obscuring its intended composition."*
 - **R2-002** · *"reducedMotion is threaded from LibraryPlaylistsTab through the PlaylistCard call into this parameter, but PlaylistCard never reads it and the entry composable has no other use for it. The dead plumbing falsely advertises reduced-motion support and should either control the card's motion behavior or be removed."*
