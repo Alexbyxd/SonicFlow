@@ -31,6 +31,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,12 +66,10 @@ class PlayerSharedViewModel @Inject constructor(
         bgScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }
 
-    // Local custom playlists backing flow (OuterTune style)
-    val localPlaylistsFlow = playlistDao.getAllPlaylists().stateIn(
-        bgScope,
-        SharingStarted.WhileSubscribed(5000),
-        emptyList()
-    )
+    // Local custom playlists backing flow (OuterTune style). Deliberately not a StateFlow:
+    // a synthetic initial empty list would be indistinguishable from a genuinely empty
+    // database, so collectors start from their own initial value instead.
+    val localPlaylistsFlow: Flow<List<PlaylistEntity>> = playlistDao.getAllPlaylists()
 
     // Song library state. Declared before the recap flow because the recap
     // combines history events with the local song album ids.
