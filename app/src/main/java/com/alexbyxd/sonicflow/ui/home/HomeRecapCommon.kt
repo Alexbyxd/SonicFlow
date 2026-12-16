@@ -22,9 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -124,6 +122,15 @@ internal fun CountUpText(
     )
 }
 
+/**
+ * Baseline fraction of a bar before it rises, kept non-zero by design so an
+ * empty hour or day still shows a small visible stub instead of collapsing.
+ */
+private const val STARTING_BAR_FRACTION = 0.06f
+
+/** Rise time of a bar from [STARTING_BAR_FRACTION] to its target fraction. */
+private const val BAR_RISE_DURATION_MS = 900
+
 @Composable
 internal fun animatedBarFraction(
     target: Float,
@@ -131,20 +138,19 @@ internal fun animatedBarFraction(
     reducedMotion: Boolean,
     key: Any?
 ): Float {
+    // Reduced motion starts already risen; otherwise `remember` starts at false and
+    // the only state change is the post-delay `started = true` below.
     var started by remember(key, reducedMotion) { mutableStateOf(reducedMotion) }
     LaunchedEffect(key, reducedMotion) {
-        if (reducedMotion) {
-            started = true
-        } else {
-            started = false
+        if (!reducedMotion) {
             delay(delayMillis.toLong())
             started = true
         }
     }
     val value by animateFloatAsState(
-        targetValue = if (started) target else 0.06f,
+        targetValue = if (started) target else STARTING_BAR_FRACTION,
         animationSpec = tween(
-            durationMillis = if (reducedMotion) 0 else 900,
+            durationMillis = if (reducedMotion) 0 else BAR_RISE_DURATION_MS,
             easing = FastOutSlowInEasing
         ),
         label = "recapBarValue"
@@ -152,63 +158,54 @@ internal fun animatedBarFraction(
     return if (reducedMotion) target else value
 }
 
-internal fun recentSongItem(song: RecapRecentSong): SongItem? {
-    val mediaId = song.songId.toLongOrNull() ?: return null
-    return SongItem(
-        mediaId,
-        song.title,
-        song.artist,
-        -1L,
-        song.thumbnailUrl,
-        0L,
-        System.currentTimeMillis() / 1000
-    )
-}
+/** Media id sentinel for an artwork carrier that does not represent a playable row. */
+internal const val NO_MEDIA_ID = -1L
 
-/** Blends two theme colours channel-wise, like CSS `color-mix`. */
-internal fun blendColors(from: Color, to: Color, fraction: Float): Color {
-    val t = fraction.coerceIn(0f, 1f)
-    return Color(
-        red = from.red + (to.red - from.red) * t,
-        green = from.green + (to.green - from.green) * t,
-        blue = from.blue + (to.blue - from.blue) * t,
-        alpha = from.alpha + (to.alpha - from.alpha) * t
-    )
-}
+/** Album id sentinel for an artwork carrier whose cover is not keyed by an album. */
+internal const val NO_ALBUM_ID = -1L
+
+/** Duration sentinel for an artwork carrier, which is never played. */
+internal const val NO_DURATION = 0L
+
+/** Deterministic dateAdded for an artwork carrier: never the wall clock, never read. */
+private const val ARTWORK_DATE_ADDED = 0L
 
 /**
- * Resolves a pill/check/badge background that keeps white text at WCAG AA
- * (4.5:1) for any cover palette. Candidates are tried in this order:
- * 1. `blendColors(accent, background, 0.38f)` (38% accent over the background).
- * 2. If contrast with white is still below 4.5:1, blend 55%..100% of the
- *    accent into `scrim` in 0.05 steps and take the first passing candidate.
- * 3. If none pass, darken the opaque scrim toward black until white text
- *    reaches 4.5:1.
+ * Builds the [SongItem] that exists ONLY to feed the artwork path
+ * (`SongArtworkImage` / `SongArtwork`).
+ *
+ * The artwork consumer reads exactly: `id` (cache key), `path` (the local
+ * thumbnail path the bitmap is decoded from) and `artworkUrl` (the online cover
+ * fallback); `albumId` selects MediaStore album art when positive. Everything
+ * else is an explicit sentinel or deterministic value, because a recap card
+ * never plays or persists this item: [NO_MEDIA_ID]/[NO_ALBUM_ID]/[NO_DURATION]
+ * as needed and [ARTWORK_DATE_ADDED], never the wall clock.
  */
-internal fun accentForWhiteText(accent: Color, background: Color, scrim: Color): Color {
-    val opaqueBackground = background.compositeOver(Color.Black)
-    fun contrastWithWhite(color: Color): Float {
-        val opaqueColor = color.compositeOver(opaqueBackground)
-        return 1.05f / (opaqueColor.luminance() + 0.05f)
-    }
-    val initial = blendColors(accent, background, 0.38f)
-    if (contrastWithWhite(initial) >= 4.5f) return initial
-    var step = 0.55f
-    while (step <= 1f) {
-        val candidate = blendColors(accent, scrim, step)
-        if (contrastWithWhite(candidate) >= 4.5f) return candidate
-        step += 0.05f
-    }
-    val opaqueScrim = scrim.compositeOver(opaqueBackground)
-    var darken = 0.05f
-    var fallback = opaqueScrim
-    while (contrastWithWhite(fallback) < 4.5f) {
-        fallback = if (darken >= 1f) {
-            Color.Black
-        } else {
-            blendColors(opaqueScrim, Color.Black, darken)
-        }
-        darken += 0.05f
-    }
-    return fallback
+internal fun artworkSongItem(
+    mediaId: Long = NO_MEDIA_ID,
+    title: String,
+    artist: String = "",
+    albumId: Long = NO_ALBUM_ID,
+    thumbnailUrl: String? = null,
+    artworkUrl: String? = null
+): SongItem = SongItem(
+    id = mediaId,
+    rawTitle = title,
+    rawArtist = artist,
+    albumId = albumId,
+    path = thumbnailUrl,
+    duration = NO_DURATION,
+    dateAdded = ARTWORK_DATE_ADDED
+).apply {
+    this.artworkUrl = artworkUrl
+}
+
+internal fun recentSongItem(song: RecapRecentSong): SongItem? {
+    val mediaId = song.songId.toLongOrNull() ?: return null
+    return artworkSongItem(
+        mediaId = mediaId,
+        title = song.title,
+        artist = song.artist,
+        thumbnailUrl = song.thumbnailUrl
+    )
 }

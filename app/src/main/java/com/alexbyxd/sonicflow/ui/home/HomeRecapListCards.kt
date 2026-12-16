@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.ui.accentForWhiteText
 import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
 import com.alexbyxd.sonicflow.ui.artworkInitial
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
@@ -56,6 +57,7 @@ import com.alexbyxd.sonicflow.viewmodel.RecapAlbumStat
 import com.alexbyxd.sonicflow.viewmodel.RecapNewArtist
 import com.alexbyxd.sonicflow.viewmodel.RecapPeriod
 import com.alexbyxd.sonicflow.viewmodel.RecapRecentSong
+import com.alexbyxd.sonicflow.viewmodel.RecapRelativeTime
 import com.alexbyxd.sonicflow.viewmodel.RecapTrackStat
 
 @Composable
@@ -86,17 +88,11 @@ internal fun TopAlbumsCard(
                             .background(colors.surfaceContainerHigh)
                     ) {
                         val albumSong = remember(album.albumId, albumName, album.thumbnailUrl) {
-                            SongItem(
-                                -1L,
-                                albumName,
-                                "",
-                                album.albumId,
-                                null,
-                                0L,
-                                0L
-                            ).apply {
+                            artworkSongItem(
+                                title = albumName,
+                                albumId = album.albumId,
                                 artworkUrl = album.thumbnailUrl?.takeIf { it.startsWith("http") }
-                            }
+                            )
                         }
                         SongArtworkImage(
                             song = albumSong,
@@ -215,22 +211,11 @@ private fun LoopColumn(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    if (accent) {
-                        CountUpText(
-                            target = song.playCount,
-                            reducedMotion = reducedMotion,
-                            color = colors.primary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    } else {
-                        Text(
-                            text = "1×",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.onSurfaceVariant
-                        )
-                    }
+                    LoopCountLabel(
+                        playCount = song.playCount,
+                        accent = accent,
+                        reducedMotion = reducedMotion
+                    )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 val target = (song.playCount.toFloat() / maxCount.coerceAtLeast(1))
@@ -269,6 +254,42 @@ private fun LoopColumn(
                 }
             }
         }
+    }
+}
+
+/** Single count format for a loop column entry. */
+private fun playCountLabel(playCount: Int): String = "${playCount}×"
+
+/**
+ * Count label for a [LoopColumn] entry. It always derives from the song's own
+ * [playCount], never from the column's visual accent, so the label and the bar
+ * width below cannot disagree. A single play renders the static "1×" badge;
+ * repeated plays use the animated counter. [accent] only picks the styling.
+ */
+@Composable
+private fun LoopCountLabel(
+    playCount: Int,
+    accent: Boolean,
+    reducedMotion: Boolean
+) {
+    val colors = MaterialTheme.colorScheme
+    val color = if (accent) colors.primary else colors.onSurfaceVariant
+    val fontWeight = if (accent) FontWeight.ExtraBold else FontWeight.Bold
+    if (playCount <= 1) {
+        Text(
+            text = playCountLabel(playCount),
+            fontSize = 12.sp,
+            fontWeight = fontWeight,
+            color = color
+        )
+    } else {
+        CountUpText(
+            target = playCount,
+            reducedMotion = reducedMotion,
+            color = color,
+            fontSize = 12.sp,
+            fontWeight = fontWeight
+        )
     }
 }
 
@@ -383,7 +404,7 @@ private fun NewArtistRow(artist: RecapNewArtist, reducedMotion: Boolean) {
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = relativeTimeLabel(artist.relativeTimeKey, artist.daysAgo),
+            text = relativeTimeLabel(artist.relativeTime, artist.daysAgo),
             fontSize = 11.sp,
             color = colors.onSurfaceVariant
         )
@@ -391,11 +412,12 @@ private fun NewArtistRow(artist: RecapNewArtist, reducedMotion: Boolean) {
 }
 
 @Composable
-private fun relativeTimeLabel(key: String, daysAgo: Int): String = when (key) {
-    "today" -> stringResource(R.string.recap_time_today)
-    "yesterday" -> stringResource(R.string.recap_time_yesterday)
-    else -> stringResource(R.string.recap_time_days_ago, daysAgo)
-}
+private fun relativeTimeLabel(relativeTime: RecapRelativeTime, daysAgo: Int): String =
+    when (relativeTime) {
+        RecapRelativeTime.TODAY -> stringResource(R.string.recap_time_today)
+        RecapRelativeTime.YESTERDAY -> stringResource(R.string.recap_time_yesterday)
+        RecapRelativeTime.DAYS_AGO -> stringResource(R.string.recap_time_days_ago, daysAgo)
+    }
 
 @Composable
 internal fun ListenAgainCard(
@@ -419,6 +441,8 @@ internal fun ListenAgainCard(
             Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 data.recentSongs.take(5).forEach { song ->
                     val isPlaying = currentSong?.id?.toString() == song.songId
+                    val playActionLabel = stringResource(R.string.recap_play_song, song.title)
+                    // The whole row is the single click target; the play badge is decorative.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -427,7 +451,7 @@ internal fun ListenAgainCard(
                                 if (isPlaying) colors.surfaceContainerHigh.copy(alpha = 0.7f)
                                 else Color.Transparent
                             )
-                            .clickable { onPlay(song) }
+                            .clickable(onClickLabel = playActionLabel) { onPlay(song) }
                             .padding(horizontal = 2.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -459,7 +483,7 @@ internal fun ListenAgainCard(
                             )
                             Text(
                                 text = "${song.artist} · ${
-                                    relativeTimeLabel(song.relativeTimeKey, song.daysAgo)
+                                    relativeTimeLabel(song.relativeTime, song.daysAgo)
                                 }",
                                 fontSize = 11.sp,
                                 color = colors.onSurfaceVariant,
@@ -472,13 +496,12 @@ internal fun ListenAgainCard(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(if (isPlaying) darkAccent else colors.surfaceContainerHigh)
-                                .clickable { onPlay(song) },
+                                .background(if (isPlaying) darkAccent else colors.surfaceContainerHigh),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
-                                contentDescription = stringResource(R.string.recap_play_song, song.title),
+                                contentDescription = null,
                                 tint = if (isPlaying) Color.White else colors.onSurface,
                                 modifier = Modifier.size(18.dp)
                             )

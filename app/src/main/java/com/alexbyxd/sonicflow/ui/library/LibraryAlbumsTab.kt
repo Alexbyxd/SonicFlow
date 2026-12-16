@@ -1,5 +1,6 @@
 package com.alexbyxd.sonicflow.ui.library
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
@@ -61,8 +64,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.ui.accentForWhiteText
 import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
 import com.alexbyxd.sonicflow.ui.artworkInitial
+import com.alexbyxd.sonicflow.ui.blendColors
 import com.alexbyxd.sonicflow.viewmodel.CatalogAlbum
 import com.alexbyxd.sonicflow.viewmodel.CatalogArtist
 import com.alexbyxd.sonicflow.viewmodel.CatalogSong
@@ -71,6 +76,36 @@ internal enum class AlbumView {
     ALBUMS,
     ARTISTS
 }
+
+private val AlbumView.labelRes: Int
+    @StringRes
+    get() = when (this) {
+        AlbumView.ALBUMS -> R.string.library_tab_albums
+        AlbumView.ARTISTS -> R.string.library_tab_artists
+    }
+
+// Vinyl and sleeve press tuning, named by visual role.
+private const val VINYL_ROTATION_DEGREES = 360f
+private const val VINYL_ROTATION_DURATION_MS = 16000
+private const val VINYL_PRESS_SCALE = 1.03f
+private const val VINYL_PRESS_ROTATION_DEGREES = 28f
+private const val SLEEVE_PRESS_SCALE = 0.97f
+private const val SLEEVE_PRESS_SHIFT_FRACTION = -0.10f
+private const val PRESS_ANIMATION_DURATION_MS = 360
+private const val VINYL_OFFSET_X_FRACTION = 0.30f
+private val VINYL_OFFSET_X = 9.dp
+private const val VINYL_OFFSET_Y_FRACTION = 0.15f
+private const val VINYL_DIAMETER_FRACTION = 0.70f
+private const val VINYL_GROOVE_COUNT = 5
+private const val VINYL_GROOVE_START_FRACTION = 0.30f
+private const val VINYL_GROOVE_STEP_FRACTION = 0.12f
+private const val VINYL_GROOVE_ALPHA = 0.10f
+private const val VINYL_LABEL_FRACTION = 0.34f
+private const val VINYL_LABEL_ALPHA = 0.85f
+private const val VINYL_LABEL_RING_FRACTION = 0.12f
+private const val VINYL_LABEL_RING_ALPHA = 0.75f
+private const val VINYL_CENTER_HOLE_FRACTION = 0.04f
+private const val SWITCH_SELECTED_BLEND_FRACTION = 0.30f
 
 @Composable
 internal fun AlbumsTabContent(
@@ -93,10 +128,7 @@ internal fun AlbumsTabContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringResource(
-                    if (albumView == AlbumView.ALBUMS) R.string.library_tab_albums
-                    else R.string.library_tab_artists
-                ).uppercase(),
+                text = stringResource(albumView.labelRes).uppercase(),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.6.sp,
@@ -110,30 +142,9 @@ internal fun AlbumsTabContent(
 
         if (albumView == AlbumView.ALBUMS) {
             if (albums.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.library_albums_empty),
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                AlbumTabEmptyState(R.string.library_albums_empty)
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 160.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
+                AlbumGrid {
                     gridItems(albums, key = { it.albumId }) { album ->
                         val coverSong = album.coverSongId?.let { songsById[it] }
                         AlbumTile(
@@ -148,30 +159,9 @@ internal fun AlbumsTabContent(
             }
         } else {
             if (artists.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.library_artists_empty),
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                AlbumTabEmptyState(R.string.library_artists_empty)
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 160.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
+                AlbumGrid {
                     gridItems(artists, key = { it.name }) { artist ->
                         val coverSong = artist.coverSongId?.let { songsById[it] }
                         ArtistTile(
@@ -185,6 +175,38 @@ internal fun AlbumsTabContent(
             }
         }
     }
+}
+
+@Composable
+private fun ColumnScope.AlbumTabEmptyState(@StringRes messageRes: Int) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = stringResource(messageRes),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.AlbumGrid(content: LazyGridScope.() -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 160.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content
+    )
 }
 
 @Composable
@@ -205,20 +227,21 @@ private fun AlbumViewSwitch(
     ) {
         views.forEach { view ->
             val isSelected = view == selected
-            val labelRes = if (view == AlbumView.ALBUMS) R.string.library_tab_albums
-            else R.string.library_tab_artists
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(
-                        if (isSelected) blendColors(colors.surfaceContainer, colors.primary, 0.30f)
-                        else Color.Transparent
+                        if (isSelected) {
+                            blendColors(colors.surfaceContainer, colors.primary, SWITCH_SELECTED_BLEND_FRACTION)
+                        } else {
+                            Color.Transparent
+                        }
                     )
                     .clickable { onSelect(view) }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = stringResource(labelRes),
+                    text = stringResource(view.labelRes),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
@@ -249,9 +272,9 @@ private fun AlbumTile(
         val transition = rememberInfiniteTransition(label = "albumVinyl")
         val value by transition.animateFloat(
             initialValue = 0f,
-            targetValue = 360f,
+            targetValue = VINYL_ROTATION_DEGREES,
             animationSpec = infiniteRepeatable(
-                tween(16000, easing = LinearEasing),
+                tween(VINYL_ROTATION_DURATION_MS, easing = LinearEasing),
                 RepeatMode.Restart
             ),
             label = "albumVinylAngle"
@@ -259,13 +282,13 @@ private fun AlbumTile(
         value
     }
     val shiftFraction by animateFloatAsState(
-        targetValue = if (reducedMotion) 0f else if (pressed) -0.10f else 0f,
-        animationSpec = tween(if (reducedMotion) 0 else 360, easing = FastOutSlowInEasing),
+        targetValue = if (reducedMotion) 0f else if (pressed) SLEEVE_PRESS_SHIFT_FRACTION else 0f,
+        animationSpec = tween(if (reducedMotion) 0 else PRESS_ANIMATION_DURATION_MS, easing = FastOutSlowInEasing),
         label = "albumSleeveShift"
     )
     val coverScale by animateFloatAsState(
-        targetValue = if (reducedMotion) 1f else if (pressed) 0.97f else 1f,
-        animationSpec = tween(if (reducedMotion) 0 else 360, easing = FastOutSlowInEasing),
+        targetValue = if (reducedMotion) 1f else if (pressed) SLEEVE_PRESS_SCALE else 1f,
+        animationSpec = tween(if (reducedMotion) 0 else PRESS_ANIMATION_DURATION_MS, easing = FastOutSlowInEasing),
         label = "albumSleeveScale"
     )
 
@@ -286,11 +309,11 @@ private fun AlbumTile(
             // Vinyl peeks from behind the sleeve and spins slowly while idle.
             Box(
                 modifier = Modifier
-                    .offset(x = width * 0.30f + 9.dp, y = height * 0.15f)
-                    .size(width * 0.70f)
+                    .offset(x = width * VINYL_OFFSET_X_FRACTION + VINYL_OFFSET_X, y = height * VINYL_OFFSET_Y_FRACTION)
+                    .size(width * VINYL_DIAMETER_FRACTION)
                     .graphicsLayer {
-                        rotationZ = if (reducedMotion) 0f else idleRotation + if (pressed) 28f else 0f
-                        val pressScale = if (reducedMotion) 1f else if (pressed) 1.03f else 1f
+                        rotationZ = if (reducedMotion) 0f else idleRotation + if (pressed) VINYL_PRESS_ROTATION_DEGREES else 0f
+                        val pressScale = if (reducedMotion) 1f else if (pressed) VINYL_PRESS_SCALE else 1f
                         scaleX = pressScale
                         scaleY = pressScale
                     }
@@ -298,17 +321,17 @@ private fun AlbumTile(
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val radius = size.minDimension / 2f
                     drawCircle(color = colors.surfaceContainerHighest)
-                    val grooveColor = colors.onSurface.copy(alpha = 0.10f)
-                    for (i in 1..5) {
+                    val grooveColor = colors.onSurface.copy(alpha = VINYL_GROOVE_ALPHA)
+                    for (i in 1..VINYL_GROOVE_COUNT) {
                         drawCircle(
                             color = grooveColor,
-                            radius = radius * (0.30f + i * 0.12f),
+                            radius = radius * (VINYL_GROOVE_START_FRACTION + i * VINYL_GROOVE_STEP_FRACTION),
                             style = Stroke(width = 1.dp.toPx())
                         )
                     }
-                    drawCircle(color = colors.primary.copy(alpha = 0.85f), radius = radius * 0.34f)
-                    drawCircle(color = colors.onPrimary.copy(alpha = 0.75f), radius = radius * 0.12f)
-                    drawCircle(color = colors.background, radius = radius * 0.04f)
+                    drawCircle(color = colors.primary.copy(alpha = VINYL_LABEL_ALPHA), radius = radius * VINYL_LABEL_FRACTION)
+                    drawCircle(color = colors.onPrimary.copy(alpha = VINYL_LABEL_RING_ALPHA), radius = radius * VINYL_LABEL_RING_FRACTION)
+                    drawCircle(color = colors.background, radius = radius * VINYL_CENTER_HOLE_FRACTION)
                 }
             }
             // Sleeve cover slides left on press, revealing the disc.

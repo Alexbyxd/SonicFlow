@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alexbyxd.sonicflow.R
+import com.alexbyxd.sonicflow.ui.accentForWhiteText
 import com.alexbyxd.sonicflow.ui.player.rememberReducedMotion
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import com.alexbyxd.sonicflow.viewmodel.RecapPeriod

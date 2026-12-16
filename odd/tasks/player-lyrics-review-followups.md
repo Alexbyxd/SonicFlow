@@ -4,8 +4,8 @@ Hallazgos **informativos, no bloqueantes** que devolvió el review nativo RDD en
 Ninguno abrió corrección ni reabre su review. El humano decidió guardarlos para más adelante
 definir cuáles se arreglan y cuáles no.
 
-- Estado: **Pase 1, Pase 2 y Pase 3 aplicados** (Pase 1: `c47bab0`, `ba77553`, `f0d238f`; Pase 2: `52ba411`, `2d090fb`, `db337d1`; Pase 3: `406136a`, `8da9581`, `45a0ae4`); el resto sigue pendiente de decidir, por slice y por hallazgo.
-- Detalle de cada pase: `odd/tasks/player-lyrics-pase1-fixes.md`, `odd/tasks/player-lyrics-pase2-fixes.md` y `odd/tasks/player-lyrics-pase3-fixes.md`.
+- Estado: **Pase 1, Pase 2, Pase 3 y Pase 4 aplicados** (Pase 1: `c47bab0`, `ba77553`, `f0d238f`; Pase 2: `52ba411`, `2d090fb`, `db337d1`; Pase 3: `406136a`, `8da9581`, `45a0ae4`; Pase 4: `2b1d916`, `551436b`). No queda ningún hallazgo en "Pendiente de decidir": los que no se arreglaron están marcados con su motivo.
+- Detalle de cada pase: `odd/tasks/player-lyrics-pase1-fixes.md`, `odd/tasks/player-lyrics-pase2-fixes.md`, `odd/tasks/player-lyrics-pase3-fixes.md` y `odd/tasks/player-lyrics-pase4-fixes.md`.
 - Los textos de `Claim` son la cita textual del revisor, sin editar.
 - Los slices se revisaron uno por uno; cada uno tiene su lineage y su commit (el hash puede
   cambiar si se rebasea la rama). Los slices con findings niveles: `WARNING` y `SUGGESTION`.
@@ -62,13 +62,13 @@ Commit `fa325d66` · lineage `review-3874d7f57538968f` · 193 líneas · lentes:
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:178-192` | WARNING | Corregido en `8da9581` |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:154-164` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:154-164` | WARNING | Corregido en `2b1d916` |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:44-51` | WARNING | Corregido en `ba77553` |
-| R2-004 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:133-142` | SUGGESTION | Pendiente de decidir |
-| R2-005 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:143-146` | SUGGESTION | Pendiente de decidir |
+| R2-004 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:133-142` | SUGGESTION | Corregido en `2b1d916` |
+| R2-005 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:143-146` | SUGGESTION | Corregido en `2b1d916` |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:192` | WARNING | Corregido en `db337d1` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:183` | WARNING | Corregido en `db337d1` |
-| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:163` | SUGGESTION | Pendiente de decidir |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:163` | SUGGESTION | Corregido en `2b1d916` |
 
 - **R2-001** · *"The KDoc promises the artboard's color-mix(accent 58%, dark) recipe and WCAG AA contrast for any cover palette, but the code blends only 0.38 toward `background`, starts the retry search at 0.55 toward a different color (`scrim`), and returns `scrim` without checking contrast; the unexplained 0.38, 0.55, and 0.05 constants and the doc/code mismatch obscure the intended color math and can yield a background that neither matches the documented recipe nor satisfies the documented contrast guarantee."*
 - **R2-002** · *"`recentSongItem` constructs `SongItem` with seven positional arguments, including unexplained literals `-1L`, `0L`, and a seconds-valued timestamp; the call site does not name which fields those represent, so a field reorder or timestamp-unit change would silently populate the wrong fields."*
@@ -86,8 +86,8 @@ Commit `812946dc` · lineage `review-48ba10268b4ae637` · 645 líneas · lentes:
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:519` | WARNING | Corregido en `8da9581` |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:459-469` | SUGGESTION | Pendiente de decidir |
-| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:620` | SUGGESTION | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:459-469` | SUGGESTION | Corregido en `2b1d916` |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:620` | SUGGESTION | Corregido en `2b1d916` |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:202-242` | WARNING | Corregido en `ba77553` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:479-499` | WARNING | Corregido en `ba77553` |
 | R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapStatsCards.kt:218-224` | SUGGESTION | Corregido en `ba77553` |
@@ -105,13 +105,13 @@ Commit `347fa214` (antes de rebase `347fa214`) · lineage `review-16785de69be8d4
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:84-95` | WARNING | Pendiente de decidir |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:214-232` | WARNING | Pendiente de decidir |
-| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:390-395` | SUGGESTION | Pendiente de decidir |
-| R2-004 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:427-473` | SUGGESTION | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:84-95` | WARNING | Corregido en `2b1d916` |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:214-232` | WARNING | Corregido en `2b1d916` |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:390-395` | SUGGESTION | Corregido en `2b1d916` |
+| R2-004 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:427-473` | SUGGESTION | Corregido en `2b1d916` |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:75-76` | WARNING | Corregido en `ba77553` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:348` | WARNING | Corregido en `ba77553` |
-| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:61` | SUGGESTION | Pendiente de decidir |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapListCards.kt:61` | SUGGESTION | No se arregla (decisión de triage: sin infra androidTest/Compose) |
 
 - **R2-001** · *"TopAlbumsCard constructs a throwaway SongItem using positional sentinel values (-1L, empty artist, null fields, 0L durations) and then mutates artworkUrl solely to feed SongArtworkImage. This obscures which fields the artwork path actually depends on and couples album cover rendering to unrelated SongItem shape; a future SongItem field change can silently alter cover behavior. Prefer a dedicated artwork model or named factory."*
 - **R2-002** · *"LoopColumn's `accent` boolean changes both styling and data presentation: non-accent columns hardcode the label \"1×\", while the bar width below always uses song.playCount and maxCount is computed across both loop and once lists. This splits the once-only invariant between model data and a UI literal. If a once entry ever has playCount != 1, label and bar disagree; if the invariant is guaranteed, the hardcoded label and onceSongs max calculation are duplicated. Use song.playCount consistently or separate visual accent from count formatting."*
@@ -127,8 +127,8 @@ Commit `0fb54450` · lineage `review-ee9e601fe679cfdc` · 536 líneas · lentes:
 
 | ID | Lente | Ubicación | Severidad | Causalidad | Estado |
 | --- | --- | --- | --- | --- | --- |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:65-68` | **CRITICAL** | unknown (escalado) | Pendiente de decidir (bloquea la aprobación del slice) |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:29` | WARNING | introduced | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:65-68` | **CRITICAL** | unknown (escalado) | Corregido en el re-review del slice 7 (`59e3c31`) |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:29` | WARNING | introduced | Corregido en el re-review del slice 7 (`59e3c31`) |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:212` | WARNING | introduced | Corregido en `ba77553` |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:57-61` | WARNING | introduced | Corregido en `8da9581` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:43-46` | WARNING | introduced | Corregido en `ba77553` |
@@ -148,7 +148,7 @@ R3-001 (CRITICAL, escalado) **corregido**: `HomeRecapContent` recibe `onOpenLibr
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:224` | WARNING | Corregido en `ba77553` |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:43-46` | SUGGESTION | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeScreen.kt:43-46` | SUGGESTION | Cubierto en `ba77553` (BottomNavScrollGate con thresholdPx nombrado) |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:157-159` | WARNING | Corregido en `ba77553` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapContent.kt:223-224` | WARNING | Corregido en `ba77553` |
 
@@ -165,7 +165,7 @@ Commit `7378026c` · lineage `review-6b0ef5295d092783` · 301 líneas · lentes:
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:67-79` | WARNING | Corregido en `c47bab0` |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:121-123` | SUGGESTION | Corregido en `45a0ae4` |
-| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:10-17` | SUGGESTION | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:10-17` | SUGGESTION | Documentado en `551436b` (el campo se usa para ordenar la búsqueda) |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/LibraryCatalog.kt:74-75` | WARNING | Corregido en `c47bab0` |
 
 - **R2-001** · *"The album-artist selection policy is hidden in a multi-stage comparator chain and lacks a deterministic final tie-break for case variants. When two trimmed names such as \"Zed\" and \"ZED\" have equal counts, their lowercase keys compare equal, so the selected spelling depends on the input song order. Document and extract the policy and add an explicit raw-name tie-breaker; the existing album test has only one artist per album and does not expose this behavior."*
@@ -180,7 +180,7 @@ Commit `0d233ba` · lineage `review-287d370337cb6fc8` · 286 líneas (2 paths) �
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:180-193` | WARNING | Corregido en `8da9581` |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:44` | WARNING | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:44` | WARNING | No reproduce en `07c1026` (todos los helpers tienen call site) |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:195` | WARNING | Corregido en `db337d1` |
 
 - **R2-001** · *"The KDoc promises the artboard's `color-mix(accent 58%, dark)`, but `blendColors(accent, background, 0.38f)` yields 62% accent and 38% background; after failure, the code jumps to 0.55 toward a different `scrim` and never checks fractions 0.39-0.54. Neither the changed blend target nor the gap is documented, so the intended selected-tab color path is ambiguous and visual tuning can silently alter the contrast behavior."*
@@ -196,7 +196,7 @@ Commit `4a0c62f` · lineage `review-3dc03415d12ecf90` · 252 líneas (1 path) ·
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:108` | WARNING | Corregido en `f0d238f` |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:174` | WARNING | Corregido en `2d090fb` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:108` | SUGGESTION | Corregido en `f0d238f` |
-| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:143` | SUGGESTION | Pendiente de decidir |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:143` | SUGGESTION | No se arregla (decisión de triage: sin infra androidTest/Compose) |
 
 - **R2-001** · *"The search field uses inconsistent predicates for emptiness: the placeholder is shown only when `query.isEmpty()`, while the result hint and clear action are shown only when `query.isNotBlank()`. A whitespace-only query satisfies neither branch, leaving a visually blank field with no result count and no clear affordance, which obscures the active query state."*
 - **R3-001** · *"The LazyColumn uses song.id as its sole stable key without enforcing or documenting uniqueness in hits. If a catalog search result list contains two hits for the same song id, Compose throws an IllegalArgumentException for duplicate keys before rendering any rows."*
@@ -209,9 +209,9 @@ Commit `c9dd8c7` · lineage `review-8f745718a3036ab4` · 472 líneas (1 path) ·
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:110-185` | SUGGESTION | Pendiente de decidir |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:207-208` | SUGGESTION | Pendiente de decidir |
-| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:286-295` | SUGGESTION | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:110-185` | SUGGESTION | Corregido en `551436b` |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:207-208` | SUGGESTION | Corregido en `551436b` |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:286-295` | SUGGESTION | Corregido en `551436b` |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:451` | WARNING | Corregido en `f0d238f` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryAlbumsTab.kt:442` | SUGGESTION | Corregido en `f0d238f` |
 
@@ -227,9 +227,9 @@ Commit `bab1dc6` · lineage `review-eaa40473e83f1516` · 622 líneas (1 path) ·
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:90-94` | SUGGESTION | Pendiente de decidir |
+| R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:90-94` | SUGGESTION | Corregido en `551436b` |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:141-154` | WARNING | Corregido en `45a0ae4` |
-| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:365-373` | SUGGESTION | Pendiente de decidir |
+| R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:365-373` | SUGGESTION | Corregido en `551436b` |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:236-247` | WARNING | Corregido en `45a0ae4` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:141-154` | WARNING | Corregido en `45a0ae4` |
 | R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryFilesTab.kt:278-280` | WARNING | Corregido en `45a0ae4` |
@@ -250,7 +250,7 @@ Commit `cfae1cc` · lineage `review-16300cf5ac3727c5` · 607 líneas (1 path) ·
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:217-222` | WARNING | Corregido en `f0d238f` |
-| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:212` | SUGGESTION | Pendiente de decidir |
+| R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:212` | SUGGESTION | Corregido en `551436b` |
 | R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:83-87` | WARNING | Corregido en `2d090fb` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:81` | SUGGESTION | Corregido en `45a0ae4` |
 

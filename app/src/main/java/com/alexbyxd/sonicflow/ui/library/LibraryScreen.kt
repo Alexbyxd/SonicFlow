@@ -62,6 +62,7 @@ import com.alexbyxd.sonicflow.MainActivity
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.ui.SongActionsBottomSheet
+import com.alexbyxd.sonicflow.ui.accentForWhiteText
 import com.alexbyxd.sonicflow.ui.player.rememberReducedMotion
 import com.alexbyxd.sonicflow.viewmodel.CatalogSearchHit
 import com.alexbyxd.sonicflow.viewmodel.LibraryCatalog
@@ -285,8 +286,7 @@ fun LibraryScreen(
                         when (activeTab) {
                             LibraryTab.PLAYLISTS -> LibraryPlaylistsTab(
                                 viewModel = viewModel,
-                                artworkUrls = artworkUrls,
-                                reducedMotion = reducedMotion
+                                artworkUrls = artworkUrls
                             )
 
                             LibraryTab.ALBUMS -> AlbumsTabContent(

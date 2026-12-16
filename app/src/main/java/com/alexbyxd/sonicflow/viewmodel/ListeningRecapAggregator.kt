@@ -10,6 +10,9 @@ import kotlin.math.roundToInt
  */
 enum class RecapPeriod { TODAY, WEEK, MONTH }
 
+/** Relative time bucket of a recap entry, localized by the UI. */
+enum class RecapRelativeTime { TODAY, YESTERDAY, DAYS_AGO }
+
 /** One play event, already mapped from the database row (plus the album id). */
 data class RecapEvent(
     val songId: String,
@@ -68,7 +71,8 @@ data class RecapNewArtist(
     val artist: String,
     val firstPlayedAt: Long,
     val daysAgo: Int,
-    val relativeTimeKey: String,
+    /** Localized by the UI; [daysAgo] carries the distance for [RecapRelativeTime.DAYS_AGO]. */
+    val relativeTime: RecapRelativeTime,
     val thumbnailUrl: String?
 )
 
@@ -79,8 +83,8 @@ data class RecapRecentSong(
     val thumbnailUrl: String?,
     val lastPlayedAt: Long,
     val daysAgo: Int,
-    /** "today", "yesterday" or "days_ago" (localized by the UI). */
-    val relativeTimeKey: String
+    /** Localized by the UI; [daysAgo] carries the distance for [RecapRelativeTime.DAYS_AGO]. */
+    val relativeTime: RecapRelativeTime
 )
 
 data class RecapAggregation(
@@ -293,7 +297,7 @@ object ListeningRecapAggregator {
         periodEvents.groupBy { it.songId }
             .map { (songId, events) ->
                 val latest = events.maxByOrNull { it.timestamp }!!
-                val (key, daysAgo) = relativeTime(latest.timestamp, now, timeZone)
+                val (relativeTime, daysAgo) = relativeTime(latest.timestamp, now, timeZone)
                 RecapRecentSong(
                     songId = songId,
                     title = latest.title,
@@ -301,7 +305,7 @@ object ListeningRecapAggregator {
                     thumbnailUrl = latestCoverUrl(events),
                     lastPlayedAt = latest.timestamp,
                     daysAgo = daysAgo,
-                    relativeTimeKey = key
+                    relativeTime = relativeTime
                 )
             }
             .sortedWith(compareByDescending<RecapRecentSong> { it.lastPlayedAt }.thenBy { it.title })
@@ -319,12 +323,12 @@ object ListeningRecapAggregator {
                 if (firstPlayedAt < window.start || firstPlayedAt >= window.endExclusive) {
                     return@mapNotNull null
                 }
-                val (key, daysAgo) = relativeTime(firstPlayedAt, now, timeZone)
+                val (relativeTime, daysAgo) = relativeTime(firstPlayedAt, now, timeZone)
                 RecapNewArtist(
                     artist = artist,
                     firstPlayedAt = firstPlayedAt,
                     daysAgo = daysAgo,
-                    relativeTimeKey = key,
+                    relativeTime = relativeTime,
                     thumbnailUrl = latestCoverUrl(events)
                 )
             }
@@ -350,14 +354,18 @@ object ListeningRecapAggregator {
         return streak
     }
 
-    private fun relativeTime(timestamp: Long, now: Long, timeZone: TimeZone): Pair<String, Int> {
+    private fun relativeTime(
+        timestamp: Long,
+        now: Long,
+        timeZone: TimeZone
+    ): Pair<RecapRelativeTime, Int> {
         val start = startOfDay(timestamp, timeZone)
         val today = startOfDay(now, timeZone)
         val days = daysBetween(start, today, timeZone)
         return when {
-            days <= 0 -> "today" to 0
-            days == 1 -> "yesterday" to 1
-            else -> "days_ago" to days
+            days <= 0 -> RecapRelativeTime.TODAY to 0
+            days == 1 -> RecapRelativeTime.YESTERDAY to 1
+            else -> RecapRelativeTime.DAYS_AGO to days
         }
     }
 

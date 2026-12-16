@@ -3,27 +3,18 @@ package com.alexbyxd.sonicflow.ui.home
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import com.alexbyxd.sonicflow.ui.home.accentForWhiteText as homeAccentForWhiteText
-import com.alexbyxd.sonicflow.ui.library.accentForWhiteText as libraryAccentForWhiteText
+import com.alexbyxd.sonicflow.ui.accentForWhiteText
+import com.alexbyxd.sonicflow.ui.blendColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * T7 — accentForWhiteText must measure contrast on the opaque composite and
- * must never return a color that leaves white text below WCAG AA (4.5:1),
- * in both the home and library copies.
+ * T15 — the single shared accentForWhiteText must measure contrast on the
+ * opaque composite and must never return a color that leaves white text below
+ * WCAG AA (4.5:1).
  */
 class AccentContrastTest {
-
-    private val implementations: List<Pair<String, (Color, Color, Color) -> Color>> = listOf(
-        "home" to { accent, background, scrim ->
-            homeAccentForWhiteText(accent, background, scrim)
-        },
-        "library" to { accent, background, scrim ->
-            libraryAccentForWhiteText(accent, background, scrim)
-        }
-    )
 
     private fun contrastWithWhite(color: Color): Float =
         1.05f / (color.luminance() + 0.05f)
@@ -40,14 +31,12 @@ class AccentContrastTest {
         val scrim = Color.Black
         val expected = blendColors(accent, background, 0.38f)
 
-        for ((name, accentForWhiteText) in implementations) {
-            val result = accentForWhiteText(accent, background, scrim)
-            assertEquals("$name should keep the initial 0.38 blend", expected, result)
-            assertTrue(
-                "$name returned $result with contrast ${contrastWithWhite(result)}",
-                contrastWithWhite(result) >= 4.5f
-            )
-        }
+        val result = accentForWhiteText(accent, background, scrim)
+        assertEquals("should keep the initial 0.38 blend", expected, result)
+        assertTrue(
+            "returned $result with contrast ${contrastWithWhite(result)}",
+            contrastWithWhite(result) >= 4.5f
+        )
     }
 
     @Test
@@ -60,14 +49,12 @@ class AccentContrastTest {
         )
 
         for (scrim in scrims) {
-            for ((name, accentForWhiteText) in implementations) {
-                val result = accentForWhiteText(accent, background, scrim)
-                val ratio = compositedContrastWithWhite(result, background)
-                assertTrue(
-                    "$name with scrim $scrim returned $result with contrast $ratio",
-                    ratio >= 4.5f
-                )
-            }
+            val result = accentForWhiteText(accent, background, scrim)
+            val ratio = compositedContrastWithWhite(result, background)
+            assertTrue(
+                "with scrim $scrim returned $result with contrast $ratio",
+                ratio >= 4.5f
+            )
         }
     }
 
@@ -91,14 +78,12 @@ class AccentContrastTest {
         )
 
         for ((label, accent, background, scrim) in cases) {
-            for ((name, accentForWhiteText) in implementations) {
-                val result = accentForWhiteText(accent, background, scrim)
-                val ratio = compositedContrastWithWhite(result, background)
-                assertTrue(
-                    "$label/$name returned $result with contrast $ratio",
-                    ratio >= 4.5f
-                )
-            }
+            val result = accentForWhiteText(accent, background, scrim)
+            val ratio = compositedContrastWithWhite(result, background)
+            assertTrue(
+                "$label returned $result with contrast $ratio",
+                ratio >= 4.5f
+            )
         }
     }
 }
