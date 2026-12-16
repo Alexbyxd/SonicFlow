@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -105,7 +105,7 @@ internal fun LibrarySearchField(
                     .onFocusChanged { focused = it.isFocused }
             )
         }
-        if (query.isNotBlank()) {
+        if (query.isNotEmpty()) {
             val hint = if (resultCount == 0) {
                 stringResource(R.string.library_search_no_results)
             } else {
@@ -171,7 +171,7 @@ internal fun SearchResultsContent(
                 }
             }
         } else {
-            items(hits, key = { it.song.id }) { hit ->
+            itemsIndexed(hits, key = { index, hit -> "${hit.song.id}#$index" }) { _, hit ->
                 val song = songsById[hit.song.id]
                 val isPlaying = currentSong?.id == hit.song.id
                 SearchResultRow(

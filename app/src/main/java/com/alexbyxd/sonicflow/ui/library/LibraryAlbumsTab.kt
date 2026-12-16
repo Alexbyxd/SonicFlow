@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
+import com.alexbyxd.sonicflow.ui.artworkInitial
 import com.alexbyxd.sonicflow.viewmodel.CatalogAlbum
 import com.alexbyxd.sonicflow.viewmodel.CatalogArtist
 import com.alexbyxd.sonicflow.viewmodel.CatalogSong
@@ -406,6 +407,7 @@ private fun ArtistTile(
     onPlay: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val artistLabel = artist.name.ifBlank { stringResource(R.string.artist_unknown) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -432,14 +434,14 @@ private fun ArtistTile(
                     song = coverSong,
                     resolvedOnlineUrl = artworkUrl,
                     modifier = Modifier.fillMaxSize(),
-                    contentDescription = stringResource(R.string.library_artist_play_cd, artist.name),
+                    contentDescription = stringResource(R.string.library_artist_play_cd, artistLabel),
                     contentScale = ContentScale.Crop,
                     decodeSizeDp = 180,
                     crossfade = false
                 )
             } else {
                 Text(
-                    text = artist.name.trim().take(1).uppercase().ifEmpty { "?" },
+                    text = artworkInitial(artist.name),
                     fontSize = 32.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = colors.onPrimaryContainer
@@ -448,7 +450,7 @@ private fun ArtistTile(
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = artist.name,
+            text = artistLabel,
             fontSize = 13.5.sp,
             lineHeight = 17.sp,
             fontWeight = FontWeight.Bold,

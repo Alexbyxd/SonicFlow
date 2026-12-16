@@ -33,17 +33,18 @@ fun HomeScreen(
     val localSongs by viewModel.localSongs.collectAsStateWithLifecycle(emptyList())
 
     val nestedScrollConnection = remember(mainActivity) {
+        val scrollGate = BottomNavScrollGate()
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
                 source: NestedScrollSource
             ): Offset {
-                if (mainActivity != null) {
-                    if (consumed.y < -10f) {
-                        mainActivity.hideBottomNavWithAnimation()
-                    } else if (consumed.y > 10f) {
-                        mainActivity.showBottomNavWithAnimation()
+                mainActivity?.let { activity ->
+                    when (scrollGate.onScroll(consumed.y)) {
+                        BottomNavScrollAction.HIDE -> activity.hideBottomNavWithAnimation()
+                        BottomNavScrollAction.SHOW -> activity.showBottomNavWithAnimation()
+                        null -> Unit
                     }
                 }
                 return super.onPostScroll(consumed, available, source)

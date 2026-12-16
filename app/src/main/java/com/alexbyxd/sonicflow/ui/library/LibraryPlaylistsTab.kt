@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,11 +81,18 @@ internal fun LibraryPlaylistsTab(
     val darkAccent2 = accentForWhiteText(colors.tertiary, colors.background, colors.scrim)
     val localPlaylists by viewModel.localPlaylistsFlow.collectAsStateWithLifecycle(emptyList())
 
-    var showCreatePlaylistDialog by remember { mutableStateOf(false) }
-    var selectedLocalPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var selectedLocalPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selectedLocalPlaylist = selectedLocalPlaylistId?.let { id ->
+        localPlaylists.firstOrNull { it.id == id }
+    }
+    val openCreatePlaylistDialog = {
+        name = ""
+        showCreatePlaylistDialog = true
+    }
 
     if (showCreatePlaylistDialog) {
-        var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreatePlaylistDialog = false },
             title = { Text(stringResource(R.string.playlist_create_title), fontWeight = FontWeight.Bold) },
@@ -123,7 +131,7 @@ internal fun LibraryPlaylistsTab(
             playlist = playlist,
             viewModel = viewModel,
             artworkUrls = artworkUrls,
-            onDismiss = { selectedLocalPlaylist = null }
+            onDismiss = { selectedLocalPlaylistId = null }
         )
     }
 
@@ -146,7 +154,7 @@ internal fun LibraryPlaylistsTab(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(Brush.horizontalGradient(listOf(darkAccent, darkAccent2)))
-                    .clickable { showCreatePlaylistDialog = true }
+                    .clickable { openCreatePlaylistDialog() }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -173,7 +181,7 @@ internal fun LibraryPlaylistsTab(
                     .padding(horizontal = 20.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(colors.surfaceContainer)
-                    .clickable { showCreatePlaylistDialog = true }
+                    .clickable { openCreatePlaylistDialog() }
                     .padding(vertical = 24.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -197,7 +205,7 @@ internal fun LibraryPlaylistsTab(
                         viewModel = viewModel,
                         artworkUrls = artworkUrls,
                         reducedMotion = reducedMotion,
-                        onClick = { selectedLocalPlaylist = playlist }
+                        onClick = { selectedLocalPlaylistId = playlist.id }
                     )
                 }
             }
@@ -218,8 +226,8 @@ private fun PlaylistCard(
     val songEntities by viewModel.getSongsForLocalPlaylist(playlist.id)
         .collectAsStateWithLifecycle(emptyList())
     val songs = remember(songEntities) { songEntities.mapNotNull { it.toSongItem() } }
-    val totalDurationMs = remember(songEntities) {
-        LibraryCatalog.playlistDurationMs(songEntities.map { it.duration })
+    val totalDurationMs = remember(songs) {
+        LibraryCatalog.playlistDurationMs(songs.map { it.duration })
     }
 
     Row(

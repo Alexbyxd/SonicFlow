@@ -195,9 +195,11 @@ class PlayerLyricsStateController(private val logTag: String) {
     /**
      * S28: mirrors the model download window reported by the translation
      * source so the player can show that a one-time download is happening.
-     * Ignored when no translation is in flight.
+     * Ignored when no translation is in flight or when the callback belongs
+     * to a song that is no longer the active lyrics request.
      */
-    fun setModelDownloading(downloading: Boolean) {
+    fun setModelDownloading(songId: Long, downloading: Boolean) {
+        if (!isActiveLyricsRequest(songId)) return
         val current = _translationState.value
         if (current.status != LyricsTranslationStatus.TRANSLATING &&
             current.status != LyricsTranslationStatus.DOWNLOADING_MODEL

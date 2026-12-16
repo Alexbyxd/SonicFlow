@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="es-419">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SonicFlow · Biblioteca, tab Resumen</title>
+<style>
+  :root{
+    /* paleta derivada de la portada que está sonando */
+    --accent:#C24BE8;
+    --accent-2:#6C3BE8;
+    --accent-ink:#1A0626;
+    --bg:#120E1A;
+    --surface:#1E1829;
+    --surface-2:#271F36;
+    --on:#F5F0FC;
+    --on-dim:#B9ACC9;
+    --focus:#8CD9FF;
+    --radius:26px;
+    --motion:420ms;
+    --tag:#F0B429;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    display:grid;place-items:center;min-height:100vh;
+    background:#07050A;color:var(--on);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  }
+  .phone{
+    position:relative;width:390px;height:844px;border-radius:30px;overflow:hidden;
+    background:var(--bg);
+    box-shadow:0 30px 90px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.05) inset;
+  }
+  /* fondo: malla de color que sigue a la portada */
+  .mesh{
+    position:absolute;inset:-30% -20% auto -20%;height:70%;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(60% 55% at 22% 18%, color-mix(in srgb, var(--accent) 70%, transparent) 0%, transparent 62%),
+      radial-gradient(55% 50% at 82% 8%, color-mix(in srgb, var(--accent-2) 62%, transparent) 0%, transparent 66%),
+      radial-gradient(70% 60% at 50% 60%, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 70%);
+    filter:blur(26px) saturate(1.2);
+    transition:background 700ms ease, filter 700ms ease;
+    animation:meshDrift 22s ease-in-out infinite alternate;
+  }
+  @keyframes meshDrift{from{transform:translate3d(-2%,0,0) scale(1.02)}to{transform:translate3d(3%,2%,0) scale(1.08)}}
+  .veil{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(10,8,14,.28) 0%,rgba(10,8,14,.72) 42%,var(--bg) 78%)}
+
+  .scroll{position:absolute;inset:0;z-index:2;overflow-y:auto;padding:0 16px 120px;scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+
+  /* ── header ─────────────────────────────── */
+  header{padding:26px 4px 0;display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+  .head-text{min-width:0}
+  .head-action{
+    flex:none;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;
+    display:grid;place-items:center;color:var(--on);
+    background:color-mix(in srgb, var(--surface) 82%, transparent);
+    box-shadow:0 1px 0 rgba(255,255,255,.10) inset, 0 10px 26px rgba(0,0,0,.35);
+    transition:transform 320ms cubic-bezier(.22,1.4,.36,1), background 320ms ease, box-shadow 320ms ease;
+  }
+  .head-action svg{width:20px;height:20px}
+  .head-action:hover{
+    transform:translateY(-2px);
+    background:color-mix(in srgb, var(--accent) 26%, var(--surface));
+    box-shadow:0 12px 28px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .eyebrow{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--on-dim);font-weight:700}
+  .eyebrow::before{content:"";width:16px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--accent),transparent)}
+  h1{
+    font-size:36px;line-height:1.02;margin:10px 0 6px;letter-spacing:-.035em;font-weight:800;
+    background:linear-gradient(96deg,var(--on) 30%, color-mix(in srgb, var(--accent) 78%, white 20%) 92%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .subline{font-size:13px;color:var(--on-dim);margin:0}
+  .subline b{color:var(--on);font-weight:600}
+
+  /* ── segmentado tipo píldora deslizante ─── */
+  .segmented{
+    position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:0;
+    margin-top:18px;padding:5px;border-radius:999px;
+    background:color-mix(in srgb,var(--surface) 85%, transparent);
+    box-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 10px 30px rgba(0,0,0,.35);
+    isolation:isolate;
+  }
+  .segmented .thumb{
+    position:absolute;top:5px;left:5px;bottom:5px;width:calc((100% - 10px)/3);
+    border-radius:999px;z-index:-1;
+    /* el acento se oscurece bajo el texto: así el label blanco contrasta con paletas claras y oscuras */
+    background:linear-gradient(135deg,
+      color-mix(in srgb, var(--accent) 58%, #0E0718) 0%,
+      color-mix(in srgb, var(--accent-2) 58%, #0E0718) 100%);
+    box-shadow:0 8px 24px color-mix(in srgb, var(--accent) 42%, transparent), 0 1px 0 rgba(255,255,255,.16) inset;
+    transform:translateX(200%);
+    transition:transform 520ms cubic-bezier(.22,1.4,.36,1), box-shadow 420ms ease, background 700ms ease;
+  }
+  .segmented[data-index="0"] .thumb{transform:translateX(0)}
+  .segmented[data-index="1"] .thumb{transform:translateX(100%)}
+  .segmented[data-index="2"] .thumb{transform:translateX(200%)}
+  .seg{
+    border:0;background:transparent;font:inherit;font-size:13px;font-weight:700;
+    padding:11px 6px;border-radius:999px;cursor:pointer;color:var(--on-dim);
+    transition:color 320ms ease, transform 320ms ease;
+  }
+  .seg[aria-pressed="true"]{color:#FFFFFF;text-shadow:0 1px 2px rgba(0,0,0,.45);transform:scale(1.02)}
+  .seg:focus-visible,.card:focus-visible,.play:focus-visible,.cover-dot:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+
+  /* ── tarjetas ───────────────────────────── */
+  .card{
+    position:relative;border-radius:var(--radius);padding:18px;margin-top:14px;
+    background:linear-gradient(180deg, color-mix(in srgb, var(--surface) 96%, transparent), var(--surface));
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset, 0 18px 44px rgba(0,0,0,.34);
+    overflow:hidden;
+  }
+  .card::after{ /* barrido de luz al entrar */
+    content:"";position:absolute;inset:-1px;pointer-events:none;
+    background:linear-gradient(105deg,transparent 35%, rgba(255,255,255,.10) 50%, transparent 65%);
+    transform:translateX(-120%);
+  }
+  .card.seen::after{animation:sheen 1200ms cubic-bezier(.22,1,.36,1) 120ms 1}
+  @keyframes sheen{to{transform:translateX(120%)}}
+  .card h2{font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--on-dim);margin:0 0 14px;font-weight:800}
+  .tag{
+    position:absolute;top:12px;right:12px;font-size:10px;font-weight:800;color:var(--tag);
+    background:color-mix(in srgb, var(--tag) 14%, transparent);
+    border:1px solid color-mix(in srgb, var(--tag) 38%, transparent);
+    border-radius:999px;padding:2px 8px;z-index:3;
+  }
+  .rise{opacity:0;transform:translateY(22px) scale(.985);filter:blur(6px);
+    transition:opacity 560ms cubic-bezier(.22,1,.36,1) var(--d,0ms),
+               transform 560ms cubic-bezier(.22,1,.36,1) var(--d,0ms),
+               filter 560ms cubic-bezier(.22,1,.36,1) var(--d,0ms);}
+  .seen .rise{opacity:1;transform:none;filter:none}
+
+  /* 1 · actividad */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .stat{
+    background:color-mix(in srgb, var(--surface-2) 92%, transparent);border-radius:18px;padding:13px 11px;
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset;
+  }
+  .stat .n{font-size:23px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .stat .l{font-size:11px;color:var(--on-dim);margin-top:3px}
+  .stat:first-child .n{color:var(--accent)}
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:16px}
+  .day{text-align:center}
+  .day .lbl{font-size:10px;letter-spacing:.06em;color:var(--on-dim);font-weight:600}
+  .day .ring{
+    position:relative;width:30px;height:30px;margin:7px auto 0;border-radius:50%;
+    display:grid;place-items:center;background:var(--surface-2);
+    transition:background 600ms ease, box-shadow 600ms ease;
+  }
+  .day .ring svg{width:14px;height:14px}
+  /* día completado: ícono sobresaliente, círculo lleno con el acento */
+  .day.done .ring{
+    background:linear-gradient(140deg,
+      color-mix(in srgb, var(--accent) 70%, #0E0718),
+      color-mix(in srgb, var(--accent-2) 70%, #0E0718));
+    box-shadow:0 6px 18px color-mix(in srgb, var(--accent) 42%, transparent), 0 1px 0 rgba(255,255,255,.18) inset;
+    color:#FFFFFF;
+  }
+  /* hoy: mismo círculo pero con halo y pulso */
+  .day.today .ring{
+    background:linear-gradient(140deg,
+      color-mix(in srgb, var(--accent) 70%, #0E0718),
+      color-mix(in srgb, var(--accent-2) 70%, #0E0718));
+    color:#FFFFFF;
+    box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent), 0 6px 18px color-mix(in srgb, var(--accent) 40%, transparent);
+    animation:pulseTodayRing 2.6s ease-in-out infinite;
+  }
+  @keyframes pulseTodayRing{50%{box-shadow:0 0 0 7px color-mix(in srgb, var(--accent) 10%, transparent), 0 6px 22px color-mix(in srgb, var(--accent) 60%, transparent)}}
+  /* día sin reproducciones: círculo hueco y guion apagado */
+  .day.empty .ring{
+    background:transparent;
+    box-shadow:0 0 0 1px color-mix(in srgb, var(--on-dim) 32%, transparent);
+    color:color-mix(in srgb, var(--on-dim) 75%, transparent);
+  }
+  .week-legend{display:flex;gap:14px;margin-top:12px;font-size:10px;color:var(--on-dim)}
+  .week-legend span{display:flex;align-items:center;gap:6px}
+  .week-legend .lg{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .week-legend .lg.done{background:linear-gradient(140deg,var(--accent),var(--accent-2))}
+  .week-legend .lg.empty{box-shadow:0 0 0 1px color-mix(in srgb, var(--on-dim) 45%, transparent)}
+  .streak{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:var(--on-dim)}
+  .streak b{color:var(--on);font-size:14px}
+
+  /* 8 · destacado */
+  .hero{display:flex;gap:16px;align-items:center}
+  .hero-art{position:relative;width:82px;height:82px;flex:none}
+  .hero-art::before{
+    content:"";position:absolute;inset:-3px;border-radius:23px;
+    background:conic-gradient(from 0deg, var(--accent), var(--accent-2), var(--accent));
+    filter:blur(5px);opacity:.55;animation:spin 9s linear infinite;
+  }
+  .hero-art .cover{
+    position:absolute;inset:0;border-radius:20px;
+    background:linear-gradient(150deg,var(--accent) 0%,#4B1E8C 55%,#120E1A 100%);
+    box-shadow:0 10px 26px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.18) inset;
+    transition:background 700ms ease;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .hero h3{margin:0;font-size:20px;letter-spacing:-.02em}
+  .hero p{margin:5px 0 0;font-size:12px;color:var(--on-dim)}
+  .hero .big{font-size:13px;color:var(--on);margin-top:9px}
+  .hero .big b{color:var(--accent);font-size:16px;font-variant-numeric:tabular-nums}
+  .hero-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+  .pill-tag{
+    display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;
+    padding:4px 10px;border-radius:999px;color:var(--on);
+    background:color-mix(in srgb, var(--surface-2) 88%, transparent);
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset;
+  }
+  .pill-tag svg{width:11px;height:11px}
+  .pill-tag.up{
+    color:#FFFFFF;
+    background:linear-gradient(135deg,
+      color-mix(in srgb, var(--accent) 62%, #0E0718),
+      color-mix(in srgb, var(--accent-2) 62%, #0E0718));
+    box-shadow:0 6px 16px color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+  /* ecualizador de fondo de la tarjeta destacada */
+  .hero-eq{
+    position:absolute;inset:0;z-index:0;display:flex;align-items:flex-end;gap:4px;
+    padding:0 10px;opacity:.16;pointer-events:none;
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%, #000 72%);
+    mask-image:linear-gradient(180deg,transparent 0%, #000 72%);
+    transition:opacity 700ms ease;
+  }
+  .hero-eq i{
+    flex:1;border-radius:5px 5px 0 0;height:var(--h,20%);
+    background:linear-gradient(180deg,var(--accent) 0%, color-mix(in srgb,var(--accent-2) 40%, transparent) 100%);
+    animation:eqBg 2.6s ease-in-out infinite alternate;animation-delay:var(--d,0ms);
+  }
+  @keyframes eqBg{from{transform:scaleY(.55);transform-origin:bottom}to{transform:scaleY(1);transform-origin:bottom}}
+  .hero{position:relative;z-index:1}
+
+  /* 2 · horas */
+  .hours{display:flex;align-items:flex-end;gap:4px;height:110px;margin-top:4px}
+  .bar{
+    flex:1;border-radius:6px 6px 3px 3px;background:color-mix(in srgb,var(--surface-2) 92%, transparent);
+    height:6%;transition:height 900ms cubic-bezier(.22,1,.36,1) var(--d,0ms), background 500ms ease;
+  }
+  .seen .bar{height:var(--h,8%)}
+  .seen .bar.peek{
+    background:linear-gradient(180deg,var(--accent) 0%, var(--accent-2) 100%);
+    box-shadow:0 0 18px color-mix(in srgb,var(--accent) 60%, transparent);
+    animation:peakGlow 2.6s ease-in-out infinite;
+  }
+  @keyframes peakGlow{50%{box-shadow:0 0 30px color-mix(in srgb,var(--accent) 85%, transparent)}}
+  .hours-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--on-dim);margin-top:7px}
+  .hint{font-size:12px;color:var(--on);margin:12px 0 0}
+  .hint b{color:var(--accent)}
+
+  /* 3 · álbumes */
+  .rail{display:flex;gap:12px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  .rail::-webkit-scrollbar{display:none}
+  .album{flex:none;width:104px;transition:transform 380ms cubic-bezier(.22,1,.36,1)}
+  .album:hover{transform:translateY(-5px)}
+  .album .art{
+    width:104px;height:104px;border-radius:18px;
+    background:linear-gradient(140deg,#5B2BB5 0%,var(--accent) 60%,#2A1450 100%);
+    box-shadow:0 12px 26px rgba(0,0,0,.4), 0 1px 0 rgba(255,255,255,.12) inset;
+    transition:background 700ms ease, box-shadow 380ms ease;
+  }
+  .album:hover .art{box-shadow:0 16px 34px color-mix(in srgb,var(--accent) 40%, rgba(0,0,0,.45))}
+  .album:nth-child(2) .art{background:linear-gradient(140deg,#123C6B 0%,#3BA9C9 60%,#0E2233 100%)}
+  .album:nth-child(3) .art{background:linear-gradient(140deg,#7A3B16 0%,#E0A23B 60%,#2A1A08 100%)}
+  .album:nth-child(4) .art{background:linear-gradient(140deg,#1F5E45 0%,#57C08B 60%,#0D2119 100%)}
+  .album .t{font-size:12px;font-weight:600;margin-top:8px;line-height:1.25}
+  .album .c{font-size:11px;color:var(--on-dim);margin-top:2px}
+
+  /* 7 · loop vs una vez */
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .duo .box{background:color-mix(in srgb,var(--surface-2) 92%, transparent);border-radius:18px;padding:13px;box-shadow:0 1px 0 rgba(255,255,255,.05) inset}
+  .duo .box h3{margin:0 0 10px;font-size:10px;text-transform:uppercase;letter-spacing:.14em;color:var(--on-dim);font-weight:800}
+  .duo ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+  .duo li{font-size:12px;line-height:1.3}
+  .duo li span{display:block;font-size:11px;color:var(--on-dim)}
+  .meter{display:block;height:4px;border-radius:999px;background:rgba(255,255,255,.07);margin-top:6px;overflow:hidden}
+  .meter i{display:block;height:100%;width:var(--w,0%);border-radius:999px;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));
+    transition:width 900ms cubic-bezier(.22,1,.36,1) var(--d,0ms)}
+  .duo .box:last-child .meter i{background:linear-gradient(90deg,color-mix(in srgb,var(--on-dim) 70%, transparent),color-mix(in srgb,var(--on-dim) 35%, transparent))}
+  .duo .count{color:var(--accent);font-weight:800;font-variant-numeric:tabular-nums}
+  .duo .once{color:var(--on-dim);font-weight:700;letter-spacing:.02em}
+
+  /* 6 · artistas nuevos */
+  .new{display:grid;gap:12px}
+  .new .row{display:flex;align-items:center;gap:11px;font-size:13px}
+  .new .av-wrap{width:36px;height:36px;position:relative;flex:none}
+  .new .av-wrap::before{
+    content:"";position:absolute;inset:-3px;border-radius:50%;
+    background:conic-gradient(from 0deg, var(--accent), var(--accent-2), var(--accent));
+    opacity:.9;animation:spin 7s linear infinite;
+  }
+  .new .av{position:absolute;inset:0;border-radius:50%;background:linear-gradient(140deg,var(--accent-2),var(--accent));box-shadow:0 0 0 3px var(--surface) inset}
+  .new .row:nth-child(2) .av{background:linear-gradient(140deg,#0F6C6B,#37C8A0)}
+  .new .row:nth-child(3) .av{background:linear-gradient(140deg,#7A2B5B,#E85C8A)}
+  .new .badge{
+    font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    color:#FFFFFF;border-radius:999px;padding:2px 7px;margin-left:8px;
+    background:linear-gradient(135deg,
+      color-mix(in srgb, var(--accent) 62%, #0E0718),
+      color-mix(in srgb, var(--accent-2) 62%, #0E0718));
+  }
+  .new .when{margin-left:auto;font-size:11px;color:var(--on-dim)}
+
+  /* 4 · volver a escuchar */
+  .again{display:grid;gap:13px}
+  .again .row{display:flex;align-items:center;gap:12px;border-radius:16px;padding:4px 2px;
+    transition:background 320ms ease, transform 320ms cubic-bezier(.22,1,.36,1)}
+  .again .row:hover{background:color-mix(in srgb,var(--surface-2) 70%, transparent);transform:translateX(3px)}
+  .again .art{width:48px;height:48px;border-radius:13px;flex:none;background:linear-gradient(140deg,#40206F,var(--accent));
+    box-shadow:0 8px 20px rgba(0,0,0,.35);transition:background 700ms ease}
+  .again .row:nth-child(2) .art{background:linear-gradient(140deg,#123043,#2A8FA8)}
+  .again .row:nth-child(3) .art{background:linear-gradient(140deg,#4A2B10,#C98A32)}
+  .again .t{display:block;font-size:13px;font-weight:600;line-height:1.25}
+  .again .a{display:block;font-size:11px;color:var(--on-dim)}
+  .again .play{
+    margin-left:auto;width:36px;height:36px;border-radius:50%;border:0;cursor:pointer;
+    background:color-mix(in srgb,var(--surface-2) 95%, transparent);color:var(--on);
+    display:grid;place-items:center;font-size:12px;
+    transition:background 320ms ease, transform 320ms cubic-bezier(.22,1.4,.36,1), box-shadow 320ms ease;
+  }
+  .again .row:hover .play,.again .play:hover{
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));color:var(--accent-ink);
+    transform:scale(1.08);box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 50%, transparent);
+  }
+  .again .row.playing .art{animation:breathe 3s ease-in-out infinite}
+  @keyframes breathe{50%{box-shadow:0 8px 26px color-mix(in srgb,var(--accent) 60%, transparent)}}
+  .empty-note{font-size:11px;color:var(--on-dim);margin:14px 0 0}
+
+  /* mini player: demuestra que la paleta sale de la portada */
+  .now{
+    position:absolute;left:14px;right:14px;bottom:14px;z-index:4;
+    display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:22px;
+    background:color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter:blur(14px);
+    box-shadow:0 18px 40px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.07) inset;
+  }
+  .now .disc{width:38px;height:38px;border-radius:12px;flex:none;
+    background:linear-gradient(140deg,var(--accent),var(--accent-2));
+    box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 45%, transparent);
+    transition:background 700ms ease}
+  .now .meta{min-width:0}
+  .now .meta b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .now .meta span{font-size:11px;color:var(--on-dim)}
+  .now .dots{margin-left:auto;display:flex;gap:7px}
+  .cover-dot{
+    width:22px;height:22px;border-radius:50%;border:0;cursor:pointer;padding:0;
+    box-shadow:0 0 0 2px transparent;
+    transition:transform 300ms cubic-bezier(.22,1.4,.36,1), box-shadow 300ms ease;
+  }
+  .cover-dot:hover{transform:scale(1.15)}
+  .cover-dot[aria-pressed="true"]{box-shadow:0 0 0 2px var(--on)}
+  .cover-dot.c1{background:linear-gradient(140deg,#C24BE8,#6C3BE8)}
+  .cover-dot.c2{background:linear-gradient(140deg,#E03828,#F0B429)}
+  .cover-dot.c3{background:linear-gradient(140deg,#2FBF8F,#12708A)}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+    .rise{opacity:1;transform:none;filter:none}
+    .card::after{display:none}
+    .bar{height:var(--h,8%)}
+    .meter i{width:var(--w,0%)}
+  }
+</style>
+</head>
+<body>
+<main class="phone">
+  <div class="mesh" aria-hidden="true"></div>
+  <div class="veil" aria-hidden="true"></div>
+
+  <div class="scroll" id="scroll">
+    <header>
+      <div class="head-text">
+        <div class="eyebrow">Biblioteca</div>
+        <h1>Resumen</h1>
+        <p class="subline">Tus últimos <b>30 días</b> de música</p>
+      </div>
+      <button class="head-action" type="button" aria-label="Ver estadísticas avanzadas">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M5 19V11"/><path d="M12 19V5"/><path d="M19 19v-6"/>
+        </svg>
+      </button>
+    </header>
+
+    <div class="segmented" id="segmented" data-index="2" role="group" aria-label="Período">
+      <span class="thumb" aria-hidden="true"></span>
+      <button class="seg" type="button" aria-pressed="false">Hoy</button>
+      <button class="seg" type="button" aria-pressed="false">Semana</button>
+      <button class="seg" type="button" aria-pressed="true">Mes</button>
+    </div>
+
+    <!-- 1 · actividad -->
+    <section class="card" aria-labelledby="c1">
+      <span class="tag" aria-hidden="true">1</span>
+      <h2 id="c1">Tu actividad</h2>
+      <div class="stats">
+        <div class="stat rise" style="--d:0ms"><div class="n" data-count="42">0</div><div class="l">min hoy</div></div>
+        <div class="stat rise" style="--d:60ms"><div class="n" data-count="318">0</div><div class="l">min semana</div></div>
+        <div class="stat rise" style="--d:120ms"><div class="n" data-count="1204">0</div><div class="l">min mes</div></div>
+      </div>
+      <div class="week" role="img" aria-label="Semana: lunes a viernes con música, hoy activo y domingo sin reproducciones">
+        <div class="day done rise" style="--d:0ms"><div class="lbl">L</div><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></div></div>
+        <div class="day done rise" style="--d:60ms"><div class="lbl">M</div><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></div></div>
+        <div class="day done rise" style="--d:120ms"><div class="lbl">M</div><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></div></div>
+        <div class="day done rise" style="--d:180ms"><div class="lbl">J</div><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></div></div>
+        <div class="day done rise" style="--d:240ms"><div class="lbl">V</div><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></div></div>
+        <div class="day today rise" style="--d:300ms"><div class="lbl">S</div><div class="ring"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.5 6.5v11L18.5 12z"/></svg></div></div>
+        <div class="day empty rise" style="--d:360ms"><div class="lbl">D</div><div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M8 12h8"/></svg></div></div>
+      </div>
+      <div class="week-legend">
+        <span><i class="lg done" aria-hidden="true"></i> escuchaste</span>
+        <span><i class="lg empty" aria-hidden="true"></i> sin reproducciones</span>
+      </div>
+      <div class="streak"><b>6 días</b> seguidos escuchando</div>
+    </section>
+
+    <!-- 8 · destacado -->
+    <section class="card" aria-labelledby="c8">
+      <span class="tag" aria-hidden="true">8</span>
+      <div class="hero-eq" id="hero-eq" aria-hidden="true"></div>
+      <h2 id="c8">Tu artista del mes</h2>
+      <div class="hero">
+        <div class="hero-art rise" style="--d:80ms"><div class="cover" aria-hidden="true"></div></div>
+        <div class="rise" style="--d:160ms">
+          <h3>ded reception</h3>
+          <p>Artista más escuchado</p>
+          <div class="big"><b data-count="47">0</b> reproducciones · 3 h 12 min</div>
+          <div class="hero-tags">
+            <span class="pill-tag up">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V6"/><path d="M6 12l6-6 6 6"/></svg>
+              12 % vs. mes pasado
+            </span>
+            <span class="pill-tag">8 canciones distintas</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 · horas -->
+    <section class="card" aria-labelledby="c2">
+      <span class="tag" aria-hidden="true">2</span>
+      <h2 id="c2">Cuándo escuchás</h2>
+      <div class="hours" id="hours" role="img" aria-label="Reproducciones por hora del día, con el pico a las 21"></div>
+      <div class="hours-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      <p class="hint rise" style="--d:420ms">Tu hora pico es <b>21:00</b>, con 62 reproducciones.</p>
+    </section>
+
+    <!-- 3 · álbumes -->
+    <section class="card" aria-labelledby="c3">
+      <span class="tag" aria-hidden="true">3</span>
+      <h2 id="c3">Top álbumes</h2>
+      <div class="rail">
+        <div class="album rise" style="--d:0ms"><div class="art" aria-hidden="true"></div><div class="t">cursed body</div><div class="c">23 veces</div></div>
+        <div class="album rise" style="--d:80ms"><div class="art" aria-hidden="true"></div><div class="t">i don't wanna leave</div><div class="c">11 veces</div></div>
+        <div class="album rise" style="--d:160ms"><div class="art" aria-hidden="true"></div><div class="t">darkness</div><div class="c">9 veces</div></div>
+        <div class="album rise" style="--d:240ms"><div class="art" aria-hidden="true"></div><div class="t">Abrázame</div><div class="c">7 veces</div></div>
+      </div>
+    </section>
+
+    <!-- 7 · loop vs una vez -->
+    <section class="card" aria-labelledby="c7">
+      <span class="tag" aria-hidden="true">7</span>
+      <h2 id="c7">En loop o una sola vez</h2>
+      <div class="duo">
+        <div class="box rise" style="--d:60ms">
+          <h3>En loop</h3>
+          <ul>
+            <li>cursed body <span class="count" data-count="23">0</span>
+              <span class="meter"><i style="--w:100%;--d:220ms"></i></span></li>
+            <li>far from love <span class="count" data-count="14">0</span>
+              <span class="meter"><i style="--w:61%;--d:340ms"></i></span></li>
+          </ul>
+        </div>
+        <div class="box rise" style="--d:160ms">
+          <h3>Una sola vez</h3>
+          <ul>
+            <li>do i know you? <span class="once">1×</span>
+              <span class="meter"><i style="--w:12%;--d:420ms"></i></span></li>
+            <li>darkness <span class="once">1×</span>
+              <span class="meter"><i style="--w:9%;--d:500ms"></i></span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 · artistas nuevos -->
+    <section class="card" aria-labelledby="c6">
+      <span class="tag" aria-hidden="true">6</span>
+      <h2 id="c6">Artistas nuevos este mes</h2>
+      <div class="new">
+        <div class="row rise" style="--d:60ms"><span class="av-wrap" aria-hidden="true"><span class="av"></span></span> Volecec <span class="badge">Nuevo</span> <span class="when">hace 12 días</span></div>
+        <div class="row rise" style="--d:150ms"><span class="av-wrap" aria-hidden="true"><span class="av"></span></span> Adore <span class="badge">Nuevo</span> <span class="when">hace 9 días</span></div>
+        <div class="row rise" style="--d:240ms"><span class="av-wrap" aria-hidden="true"><span class="av"></span></span> kaiiser <span class="badge">Nuevo</span> <span class="when">hace 3 días</span></div>
+      </div>
+    </section>
+
+    <!-- 4 · volver a escuchar -->
+    <section class="card" aria-labelledby="c4">
+      <span class="tag" aria-hidden="true">4</span>
+      <h2 id="c4">Volver a escuchar</h2>
+      <div class="again">
+        <div class="row playing rise" style="--d:60ms">
+          <span class="art" aria-hidden="true"></span>
+          <span><span class="t">cursed body</span><span class="a">ded reception · hoy</span></span>
+          <button class="play" type="button" aria-label="Reproducir cursed body">▶</button>
+        </div>
+        <div class="row rise" style="--d:150ms">
+          <span class="art" aria-hidden="true"></span>
+          <span><span class="t">i don't wanna leave</span><span class="a">kaiiser · ayer</span></span>
+          <button class="play" type="button" aria-label="Reproducir i don't wanna leave">▶</button>
+        </div>
+        <div class="row rise" style="--d:240ms">
+          <span class="art" aria-hidden="true"></span>
+          <span><span class="t">far from love</span><span class="a">jondre · hace 2 días</span></span>
+          <button class="play" type="button" aria-label="Reproducir far from love">▶</button>
+        </div>
+      </div>
+      <p class="empty-note">Con historial vacío esta tarjeta desaparece y el tab muestra el estado vacío actual.</p>
+    </section>
+  </div>
+
+  <!-- mini player: la paleta sale de la portada que suena -->
+  <div class="now">
+    <span class="disc" aria-hidden="true"></span>
+    <span class="meta"><b>cursed body</b><span>ded reception · los colores salen de la portada</span></span>
+    <span class="dots" role="group" aria-label="Probar con otra portada">
+      <button class="cover-dot c1" type="button" aria-pressed="true" aria-label="Portada violeta (cursed body)"></button>
+      <button class="cover-dot c2" type="button" aria-pressed="false" aria-label="Portada roja (Yellow)"></button>
+      <button class="cover-dot c3" type="button" aria-pressed="false" aria-label="Portada verde (darkness)"></button>
+    </span>
+  </div>
+</main>
+
+<script>
+  const PALETTES = [
+    { name: 'cursed body', artist: 'ded reception', accent: '#C24BE8', accent2: '#6C3BE8', ink: '#1A0626', bg: '#120E1A', surface: '#1E1829', surface2: '#271F36', on: '#F5F0FC', onDim: '#B9ACC9' },
+    { name: 'Yellow', artist: 'Adore', accent: '#F0B429', accent2: '#E03828', ink: '#2A1600', bg: '#191009', surface: '#231710', surface2: '#2E2016', on: '#FBF1E6', onDim: '#CBB6A6' },
+    { name: 'darkness', artist: 'Two Bitz', accent: '#2FBF8F', accent2: '#12708A', ink: '#04201A', bg: '#0A1512', surface: '#12211C', surface2: '#182C26', on: '#EAFBF4', onDim: '#A9C9BE' }
+  ];
+
+  const root = document.documentElement;
+
+  // tinta legible sobre el acento, venga claro u oscuro (WCAG)
+  function inkOn(hex) {
+    const c = hex.replace('#', '');
+    const lin = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+    const L = 0.2126 * lin(parseInt(c.slice(0, 2), 16)) +
+              0.7152 * lin(parseInt(c.slice(2, 4), 16)) +
+              0.0722 * lin(parseInt(c.slice(4, 6), 16));
+    const contrastDark = (L + 0.05) / (0.012 + 0.05);
+    const contrastLight = (1.0 + 0.05) / (L + 0.05);
+    return contrastDark >= contrastLight ? '#150A20' : '#FFFFFF';
+  }
+  const coverDots = [...document.querySelectorAll('.cover-dot')];
+  const nowName = document.querySelector('.now .meta b');
+  const nowArtist = document.querySelector('.now .meta span');
+
+  function applyPalette(i) {
+    const p = PALETTES[i];
+    root.style.setProperty('--accent', p.accent);
+    root.style.setProperty('--accent-2', p.accent2);
+    root.style.setProperty('--accent-ink', inkOn(p.accent));
+    root.style.setProperty('--bg', p.bg);
+    root.style.setProperty('--surface', p.surface);
+    root.style.setProperty('--surface-2', p.surface2);
+    root.style.setProperty('--on', p.on);
+    root.style.setProperty('--on-dim', p.onDim);
+    nowName.textContent = p.name;
+    nowArtist.textContent = p.artist + ' · los colores salen de la portada';
+    coverDots.forEach((d, k) => d.setAttribute('aria-pressed', String(k === i)));
+  }
+  coverDots.forEach((dot, i) => dot.addEventListener('click', () => applyPalette(i)));
+
+  // ecualizador de fondo de la tarjeta destacada
+  const eqHost = document.getElementById('hero-eq');
+  const eqShape = [18, 34, 26, 52, 41, 66, 47, 78, 58, 90, 64, 82, 50, 72, 43, 60, 36, 68, 49, 84, 55, 74, 38, 62, 30, 48, 22, 36];
+  eqShape.forEach((v, i) => {
+    const b = document.createElement('i');
+    b.style.setProperty('--h', v + '%');
+    b.style.setProperty('--d', (i * 90) + 'ms');
+    eqHost.appendChild(b);
+  });
+
+  // gráfico de 24 horas
+  const hours = [2, 1, 0, 0, 0, 1, 3, 6, 9, 12, 14, 16, 18, 15, 12, 14, 18, 22, 30, 41, 48, 62, 44, 20];
+  const max = Math.max(...hours);
+  const host = document.getElementById('hours');
+  hours.forEach((v, i) => {
+    const b = document.createElement('span');
+    b.className = 'bar' + (v === max ? ' peek' : '');
+    b.style.setProperty('--h', Math.max(6, Math.round((v / max) * 100)) + '%');
+    b.style.setProperty('--d', (i * 22) + 'ms');
+    b.title = String(i).padStart(2, '0') + ':00 · ' + v + ' reproducciones';
+    host.appendChild(b);
+  });
+
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function countUp(el) {
+    const target = Number(el.dataset.count);
+    if (reduce || !el.animate) { el.textContent = target.toLocaleString('es-419'); return; }
+    const start = performance.now(), dur = 780;
+    const tick = (t) => {
+      const p = Math.min(1, (t - start) / dur);
+      el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))).toLocaleString('es-419');
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  const cards = document.querySelectorAll('.card');
+  const reveal = (card) => {
+    if (card.classList.contains('seen')) return;
+    card.classList.add('seen');
+    card.querySelectorAll('[data-count]').forEach(countUp);
+  };
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) { reveal(e.target); io.unobserve(e.target); } });
+    }, { root: document.getElementById('scroll'), threshold: 0.12 });
+    cards.forEach(c => io.observe(c));
+  } else {
+    cards.forEach(reveal);
+  }
+
+  // segmentado con píldora deslizante
+  const seg = document.getElementById('segmented');
+  seg.querySelectorAll('.seg').forEach((btn, i) => {
+    btn.addEventListener('click', () => {
+      seg.dataset.index = String(i);
+      seg.querySelectorAll('.seg').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    });
+  });
+</script>
+</body>
+</html>

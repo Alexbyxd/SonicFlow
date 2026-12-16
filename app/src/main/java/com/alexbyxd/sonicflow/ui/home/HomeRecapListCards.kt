@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
 import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
+import com.alexbyxd.sonicflow.ui.artworkInitial
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import com.alexbyxd.sonicflow.viewmodel.RecapAlbumStat
 import com.alexbyxd.sonicflow.viewmodel.RecapNewArtist
@@ -66,14 +67,17 @@ internal fun TopAlbumsCard(
     val colors = MaterialTheme.colorScheme
     RecapCard(cardIndex, reducedMotion) {
         RecapCardTitle(stringResource(R.string.recap_top_albums_title))
+        // Named albums are filtered before the cap so a null name never shortens the row.
+        val namedAlbums = albums
+            .mapNotNull { album -> album.name?.let { name -> album to name } }
+            .take(10)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            albums.take(10).forEach { album ->
-                val albumName = album.name ?: return@forEach
+            namedAlbums.forEach { (album, albumName) ->
                 Column(modifier = Modifier.width(104.dp)) {
                     Box(
                         modifier = Modifier
@@ -345,7 +349,7 @@ private fun NewArtistRow(artist: RecapNewArtist, reducedMotion: Boolean) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = artist.artist.trim().take(1).uppercase().ifEmpty { "?" },
+                    text = artworkInitial(artist.artist),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White

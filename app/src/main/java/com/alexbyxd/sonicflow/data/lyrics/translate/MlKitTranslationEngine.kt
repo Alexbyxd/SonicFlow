@@ -18,7 +18,12 @@ interface MlKitTranslationEngine {
     /** BCP-47 language tags the on-device engine can translate to. */
     fun supportedLanguageTags(): Set<String>
 
-    /** Whether the on-device model for [languageTag] is already downloaded. */
+    /**
+     * Whether the on-device model for [languageTag] is already downloaded.
+     *
+     * Throwing means the model status is unknown: callers must not treat a
+     * throw as a missing model and must not trigger a download because of it.
+     */
     fun isModelDownloaded(languageTag: String): Boolean
 
     /**

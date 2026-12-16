@@ -22,6 +22,20 @@ class ListeningRecapAggregatorTest {
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
 
+    private fun timeIn(
+        zone: TimeZone,
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int = 12,
+        minute: Int = 0
+    ): Long =
+        Calendar.getInstance(zone).apply {
+            clear()
+            set(year, month - 1, day, hour, minute, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
     private fun event(
         songId: String,
         title: String = "Song $songId",
@@ -255,5 +269,86 @@ class ListeningRecapAggregatorTest {
         assertTrue(recap.onceSongs.isEmpty())
         assertTrue(recap.newArtists.isEmpty())
         assertTrue(recap.recentSongs.isEmpty())
+    }
+
+    @Test
+    fun `once songs keep a deterministic order when last played timestamps match`() {
+        val first = event("1", title = "Alpha", at = time(2026, 3, 18, 9))
+        val second = event("2", title = "Beta", at = time(2026, 3, 18, 9))
+        val third = event("3", title = "Beta", at = time(2026, 3, 18, 9))
+
+        val forward = aggregate(listOf(first, second, third), RecapPeriod.MONTH)
+            .onceSongs.map { it.songId }
+        val reversed = aggregate(listOf(third, second, first), RecapPeriod.MONTH)
+            .onceSongs.map { it.songId }
+
+        assertEquals(listOf("1", "2", "3"), forward)
+        assertEquals(forward, reversed)
+    }
+
+    @Test
+    fun `non UTC offset zone uses local calendar days for today and relative time`() {
+        val buenosAires = TimeZone.getTimeZone("America/Argentina/Buenos_Aires")
+        // 2026-03-18 02:00 UTC is 2026-03-17 23:00 in Buenos Aires (UTC-3).
+        val nowUtc = time(2026, 3, 18, 2)
+        // 2026-03-17 23:00 UTC is 2026-03-17 20:00 in Buenos Aires.
+        val events = listOf(
+            event("local-today", at = time(2026, 3, 17, 23), durationMs = 2 * 60_000L)
+        )
+
+        val local = ListeningRecapAggregator.aggregate(events, RecapPeriod.MONTH, nowUtc, buenosAires)
+        val utcRecap = aggregate(events, RecapPeriod.MONTH, nowMillis = nowUtc)
+
+        assertEquals(2L, local.minutesToday)
+        assertEquals(0L, utcRecap.minutesToday)
+        assertEquals("today", local.recentSongs.single().relativeTimeKey)
+        assertEquals(0, local.recentSongs.single().daysAgo)
+        assertEquals("yesterday", utcRecap.recentSongs.single().relativeTimeKey)
+        assertEquals(1, utcRecap.recentSongs.single().daysAgo)
+        // 2026-03-17 is Tuesday: Monday-start week index 1 vs Wednesday index 2 in UTC.
+        assertTrue(local.weekDays[1].isToday)
+        assertTrue(local.weekDays[1].hasPlays)
+        assertFalse(local.weekDays[2].isToday)
+        assertTrue(utcRecap.weekDays[2].isToday)
+        assertEquals(1, local.streakDays)
+    }
+
+    @Test
+    fun `DST spring forward keeps local calendar days and relative time across the transition`() {
+        val newYork = TimeZone.getTimeZone("America/New_York")
+        // 2026-03-08 12:00 local, after the 02:00 -> 03:00 spring-forward.
+        val nowLocal = timeIn(newYork, 2026, 3, 8, 12)
+        val beforeMidnight = timeIn(newYork, 2026, 3, 7, 23, 30)
+        val afterMidnight = timeIn(newYork, 2026, 3, 8, 0, 30)
+        val afterJump = timeIn(newYork, 2026, 3, 8, 3, 30)
+        val events = listOf(
+            event("before-midnight", at = beforeMidnight, durationMs = 60_000L),
+            event("after-midnight", at = afterMidnight, durationMs = 2 * 60_000L),
+            event("after-jump", at = afterJump, durationMs = 3 * 60_000L)
+        )
+
+        val recap = ListeningRecapAggregator.aggregate(events, RecapPeriod.WEEK, nowLocal, newYork)
+
+        assertEquals(5L, recap.minutesToday) // 2 + 3 minutes on Sunday 8 March local
+        assertEquals(6L, recap.periodMinutes)
+        assertEquals(2, recap.streakDays) // Saturday 7 and Sunday 8 across the 23-hour day
+        // Monday-start week Mon 2 - Sun 8: index 5 = Saturday, index 6 = Sunday/today.
+        assertTrue(recap.weekDays[6].isToday)
+        assertTrue(recap.weekDays[6].hasPlays)
+        assertTrue(recap.weekDays[5].hasPlays)
+        assertEquals(2, recap.weekDays[6].playCount)
+        assertEquals(1, recap.weekDays[5].playCount)
+
+        val byId = recap.recentSongs.associateBy { it.songId }
+        assertEquals("today", byId.getValue("after-midnight").relativeTimeKey)
+        assertEquals("today", byId.getValue("after-jump").relativeTimeKey)
+        assertEquals("yesterday", byId.getValue("before-midnight").relativeTimeKey)
+        assertEquals(1, byId.getValue("before-midnight").daysAgo)
+
+        val utcRecap = aggregate(events, RecapPeriod.WEEK, nowMillis = nowLocal)
+        assertEquals(
+            "today",
+            utcRecap.recentSongs.associateBy { it.songId }.getValue("before-midnight").relativeTimeKey
+        )
     }
 }

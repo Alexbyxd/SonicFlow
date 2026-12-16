@@ -7,6 +7,57 @@ import org.junit.Test
 class MlKitTranslationSourceTest {
 
     @Test
+    fun `a failed model status check is a typed failure instead of a download`() {
+        val engine = FakeMlKitTranslationEngine().apply {
+            identifyHandler = { "en" }
+            statusCheckFailure = IllegalStateException("status check exploded")
+        }
+        val source = MlKitTranslationSource(engine)
+        val events = mutableListOf<Boolean>()
+        source.setModelDownloadListener { events += it }
+
+        val outcome = source.translate("Midnight static", "es")
+
+        assertEquals(
+            SourceTranslationOutcome.Failure(
+                TranslationFailureReason.SERVICE_ERROR,
+                "ML Kit model status check failed: status check exploded"
+            ),
+            outcome
+        )
+        assertTrue(engine.downloadCalls.isEmpty())
+        assertTrue(engine.translateCalls.isEmpty())
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `an interrupted model status check restores the interrupt and surfaces a typed failure`() {
+        val engine = FakeMlKitTranslationEngine().apply {
+            identifyHandler = { "en" }
+            statusCheckFailure = InterruptedException("status check interrupted")
+        }
+        val source = MlKitTranslationSource(engine)
+        val events = mutableListOf<Boolean>()
+        source.setModelDownloadListener { events += it }
+
+        val outcome = source.translate("Midnight static", "es")
+        val wasInterrupted = Thread.currentThread().isInterrupted
+        Thread.interrupted()
+
+        assertTrue(wasInterrupted)
+        assertEquals(
+            SourceTranslationOutcome.Failure(
+                TranslationFailureReason.SERVICE_ERROR,
+                "ML Kit model status check was interrupted"
+            ),
+            outcome
+        )
+        assertTrue(engine.downloadCalls.isEmpty())
+        assertTrue(engine.translateCalls.isEmpty())
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
     fun `a missing model reports the download window so the UI can show it`() {
         val engine = FakeMlKitTranslationEngine(downloaded = mutableSetOf("es")).apply {
             identifyHandler = { "en" }

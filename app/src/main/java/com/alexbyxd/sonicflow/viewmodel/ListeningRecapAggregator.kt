@@ -163,7 +163,9 @@ object ListeningRecapAggregator {
                     .thenByDescending { it.lastPlayedAt }
                     .thenBy { it.title }),
             onceSongs = tracks.filter { it.playCount == 1 }
-                .sortedByDescending { it.lastPlayedAt },
+                .sortedWith(compareByDescending<RecapTrackStat> { it.lastPlayedAt }
+                    .thenBy { it.title }
+                    .thenBy { it.songId }),
             newArtists = newArtists,
             recentSongs = recentSongs,
             periodPlayCount = periodEvents.size,
