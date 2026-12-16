@@ -134,7 +134,11 @@ class PlayerSharedViewModel @Inject constructor(
     // Reactive flow that live-aggregates history records off the main thread.
     // Album names are not stored in the database, so the top albums are looked
     // up in MediaStore.Audio.Albums on an IO thread and unresolved ones dropped.
-    val listeningRecapFlow = combine(
+    // Cold on purpose: a `stateIn` needs an initial value, and that synthetic
+    // null would reach HomeRecapContent as the genuinely-empty state and flash
+    // the empty CTA while history is still loading. Without it, a collected
+    // null means the history flow really emitted no rows.
+    val listeningRecapFlow: Flow<ListeningRecap?> = combine(
         playlistDao.getAllHistoryEventsFlow(),
         localSongs,
         _recapPeriod
@@ -220,11 +224,6 @@ class PlayerSharedViewModel @Inject constructor(
                 )
             }
         }
-        .stateIn(
-            bgScope,
-            SharingStarted.WhileSubscribed(5000),
-            null
-        )
 
     /**
      * Resolves album ids to album names using MediaStore.Audio.Albums.

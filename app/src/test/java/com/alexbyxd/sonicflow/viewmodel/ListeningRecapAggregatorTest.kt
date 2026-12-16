@@ -123,10 +123,14 @@ class ListeningRecapAggregatorTest {
     @Test
     fun `streak keeps counting yesterday when today has no plays`() {
         val events = listOf(
-            event("yesterday", at = time(2026, 3, 17, 9))
+            event("yesterday", at = time(2026, 3, 17, 9)),
+            event("day-before-yesterday", at = time(2026, 3, 16, 9))
         )
 
-        assertEquals(1, aggregate(events, RecapPeriod.MONTH).streakDays)
+        val recap = aggregate(events, RecapPeriod.MONTH)
+
+        assertFalse(recap.weekDays[2].hasPlays) // Wednesday (today) is play-free
+        assertEquals(2, recap.streakDays)
     }
 
     @Test
@@ -187,17 +191,20 @@ class ListeningRecapAggregatorTest {
     }
 
     @Test
-    fun `hour histogram keeps a timestamp just before local midnight in the previous local day hour`() {
+    fun `hour histogram places a timestamp at local midnight in local hour zero`() {
         val buenosAires = TimeZone.getTimeZone("America/Argentina/Buenos_Aires")
-        // 2026-03-18 02:30 UTC is 2026-03-17 23:30 in Buenos Aires (UTC-3).
-        val event = event("a", at = time(2026, 3, 18, 2, 30))
+        // 2026-03-18 03:00 UTC is 2026-03-18 00:00 in Buenos Aires (UTC-3).
+        val event = event("a", at = time(2026, 3, 18, 3, 0))
 
+        val utcRecap = ListeningRecapAggregator.aggregate(listOf(event), RecapPeriod.MONTH, now, utc)
         val localRecap =
             ListeningRecapAggregator.aggregate(listOf(event), RecapPeriod.MONTH, now, buenosAires)
 
-        assertEquals(1, localRecap.hourHistogram.buckets[23])
-        assertEquals(0, localRecap.hourHistogram.buckets[2])
-        assertEquals(23, localRecap.hourHistogram.peakHour)
+        assertEquals(1, utcRecap.hourHistogram.buckets[3])
+        assertEquals(3, utcRecap.hourHistogram.peakHour)
+        assertEquals(1, localRecap.hourHistogram.buckets[0])
+        assertEquals(0, localRecap.hourHistogram.buckets[3])
+        assertEquals(0, localRecap.hourHistogram.peakHour)
     }
 
     @Test
@@ -247,7 +254,7 @@ class ListeningRecapAggregatorTest {
     }
 
     @Test
-    fun `recent songs are distinct and carry localizable relative time keys`() {
+    fun `recent songs are distinct and carry typed relative time buckets`() {
         val events = listOf(
             event("s1", title = "Today song", at = time(2026, 3, 18, 8)),
             event("s1", title = "Today song", at = time(2026, 3, 18, 10)),
@@ -259,12 +266,12 @@ class ListeningRecapAggregatorTest {
         val recent = aggregate(events, RecapPeriod.MONTH).recentSongs
 
         assertEquals(listOf("s1", "s2", "s3"), recent.map { it.songId })
-        assertEquals("today", recent[0].relativeTimeKey)
+        assertEquals(RecapRelativeTime.TODAY, recent[0].relativeTime)
         assertEquals(0, recent[0].daysAgo)
         assertEquals(time(2026, 3, 18, 10), recent[0].lastPlayedAt)
-        assertEquals("yesterday", recent[1].relativeTimeKey)
+        assertEquals(RecapRelativeTime.YESTERDAY, recent[1].relativeTime)
         assertEquals(1, recent[1].daysAgo)
-        assertEquals("days_ago", recent[2].relativeTimeKey)
+        assertEquals(RecapRelativeTime.DAYS_AGO, recent[2].relativeTime)
         assertEquals(3, recent[2].daysAgo)
     }
 
@@ -358,9 +365,9 @@ class ListeningRecapAggregatorTest {
 
         assertEquals(2L, local.minutesToday)
         assertEquals(0L, utcRecap.minutesToday)
-        assertEquals("today", local.recentSongs.single().relativeTimeKey)
+        assertEquals(RecapRelativeTime.TODAY, local.recentSongs.single().relativeTime)
         assertEquals(0, local.recentSongs.single().daysAgo)
-        assertEquals("yesterday", utcRecap.recentSongs.single().relativeTimeKey)
+        assertEquals(RecapRelativeTime.YESTERDAY, utcRecap.recentSongs.single().relativeTime)
         assertEquals(1, utcRecap.recentSongs.single().daysAgo)
         // 2026-03-17 is Tuesday: Monday-start week index 1 vs Wednesday index 2 in UTC.
         assertTrue(local.weekDays[1].isToday)
@@ -397,15 +404,15 @@ class ListeningRecapAggregatorTest {
         assertEquals(1, recap.weekDays[5].playCount)
 
         val byId = recap.recentSongs.associateBy { it.songId }
-        assertEquals("today", byId.getValue("after-midnight").relativeTimeKey)
-        assertEquals("today", byId.getValue("after-jump").relativeTimeKey)
-        assertEquals("yesterday", byId.getValue("before-midnight").relativeTimeKey)
+        assertEquals(RecapRelativeTime.TODAY, byId.getValue("after-midnight").relativeTime)
+        assertEquals(RecapRelativeTime.TODAY, byId.getValue("after-jump").relativeTime)
+        assertEquals(RecapRelativeTime.YESTERDAY, byId.getValue("before-midnight").relativeTime)
         assertEquals(1, byId.getValue("before-midnight").daysAgo)
 
         val utcRecap = aggregate(events, RecapPeriod.WEEK, nowMillis = nowLocal)
         assertEquals(
-            "today",
-            utcRecap.recentSongs.associateBy { it.songId }.getValue("before-midnight").relativeTimeKey
+            RecapRelativeTime.TODAY,
+            utcRecap.recentSongs.associateBy { it.songId }.getValue("before-midnight").relativeTime
         )
     }
 }

@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alexbyxd.sonicflow.R
 import com.alexbyxd.sonicflow.model.SongItem
+import com.alexbyxd.sonicflow.ui.accentForWhiteText
 import com.alexbyxd.sonicflow.ui.artwork.SongArtworkImage
 import com.alexbyxd.sonicflow.viewmodel.PlayerSharedViewModel
 import com.alexbyxd.sonicflow.viewmodel.RecapArtistStat
@@ -465,14 +466,11 @@ private fun HeroArtistArt(artist: RecapArtistStat, reducedMotion: Boolean) {
 
 private fun artistSongItem(artist: RecapArtistStat): SongItem? {
     val mediaId = artist.songId?.toLongOrNull() ?: return null
-    return SongItem(
-        mediaId,
-        artist.artist,
-        artist.artist,
-        -1L,
-        artist.thumbnailUrl,
-        0L,
-        System.currentTimeMillis() / 1000
+    return artworkSongItem(
+        mediaId = mediaId,
+        title = artist.artist,
+        artist = artist.artist,
+        thumbnailUrl = artist.thumbnailUrl
     )
 }
 
@@ -580,6 +578,21 @@ private fun NeutralChip(text: String) {
     }
 }
 
+/** Axis label anchors every six hours; the last bucket is appended so the axis ends on the data. */
+private val HOUR_AXIS_LABEL_STARTS = listOf(0, 6, 12, 18)
+
+/**
+ * Hour-axis labels derived from the bucket list itself, so the labels, the per-bar
+ * index and the peak index cannot silently desynchronize if the histogram shape
+ * changes. For the current 24-bucket shape this renders 00/06/12/18/23.
+ */
+private fun hourAxisLabels(buckets: List<Int>): List<String> {
+    if (buckets.isEmpty()) return emptyList()
+    val indexes = (HOUR_AXIS_LABEL_STARTS.filter { it <= buckets.lastIndex } + buckets.lastIndex)
+        .distinct()
+    return indexes.map { String.format(Locale.getDefault(), "%02d", it) }
+}
+
 @Composable
 internal fun HoursCard(
     data: PlayerSharedViewModel.ListeningRecap,
@@ -631,7 +644,7 @@ internal fun HoursCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            listOf("00", "06", "12", "18", "23").forEach { label ->
+            hourAxisLabels(buckets).forEach { label ->
                 Text(text = label, fontSize = 10.sp, color = colors.onSurfaceVariant)
             }
         }
