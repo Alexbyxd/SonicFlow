@@ -4,8 +4,8 @@ Hallazgos **informativos, no bloqueantes** que devolvió el review nativo RDD en
 Ninguno abrió corrección ni reabre su review. El humano decidió guardarlos para más adelante
 definir cuáles se arreglan y cuáles no.
 
-- Estado: **Pase 1 aplicado** (commits `c47bab0`, `ba77553`, `f0d238f`); el resto sigue pendiente de decidir, por slice y por hallazgo.
-- Detalle del Pase 1 y su alcance: `odd/tasks/player-lyrics-pase1-fixes.md`.
+- Estado: **Pase 1 y Pase 2 aplicados** (Pase 1: `c47bab0`, `ba77553`, `f0d238f`; Pase 2: `52ba411`, `2d090fb`, `db337d1`); el resto sigue pendiente de decidir, por slice y por hallazgo.
+- Detalle de cada pase: `odd/tasks/player-lyrics-pase1-fixes.md` y `odd/tasks/player-lyrics-pase2-fixes.md`.
 - Los textos de `Claim` son la cita textual del revisor, sin editar.
 - Los slices se revisaron uno por uno; cada uno tiene su lineage y su commit (el hash puede
   cambiar si se rebasea la rama). Los slices con findings niveles: `WARNING` y `SUGGESTION`.
@@ -18,8 +18,8 @@ Commit `afe2c07` · lineage `review-c65db721403c3097` · 400 líneas · lentes: 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
 | R3-001 | reliability | `app/src/test/java/com/alexbyxd/sonicflow/data/lyrics/translate/MlKitTranslationSourceTest.kt:11` | WARNING | No reproduce (falso positivo verificado) |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/PlayerSharedViewModel.kt:856-858` | WARNING | Pendiente de decidir |
-| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/data/lyrics/translate/MlKitTranslationEngineImpl.kt:35-45` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/PlayerSharedViewModel.kt:856-858` | WARNING | Corregido en `52ba411` |
+| R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/data/lyrics/translate/MlKitTranslationEngineImpl.kt:35-45` | WARNING | Corregido en `52ba411` |
 
 - **R3-001** · *"Both added ML Kit source tests construct FakeMlKitTranslationEngine with the Spanish model already present in the downloaded set, then translate to Spanish and assert a true/false download window. Because the model is reported present, download is skipped, no listener events are emitted, and the assertions cannot pass; the failed-download branch is also never exercised."*
 - **R3-002** · *"The model-download callback forwards only a Boolean to the shared controller, without the song or request identity used when completing a translation. setModelDownloading accepts callbacks whenever the current state is TRANSLATING or DOWNLOADING_MODEL, so on a rapid track switch a superseded request can flip the new request out of or into DOWNLOADING_MODEL, hiding the download notice while the new model is still downloading or showing it for the wrong request."*
@@ -34,8 +34,8 @@ Commit `7705a1b` · lineage `review-ef4c18bc84f0ba7b` · 655 líneas · lentes: 
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:184-188` | WARNING | Pendiente de decidir |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:318-329` | SUGGESTION | Pendiente de decidir |
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:205-209` | SUGGESTION | Pendiente de decidir |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:165-166` | SUGGESTION | Pendiente de decidir |
-| R3-002 | reliability | `app/src/test/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregatorTest.kt:13` | SUGGESTION | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregator.kt:165-166` | SUGGESTION | Corregido en `db337d1` |
+| R3-002 | reliability | `app/src/test/java/com/alexbyxd/sonicflow/viewmodel/ListeningRecapAggregatorTest.kt:13` | SUGGESTION | Corregido en `db337d1` |
 
 - **R2-001** · *"`buildHourHistogram` buckets by the separately supplied `RecapEvent.hourOfDay` (silently clamping it) instead of deriving the hour from `timestamp` and the `timeZone` used by every other temporal calculation. The API does not state that both must share a zone, so a caller can produce a histogram from one clock and day/week/month windows from another; this duplicated time representation obscures which zone governs the recap. Derive the hour inside the aggregator, or document and enforce the invariant rather than silently clamping invalid values."*
 - **R2-002** · *"`streakDays` has no documented contract for a play-free current day: `computeStreak` silently rewinds one day when today has no play, while any other gap ends the streak. The streak test only exercises a played-today case, so this non-obvious business rule can be changed accidentally or interpreted differently by callers. Document the rule and cover both today-empty/yesterday-active and two-day-gap cases, or encapsulate the rule in a named predicate."*
@@ -49,8 +49,8 @@ Commit `89797c7` (corregido) · lineage `review-dfb0cec037df3cac` · 224 líneas
 
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/PlayerSharedViewModel.kt:85-86` | WARNING | Pendiente de decidir |
-| R4-001 | resilience | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/PlayerSharedViewModel.kt:86` | WARNING | Pendiente de decidir |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/PlayerSharedViewModel.kt:85-86` | WARNING | Corregido en `52ba411` |
+| R4-001 | resilience | `app/src/main/java/com/alexbyxd/sonicflow/viewmodel/PlayerSharedViewModel.kt:86` | WARNING | Corregido en `52ba411` |
 
 - **R3-002** · *"libraryAlbumNames sends every distinct local album id to one queryAlbumNames call. That helper builds a single IN clause with one bind parameter per id, so a large but valid library can exceed SQLite's bind-variable limit; the query then throws, runCatching swallows the failure, and album names are returned as an empty or partial map."*
 - **R4-001** · *"The new album-name flow passes every distinct album id in the local library to queryAlbumNames in one call; that helper builds a single bound IN clause, so a large library can exceed Android SQLite's host-parameter limit (for example 999 on older supported releases). The resulting query exception is caught, leaving the album-name map empty and silently dropping all unresolved recap albums until the flow is retriggered."*
@@ -66,8 +66,8 @@ Commit `fa325d66` · lineage `review-3874d7f57538968f` · 193 líneas · lentes:
 | R2-003 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:44-51` | WARNING | Corregido en `ba77553` |
 | R2-004 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:133-142` | SUGGESTION | Pendiente de decidir |
 | R2-005 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:143-146` | SUGGESTION | Pendiente de decidir |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:192` | WARNING | Pendiente de decidir |
-| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:183` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:192` | WARNING | Corregido en `db337d1` |
+| R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:183` | WARNING | Corregido en `db337d1` |
 | R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/home/HomeRecapCommon.kt:163` | SUGGESTION | Pendiente de decidir |
 
 - **R2-001** · *"The KDoc promises the artboard's color-mix(accent 58%, dark) recipe and WCAG AA contrast for any cover palette, but the code blends only 0.38 toward `background`, starts the retry search at 0.55 toward a different color (`scrim`), and returns `scrim` without checking contrast; the unexplained 0.38, 0.55, and 0.05 constants and the doc/code mismatch obscure the intended color math and can yield a background that neither matches the documented recipe nor satisfies the documented contrast guarantee."*
@@ -181,7 +181,7 @@ Commit `0d233ba` · lineage `review-287d370337cb6fc8` · 286 líneas (2 paths) �
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:180-193` | WARNING | Pendiente de decidir |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:44` | WARNING | Pendiente de decidir |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:195` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryCommon.kt:195` | WARNING | Corregido en `db337d1` |
 
 - **R2-001** · *"The KDoc promises the artboard's `color-mix(accent 58%, dark)`, but `blendColors(accent, background, 0.38f)` yields 62% accent and 38% background; after failure, the code jumps to 0.55 toward a different `scrim` and never checks fractions 0.39-0.54. Neither the changed blend target nor the gap is documented, so the intended selected-tab color path is ambiguous and visual tuning can silently alter the contrast behavior."*
 - **R2-002** · *"`toCatalogSong`, `LibraryBackgroundCover`, `accentForWhiteText`, and `formatArtistAlbum` are newly added but have no call site in either changed path; `blendColors` is only reached from the uncalled `accentForWhiteText`. This leaves a large unexercised helper surface whose expected caller or feature cannot be inferred."*
@@ -194,7 +194,7 @@ Commit `4a0c62f` · lineage `review-3dc03415d12ecf90` · 252 líneas (1 path) ·
 | ID | Lente | Ubicación | Severidad | Estado |
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:108` | WARNING | Corregido en `f0d238f` |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:174` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:174` | WARNING | Corregido en `2d090fb` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:108` | SUGGESTION | Corregido en `f0d238f` |
 | R3-003 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibrarySearch.kt:143` | SUGGESTION | Pendiente de decidir |
 
@@ -251,7 +251,7 @@ Commit `cfae1cc` · lineage `review-16300cf5ac3727c5` · 607 líneas (1 path) ·
 | --- | --- | --- | --- | --- |
 | R2-001 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:217-222` | WARNING | Corregido en `f0d238f` |
 | R2-002 | readability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:212` | SUGGESTION | Pendiente de decidir |
-| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:83-87` | WARNING | Pendiente de decidir |
+| R3-001 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:83-87` | WARNING | Corregido en `2d090fb` |
 | R3-002 | reliability | `app/src/main/java/com/alexbyxd/sonicflow/ui/library/LibraryPlaylistsTab.kt:81` | SUGGESTION | Pendiente de decidir |
 
 - **R2-001** · *"The playlist card derives its duration from the raw songEntities collection but derives its count and collage from the filtered songs collection produced by mapNotNull { it.toSongItem() }. Any entity rejected by conversion can therefore contribute to the duration while being omitted from the count and artwork, splitting one card's displayed state across two populations and obscuring its intended composition."*
