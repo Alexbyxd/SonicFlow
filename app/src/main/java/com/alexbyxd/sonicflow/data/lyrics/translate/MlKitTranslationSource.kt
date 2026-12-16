@@ -79,7 +79,20 @@ class MlKitTranslationSource(
             return SourceTranslationOutcome.AlreadyInLanguage(TranslationLanguages.base(detected))
         }
 
-        val missingModel = firstMissingModel(sourceTag, targetTag)
+        val missingModel = try {
+            firstMissingModel(sourceTag, targetTag)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return SourceTranslationOutcome.Failure(
+                TranslationFailureReason.SERVICE_ERROR,
+                "ML Kit model status check was interrupted"
+            )
+        } catch (e: Exception) {
+            return SourceTranslationOutcome.Failure(
+                TranslationFailureReason.SERVICE_ERROR,
+                "ML Kit model status check failed: ${e.message}"
+            )
+        }
         if (missingModel != null) {
             return SourceTranslationOutcome.Failure(
                 TranslationFailureReason.SERVICE_ERROR,
@@ -132,11 +145,8 @@ class MlKitTranslationSource(
         return null
     }
 
-    private fun isDownloaded(languageTag: String): Boolean = try {
+    private fun isDownloaded(languageTag: String): Boolean =
         engine.isModelDownloaded(languageTag)
-    } catch (_: Exception) {
-        false
-    }
 
     /**
      * S28: the download window is reported to the listener around the engine

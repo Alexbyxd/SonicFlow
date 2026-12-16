@@ -246,28 +246,30 @@ class PlayerSharedViewModel @Inject constructor(
     private fun queryAlbumNames(ids: List<Long>): Map<Long, String> {
         if (ids.isEmpty()) return emptyMap()
         val names = HashMap<Long, String>()
-        val selection = "${android.provider.MediaStore.Audio.Albums._ID} IN (${ids.joinToString(",") { "?" }})"
-        val args = ids.map { it.toString() }.toTypedArray()
-        runCatching {
-            application.contentResolver.query(
-                android.provider.MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
-                arrayOf(
-                    android.provider.MediaStore.Audio.Albums._ID,
-                    android.provider.MediaStore.Audio.Albums.ALBUM
-                ),
-                selection,
-                args,
-                null
-            )?.use { cursor ->
-                val idCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Albums._ID)
-                val albumCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Albums.ALBUM)
-                while (cursor.moveToNext()) {
-                    val name = cursor.getString(albumCol)?.trim()
-                    if (!name.isNullOrEmpty()) names[cursor.getLong(idCol)] = name
+        ids.chunked(ALBUM_QUERY_CHUNK_SIZE).forEach { chunk ->
+            val selection = "${android.provider.MediaStore.Audio.Albums._ID} IN (${chunk.joinToString(",") { "?" }})"
+            val args = chunk.map { it.toString() }.toTypedArray()
+            runCatching {
+                application.contentResolver.query(
+                    android.provider.MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
+                    arrayOf(
+                        android.provider.MediaStore.Audio.Albums._ID,
+                        android.provider.MediaStore.Audio.Albums.ALBUM
+                    ),
+                    selection,
+                    args,
+                    null
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Albums._ID)
+                    val albumCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.Audio.Albums.ALBUM)
+                    while (cursor.moveToNext()) {
+                        val name = cursor.getString(albumCol)?.trim()
+                        if (!name.isNullOrEmpty()) names[cursor.getLong(idCol)] = name
+                    }
                 }
+            }.onFailure {
+                Log.w(TAG, "Could not resolve album names from MediaStore: ${it.message}")
             }
-        }.onFailure {
-            Log.w(TAG, "Could not resolve album names from MediaStore: ${it.message}")
         }
         return names
     }
@@ -359,6 +361,7 @@ class PlayerSharedViewModel @Inject constructor(
     companion object {
         private const val TAG = "PlayerSharedViewModel"
         private const val ARTWORK_PREFETCH_LIMIT = 60
+        private const val ALBUM_QUERY_CHUNK_SIZE = 500
         
         const val REPEAT_OFF = 0
         const val REPEAT_ALL = 1
@@ -970,7 +973,7 @@ class PlayerSharedViewModel @Inject constructor(
                 lyrics = source,
                 targetLanguage = targetLanguage,
                 onModelDownload = { downloading ->
-                    lyricsController.setModelDownloading(downloading)
+                    lyricsController.setModelDownloading(song.id, downloading)
                 }
             )
             if (result is com.alexbyxd.sonicflow.data.lyrics.translate.LyricsTranslationResult.Failure) {

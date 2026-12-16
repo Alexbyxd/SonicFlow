@@ -39,9 +39,12 @@ class MlKitTranslationEngineImpl(
                 timeoutSeconds,
                 TimeUnit.SECONDS
             )
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "isModelDownloaded($languageTag) failed", e)
-            false
+            throw e
         }
     }
 

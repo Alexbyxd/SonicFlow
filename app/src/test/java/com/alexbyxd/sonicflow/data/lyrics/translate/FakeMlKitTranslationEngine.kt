@@ -11,6 +11,7 @@ class FakeMlKitTranslationEngine(
 
     var identifyHandler: (String) -> String? = { "en" }
     var downloadSucceeds: Boolean = true
+    var statusCheckFailure: Throwable? = null
     var translateHandler: (String, String, String) -> String = { text, _, _ -> text }
 
     val identifyCalls = mutableListOf<String>()
@@ -22,6 +23,7 @@ class FakeMlKitTranslationEngine(
 
     override fun isModelDownloaded(languageTag: String): Boolean {
         isDownloadedCalls += languageTag
+        statusCheckFailure?.let { throw it }
         return languageTag in downloaded
     }
 
